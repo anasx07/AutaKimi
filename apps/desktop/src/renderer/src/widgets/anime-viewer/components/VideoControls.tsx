@@ -1,4 +1,13 @@
-import { memo, useRef, useState, ChangeEvent, MouseEvent } from 'react'
+import {
+  memo,
+  useRef,
+  useState,
+  useCallback,
+  useEffect,
+  ChangeEvent,
+  MouseEvent,
+  PointerEvent as ReactPointerEvent
+} from 'react'
 import {
   Play,
   Pause,
@@ -101,31 +110,121 @@ export const VideoControls = memo(function VideoControls({
   const progressBarRef = useRef<HTMLDivElement | null>(null)
   const [hoverTime, setHoverTime] = useState<number | null>(null)
   const [hoverX, setHoverX] = useState<number>(0)
+  const [isDragging, setIsDragging] = useState(false)
+  const [dragTime, setDragTime] = useState<number | null>(null)
+  const dragCleanupRef = useRef<(() => void) | null>(null)
+  const durationRef = useRef(duration)
+  durationRef.current = duration
+  const onSeekToRef = useRef(onSeekTo)
+  onSeekToRef.current = onSeekTo
 
-  const handleSeek = (e: MouseEvent<HTMLDivElement>) => {
-    if (!progressBarRef.current || !duration) return
-    const rect = progressBarRef.current.getBoundingClientRect()
-    const pos = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
-    onSeekTo(pos * duration)
+  const computeTimeAtClientX = useCallback((clientX: number) => {
+    const bar = progressBarRef.current
+    const dur = durationRef.current
+    if (!bar || !dur) return null
+    const rect = bar.getBoundingClientRect()
+    if (rect.width <= 0) return null
+    const clampedX = Math.max(0, Math.min(rect.width, clientX - rect.left))
+    const pos = clampedX / rect.width
+    return { time: pos * dur, offsetX: clampedX }
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      dragCleanupRef.current?.()
+      dragCleanupRef.current = null
+    }
+  }, [])
+
+  const handlePointerDownProgressBar = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 || !durationRef.current) return
+    e.preventDefault()
+    e.stopPropagation()
+
+    dragCleanupRef.current?.()
+    const initial = computeTimeAtClientX(e.clientX)
+    if (!initial) return
+
+    let latestTime = initial.time
+    setIsDragging(true)
+    setDragTime(initial.time)
+    setHoverTime(initial.time)
+    setHoverX(initial.offsetX)
+
+    const onWindowPointerMove = (ev: PointerEvent) => {
+      const next = computeTimeAtClientX(ev.clientX)
+      if (!next) return
+      latestTime = next.time
+      setDragTime(next.time)
+      setHoverTime(next.time)
+      setHoverX(next.offsetX)
+    }
+
+    const finishDrag = (commitSeek: boolean, clientX?: number, clientY?: number) => {
+      window.removeEventListener('pointermove', onWindowPointerMove)
+      window.removeEventListener('pointerup', onWindowPointerUp)
+      window.removeEventListener('pointercancel', onWindowPointerCancel)
+      dragCleanupRef.current = null
+      setIsDragging(false)
+      setDragTime(null)
+      if (typeof clientX === 'number' && typeof clientY === 'number' && progressBarRef.current) {
+        const rect = progressBarRef.current.getBoundingClientRect()
+        const inside =
+          clientX >= rect.left &&
+          clientX <= rect.right &&
+          clientY >= rect.top &&
+          clientY <= rect.bottom
+        if (!inside) setHoverTime(null)
+      } else {
+        setHoverTime(null)
+      }
+      if (commitSeek) {
+        onSeekToRef.current(latestTime)
+      }
+    }
+
+    const onWindowPointerUp = (ev: PointerEvent) => {
+      const finalPos = computeTimeAtClientX(ev.clientX)
+      if (finalPos) latestTime = finalPos.time
+      finishDrag(true, ev.clientX, ev.clientY)
+    }
+
+    const onWindowPointerCancel = () => {
+      finishDrag(false)
+    }
+
+    dragCleanupRef.current = () => {
+      window.removeEventListener('pointermove', onWindowPointerMove)
+      window.removeEventListener('pointerup', onWindowPointerUp)
+      window.removeEventListener('pointercancel', onWindowPointerCancel)
+    }
+
+    window.addEventListener('pointermove', onWindowPointerMove)
+    window.addEventListener('pointerup', onWindowPointerUp)
+    window.addEventListener('pointercancel', onWindowPointerCancel)
   }
 
   const handleMouseMoveProgressBar = (e: MouseEvent<HTMLDivElement>) => {
-    if (!progressBarRef.current || !duration) return
-    const rect = progressBarRef.current.getBoundingClientRect()
-    const pos = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
-    setHoverTime(pos * duration)
-    setHoverX(e.clientX - rect.left)
+    if (isDragging) return
+    const next = computeTimeAtClientX(e.clientX)
+    if (!next) return
+    setHoverTime(next.time)
+    setHoverX(next.offsetX)
   }
 
   const handleMouseLeaveProgressBar = () => {
+    if (isDragging) return
     setHoverTime(null)
   }
+
+  const displayedTime = isDragging && dragTime !== null ? dragTime : currentTime
+  const playedPercent = duration ? Math.max(0, Math.min(100, (displayedTime / duration) * 100)) : 0
 
   return (
     <div
       className={cn(
         'absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/95 via-black/70 to-transparent pt-12 pb-4 px-6 z-40 flex flex-col gap-2 transition-all duration-500',
-        !showControls && 'translate-y-[110%] opacity-0 pointer-events-none'
+        !showControls && !isDragging && 'translate-y-[110%] opacity-0 pointer-events-none'
       )}
       onClick={(e) => e.stopPropagation()}
       onPointerUpCapture={(e) => {
@@ -139,13 +238,18 @@ export const VideoControls = memo(function VideoControls({
       {/* Seekbar */}
       <div
         ref={progressBarRef}
-        className="relative w-full h-4 flex items-center cursor-pointer group/seek py-1"
-        onClick={handleSeek}
+        className="relative w-full h-4 flex items-center cursor-pointer group/seek py-1 touch-none select-none"
+        onPointerDown={handlePointerDownProgressBar}
         onMouseMove={handleMouseMoveProgressBar}
         onMouseLeave={handleMouseLeaveProgressBar}
       >
         {/* Background track */}
-        <div className="w-full h-1 group-hover/seek:h-2 bg-white/20 rounded-full transition-all overflow-hidden relative">
+        <div
+          className={cn(
+            'w-full bg-white/20 rounded-full transition-all overflow-hidden relative',
+            isDragging ? 'h-2' : 'h-1 group-hover/seek:h-2'
+          )}
+        >
           {/* Buffered progress */}
           <div
             className="absolute top-0 bottom-0 left-0 bg-white/35 rounded-full transition-all"
@@ -172,15 +276,21 @@ export const VideoControls = memo(function VideoControls({
           )}
           {/* Played progress */}
           <div
-            className="absolute top-0 bottom-0 left-0 bg-primary rounded-full transition-all"
-            style={{ width: `${duration ? (currentTime / duration) * 100 : 0}%` }}
+            className={cn(
+              'absolute top-0 bottom-0 left-0 bg-primary rounded-full',
+              !isDragging && 'transition-all'
+            )}
+            style={{ width: `${playedPercent}%` }}
           />
         </div>
 
         {/* Scrubber thumb */}
         <div
-          className="absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-white shadow-md scale-0 group-hover/seek:scale-100 transition-transform pointer-events-none"
-          style={{ left: `${duration ? (currentTime / duration) * 100 : 0}%` }}
+          className={cn(
+            'absolute top-1/2 -translate-y-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full bg-white shadow-md transition-transform pointer-events-none',
+            isDragging ? 'scale-110' : 'scale-0 group-hover/seek:scale-100'
+          )}
+          style={{ left: `${playedPercent}%` }}
         />
 
         {/* Hover time tooltip */}
@@ -297,7 +407,7 @@ export const VideoControls = memo(function VideoControls({
 
           {/* Time Display */}
           <div className="text-xs font-mono text-white/70 ml-2 select-none">
-            <span className="text-white font-medium">{formatTime(currentTime)}</span>
+            <span className="text-white font-medium">{formatTime(displayedTime)}</span>
             <span className="mx-1 text-white/30">/</span>
             <span>{formatTime(duration)}</span>
           </div>
