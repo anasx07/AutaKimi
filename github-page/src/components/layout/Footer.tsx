@@ -43,6 +43,14 @@ export function Footer() {
           >
             Discord
           </a>
+          <a
+            href="https://ko-fi.com/autakimi/goal?g=0"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="hover:text-white transition-colors text-rose-400"
+          >
+            Ko-fi
+          </a>
         </div>
       </div>
     </footer>

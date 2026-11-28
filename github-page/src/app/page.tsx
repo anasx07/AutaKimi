@@ -12,6 +12,8 @@ import {
   CheckCircle2,
   BarChart3,
   Images,
+  Coffee,
+  Star,
 } from "lucide-react";
 import { useState, useEffect } from "react";
 import Link from "next/link";
@@ -296,6 +298,45 @@ export default function Home() {
               </div>
             );
           })}
+        </div>
+      </section>
+
+      {/* COMMUNITY & CLOUD SYNC SUPPORT */}
+      <section className="w-full max-w-5xl px-5 pb-20">
+        <div className="rounded-2xl studio-surface p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6">
+          <div className="space-y-2 max-w-2xl">
+            <span className="inline-flex items-center gap-1.5 text-[11px] font-mono uppercase tracking-wider text-rose-400">
+              <Coffee className="w-3.5 h-3.5" />
+              Cloud Sync Server Goal
+            </span>
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-white font-[family-name:var(--font-outfit)]">
+              Help fund cross-device Cloud Sync
+            </h2>
+            <p className="text-sm text-zinc-400 leading-relaxed">
+              AutaKimi will always stay free, open-source, and local-first. Donations on Ko-fi go directly toward hosting an optional cloud database and sync API so you can sign in and resume your watch &amp; reading progress anywhere across Windows and Android.
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-3 shrink-0">
+            <a
+              href="https://ko-fi.com/autakimi/goal?g=0"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 h-10 px-5 rounded-xl bg-[#e11d48] hover:bg-[#be123c] text-white text-xs font-semibold transition-colors"
+            >
+              <Coffee className="w-3.5 h-3.5" />
+              <span>Support on Ko-fi</span>
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </a>
+            <a
+              href="https://github.com/anasx07/AutaKimi"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center justify-center gap-2 h-10 px-4 rounded-xl border border-white/[0.1] bg-white/[0.03] hover:border-white/25 text-zinc-200 hover:text-white text-xs font-semibold transition-colors"
+            >
+              <Star className="w-3.5 h-3.5 text-amber-400" />
+              <span>Star on GitHub</span>
+            </a>
+          </div>
         </div>
       </section>
     </div>

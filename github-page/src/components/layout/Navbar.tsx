@@ -4,7 +4,7 @@ import { useState, useEffect } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, X, Github } from "lucide-react";
+import { Menu, X, Github, Coffee } from "lucide-react";
 import GitHubButton from "@/components/ui/github-button";
 
 const NAV_LINKS = [
@@ -100,6 +100,18 @@ export function Navbar() {
             </svg>
           </a>
 
+          <a
+            href="https://ko-fi.com/autakimi/goal?g=0"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Support AutaKimi on Ko-fi"
+            title="Support Cloud Sync Goal on Ko-fi"
+            className="hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-white/[0.08] bg-white/[0.03] text-xs font-medium text-zinc-300 hover:text-white hover:border-rose-500/40 transition-colors"
+          >
+            <Coffee className="w-3.5 h-3.5 text-[#e11d48]" />
+            <span>Ko-fi</span>
+          </a>
+
           <div className="hidden sm:inline-flex">
             <GitHubButton />
           </div>
@@ -150,6 +162,15 @@ export function Navbar() {
               className="flex-1 inline-flex items-center justify-center gap-2 h-9 rounded-lg border border-white/10 text-zinc-200 text-xs font-semibold"
             >
               <span>Discord</span>
+            </a>
+            <a
+              href="https://ko-fi.com/autakimi/goal?g=0"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 rounded-lg border border-rose-500/30 bg-rose-500/10 text-rose-200 text-xs font-semibold"
+            >
+              <Coffee className="w-3.5 h-3.5 text-[#e11d48]" />
+              <span>Ko-fi</span>
             </a>
           </div>
         </div>
