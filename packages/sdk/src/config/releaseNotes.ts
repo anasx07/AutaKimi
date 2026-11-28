@@ -52,6 +52,77 @@ export interface ResolveWhatsNewOptions {
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    version: '2.4.0',
+    date: '2026-11-28',
+    summary: 'Player parity, offline anime downloads, and What’s New highlights.',
+    desktop: [
+      {
+        kind: 'feature',
+        title: 'Video Aspect Fit Controls',
+        description:
+          'Cycle Fit (Contain), Crop (Cover), or Stretch (Fill) directly in the video player controls and Cinema dock.'
+      },
+      {
+        kind: 'improvement',
+        title: '60fps Pointer-Drag Scrubbing',
+        description:
+          'Added smooth live pointer-drag scrubbing to the Anime timeline, Mini-PiP seekbar, and Manga page scrubber.'
+      },
+      {
+        kind: 'fix',
+        title: 'Fullscreen Spacebar & Cinema Video Framing',
+        description:
+          'Fixed Spacebar pause lockups in fullscreen/controls and prevented bottom subtitle clipping in Cinema and Theater modes.'
+      },
+      {
+        kind: 'fix',
+        title: 'Stream Quality Metadata Reset',
+        description:
+          'Resets stale quality badges when changing episodes or servers and keeps bitrate-only HLS variants separate.'
+      }
+    ],
+    mobile: [
+      {
+        kind: 'feature',
+        title: 'Offline Anime Episode Downloads',
+        description:
+          'Download MP4 and HLS (.m3u8) anime episodes individually or in batches and watch completely offline.'
+      },
+      {
+        kind: 'feature',
+        title: 'Desktop-Parity Watch Player & Quality Selector',
+        description:
+          'Redesigned Watch mode with live server health probes, automatic failover, and native HLS resolution selection.'
+      },
+      {
+        kind: 'feature',
+        title: 'Multi-Select Extension Language Filter',
+        description:
+          'Added a persistent TachiManga-style multi-select language picker in Extensions.'
+      },
+      {
+        kind: 'improvement',
+        title: 'Full Light & Dark Theme Propagation',
+        description:
+          'Fixed NativeWind theme variables across all screens, modals, settings pickers, and Watch mode.'
+      },
+      {
+        kind: 'fix',
+        title: 'Sandbox Headers, Covers & Stability',
+        description:
+          'Hardened HTTP header encoding, nested stream URL unwrapping, cover loading, AniList sync, and APK updater checks.'
+      }
+    ],
+    shared: [
+      {
+        kind: 'feature',
+        title: 'Platform-Aware What’s New & Support Links',
+        description:
+          'Added post-update changelog highlights tailored per platform, plus GitHub Star and Ko-fi Cloud Sync support links.'
+      }
+    ]
+  },
+  {
     version: '2.3.1',
     date: '2026-04-04',
     summary: 'Desktop Watch Stage stability and updater refinements.',
