@@ -6,18 +6,22 @@ import defaultIconAsset from '../../../resources/icon.png?asset'
 
 export function resolveDesktopAppIconPath(iconId?: string | null): string {
   const safeId: AppIconId = isValidAppIconId(iconId) ? iconId : DEFAULT_APP_ICON_ID
-  const candidates = [
-    join(app.getAppPath(), 'resources', 'app-icons', `${safeId}.png`),
-    join(process.resourcesPath || '', 'app.asar.unpacked', 'resources', 'app-icons', `${safeId}.png`),
-    join(__dirname, '../../resources/app-icons', `${safeId}.png`)
+  const extensions = process.platform === 'win32' ? ['ico', 'png'] : ['png']
+  const baseDirs = [
+    join(app.getAppPath(), 'resources', 'app-icons'),
+    join(process.resourcesPath || '', 'app.asar.unpacked', 'resources', 'app-icons'),
+    join(__dirname, '../../resources/app-icons')
   ]
-  for (const candidate of candidates) {
-    try {
-      if (candidate && fs.existsSync(candidate)) {
-        return candidate
+  for (const ext of extensions) {
+    for (const dir of baseDirs) {
+      const candidate = join(dir, `${safeId}.${ext}`)
+      try {
+        if (dir && fs.existsSync(candidate)) {
+          return candidate
+        }
+      } catch {
+        /* ignore */
       }
-    } catch {
-      /* ignore */
     }
   }
   return defaultIconAsset
