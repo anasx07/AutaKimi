@@ -13,7 +13,7 @@ import {
 import { cn } from '@renderer/shared/lib/utils'
 import { DataService } from '@renderer/shared/api'
 import { useLibraryStore, useSettingsStore, useUIStore } from '@renderer/shared/model'
-import { getAppIconAsset } from '@renderer/shared/lib/appIcons'
+import { AppIconGraphic } from '@renderer/shared/ui/AppIconGraphic'
 import { SIDEBAR_COLLAPSE_STORAGE_KEY, resolveSidebarCollapsedState } from './sidebarState'
 import { resolveBrowseNavTarget, sharedTabNavigationMemory } from './navigationMemory'
 
@@ -49,7 +49,6 @@ export function Sidebar({
   const updateStatus = useUIStore((s) => s.updateStatus)
   const updateVersion = useUIStore((s) => s.updateVersion)
   const appIconId = useSettingsStore((s) => s.appIcon)
-  const activeIconSrc = getAppIconAsset(appIconId)
   const hasUpdateReady = updateStatus === 'downloaded'
 
   // Clear temporary watch override whenever watch mode turns on/off
@@ -256,7 +255,7 @@ export function Sidebar({
           }}
           className="w-8 h-8 rounded-lg overflow-hidden flex items-center justify-center bg-secondary/60 border border-border shrink-0 cursor-pointer"
         >
-          <img src={activeIconSrc} className="w-5 h-5 object-contain" alt="Logo" />
+          <AppIconGraphic iconId={appIconId} className="w-5 h-5" label="Logo" />
         </div>
         {!isSidebarCollapsed && (
           <div className="flex-1 min-w-0">
