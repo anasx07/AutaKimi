@@ -5,9 +5,9 @@ import { isMobile } from '@renderer/shared/platform'
 import { useNavigate } from 'react-router-dom'
 import { useState, useMemo } from 'react'
 import { Info, Github, ExternalLink, ShieldCheck, Code, Heart, Sparkles, Users, RefreshCcw, Star, Coffee } from 'lucide-react'
-import { useUIStore } from '@renderer/shared/model'
+import { useUIStore, useSettingsStore } from '@renderer/shared/model'
 import { getAllReleaseNotesForPlatform } from '@common/config/releaseNotes'
-import appIcon from '../../app/assets/app-icon/256x256.png'
+import { getAppIconAsset } from '@renderer/shared/lib/appIcons'
 
 export default function AboutPage(): React.JSX.Element {
   const navigate = useNavigate()
@@ -15,6 +15,8 @@ export default function AboutPage(): React.JSX.Element {
   const version = DataService.version
   const updateStatus = useUIStore((s) => s.updateStatus)
   const updateVersion = useUIStore((s) => s.updateVersion)
+  const appIconId = useSettingsStore((s) => s.appIcon)
+  const activeIconSrc = getAppIconAsset(appIconId)
   const [whatsNewOpen, setWhatsNewOpen] = useState(false)
   const desktopNotes = useMemo(() => getAllReleaseNotesForPlatform('desktop'), [])
 
@@ -55,7 +57,7 @@ export default function AboutPage(): React.JSX.Element {
           <div className="relative group cursor-default">
             <div className="w-20 h-20 rounded-2xl bg-gradient-to-br from-primary/80 via-primary/30 to-border/40 p-[2px] shadow-xl shadow-primary/15 transition-transform duration-300 group-hover:scale-105">
               <div className="w-full h-full rounded-[14px] bg-card/90 backdrop-blur-md flex items-center justify-center p-2 overflow-hidden">
-                <img src={appIcon} className="w-full h-full object-contain" alt="AutaKimi" />
+                <img src={activeIconSrc} className="w-full h-full object-contain" alt="AutaKimi" />
               </div>
             </div>
           </div>

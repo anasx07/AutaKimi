@@ -87,6 +87,7 @@ const api: ElectronApi = {
     isFullScreen: () => invoke(IpcChannel.WINDOW_IS_FULLSCREEN),
     onFullScreenChange: (callback) => on(IpcChannel.WINDOW_FULLSCREEN_CHANGE, callback),
     updateOverlay: (options) => invoke(IpcChannel.WINDOW_UPDATE_OVERLAY, options),
+    setIcon: (iconId: string) => invoke(IpcChannel.WINDOW_SET_ICON, iconId),
     openExternal: (url: string) => invoke(IpcChannel.OPEN_EXTERNAL, url),
     openInternalBrowser: (url: string) => invoke(IpcChannel.OPEN_INTERNAL_BROWSER, url)
   },

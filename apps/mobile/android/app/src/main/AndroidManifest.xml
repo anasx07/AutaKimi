@@ -18,15 +18,116 @@
     <meta-data android:name="expo.modules.updates.EXPO_UPDATES_LAUNCH_WAIT_MS" android:value="0"/>
     <activity android:name=".MainActivity" android:configChanges="keyboard|keyboardHidden|orientation|screenSize|screenLayout|uiMode|smallestScreenSize" android:launchMode="singleTask" android:windowSoftInputMode="adjustResize" android:theme="@style/Theme.App.SplashScreen" android:exported="true" android:screenOrientation="portrait">
       <intent-filter>
-        <action android:name="android.intent.action.MAIN"/>
-        <category android:name="android.intent.category.LAUNCHER"/>
-      </intent-filter>
-      <intent-filter>
         <action android:name="android.intent.action.VIEW"/>
         <category android:name="android.intent.category.DEFAULT"/>
         <category android:name="android.intent.category.BROWSABLE"/>
         <data android:scheme="autakimi"/>
       </intent-filter>
     </activity>
+
+    <!-- Dynamic Launcher Icon Aliases -->
+    <activity-alias
+      android:name=".MainActivityCrimson"
+      android:targetActivity=".MainActivity"
+      android:enabled="true"
+      android:exported="true"
+      android:icon="@mipmap/ic_launcher"
+      android:roundIcon="@mipmap/ic_launcher_round">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+
+    <activity-alias
+      android:name=".MainActivityMidnight"
+      android:targetActivity=".MainActivity"
+      android:enabled="false"
+      android:exported="true"
+      android:icon="@mipmap/ic_launcher_midnight"
+      android:roundIcon="@mipmap/ic_launcher_midnight_round">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+
+    <activity-alias
+      android:name=".MainActivityIndigo"
+      android:targetActivity=".MainActivity"
+      android:enabled="false"
+      android:exported="true"
+      android:icon="@mipmap/ic_launcher_indigo"
+      android:roundIcon="@mipmap/ic_launcher_indigo_round">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+
+    <activity-alias
+      android:name=".MainActivityCobalt"
+      android:targetActivity=".MainActivity"
+      android:enabled="false"
+      android:exported="true"
+      android:icon="@mipmap/ic_launcher_cobalt"
+      android:roundIcon="@mipmap/ic_launcher_cobalt_round">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+
+    <activity-alias
+      android:name=".MainActivityCrimsonDark"
+      android:targetActivity=".MainActivity"
+      android:enabled="false"
+      android:exported="true"
+      android:icon="@mipmap/ic_launcher_crimson_dark"
+      android:roundIcon="@mipmap/ic_launcher_crimson_dark_round">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+
+    <activity-alias
+      android:name=".MainActivityMidnightDark"
+      android:targetActivity=".MainActivity"
+      android:enabled="false"
+      android:exported="true"
+      android:icon="@mipmap/ic_launcher_midnight_dark"
+      android:roundIcon="@mipmap/ic_launcher_midnight_dark_round">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+
+    <activity-alias
+      android:name=".MainActivityIndigoDark"
+      android:targetActivity=".MainActivity"
+      android:enabled="false"
+      android:exported="true"
+      android:icon="@mipmap/ic_launcher_indigo_dark"
+      android:roundIcon="@mipmap/ic_launcher_indigo_dark_round">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
+
+    <activity-alias
+      android:name=".MainActivityCobaltDark"
+      android:targetActivity=".MainActivity"
+      android:enabled="false"
+      android:exported="true"
+      android:icon="@mipmap/ic_launcher_cobalt_dark"
+      android:roundIcon="@mipmap/ic_launcher_cobalt_dark_round">
+      <intent-filter>
+        <action android:name="android.intent.action.MAIN"/>
+        <category android:name="android.intent.category.LAUNCHER"/>
+      </intent-filter>
+    </activity-alias>
   </application>
 </manifest>

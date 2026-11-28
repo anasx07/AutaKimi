@@ -23,3 +23,4 @@ export * from "./utils/discordPresence";
 export * from "./utils/wrappedStats";
 export * from "./utils/videoQuality";
 export * from "./config/releaseNotes";
+export * from "./config/appIcons";

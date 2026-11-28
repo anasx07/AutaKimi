@@ -14,6 +14,7 @@ export const WindowService = {
   ) => getApi().window.onFullScreenChange(callback),
   updateOverlay: (options: { color: string; symbolColor: string }) =>
     callIpc(() => getApi().window.updateOverlay(options)),
+  setIcon: (iconId: string) => callIpc(() => getApi().window.setIcon(iconId)),
   openExternal: (url: string) => callIpc(() => getApi().openExternal(url)),
   openInternalBrowser: (url: string) => callIpc(() => getApi().openInternalBrowser(url))
 }

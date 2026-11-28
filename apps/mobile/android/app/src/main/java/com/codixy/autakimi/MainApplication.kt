@@ -23,6 +23,7 @@ class MainApplication : Application(), ReactApplication {
       packageList =
         PackageList(this).packages.apply {
           add(KeiyoushiPackage())
+          add(AppIconPackage())
         }
     )
   }
