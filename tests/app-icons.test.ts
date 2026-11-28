@@ -44,6 +44,10 @@ describe('App Icon Variants', () => {
         process.cwd(),
         `apps/desktop/resources/app-icons/${v.id}.png`
       )
+      const desktopIco = path.resolve(
+        process.cwd(),
+        `apps/desktop/resources/app-icons/${v.id}.ico`
+      )
       const desktopRenderer = path.resolve(
         process.cwd(),
         `apps/desktop/src/renderer/src/app/assets/app-icons/${v.id}.png`
@@ -51,6 +55,7 @@ describe('App Icon Variants', () => {
       const mobileAsset = path.resolve(process.cwd(), `apps/mobile/assets/app-icons/${v.id}.png`)
 
       expect(fs.existsSync(desktopRes), `Missing ${desktopRes}`).toBe(true)
+      expect(fs.existsSync(desktopIco), `Missing ${desktopIco}`).toBe(true)
       expect(fs.existsSync(desktopRenderer), `Missing ${desktopRenderer}`).toBe(true)
       expect(fs.existsSync(mobileAsset), `Missing ${mobileAsset}`).toBe(true)
 

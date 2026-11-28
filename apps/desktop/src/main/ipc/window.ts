@@ -3,7 +3,7 @@ import { join } from 'path'
 import { IpcChannel } from '../types/ipc'
 import { registerHandler, wrapIpc, isValidUrl } from './utils'
 import { cloudflareService } from '../services/cloudflare.service'
-import { resolveDesktopAppIconImage } from '../utils/appIcon'
+import { resolveDesktopAppIconPath } from '../utils/appIcon'
 
 export function registerWindowHandlers() {
   registerHandler(
@@ -78,10 +78,8 @@ export function registerWindowHandlers() {
       if (typeof iconId !== 'string') throw new Error('Invalid icon ID')
       const win = BrowserWindow.fromWebContents(event.sender)
       if (win) {
-        const iconImg = resolveDesktopAppIconImage(iconId)
-        if (!iconImg.isEmpty()) {
-          win.setIcon(iconImg)
-        }
+        const iconPath = resolveDesktopAppIconPath(iconId)
+        win.setIcon(iconPath)
       }
       return true
     })

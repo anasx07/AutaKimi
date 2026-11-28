@@ -11,7 +11,7 @@ import {
   initializeAutoUpdater,
   replayUpdateStateToRenderer
 } from './services/app-updater'
-import { resolveDesktopAppIconImage } from './utils/appIcon'
+import { resolveDesktopAppIconPath } from './utils/appIcon'
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()
@@ -107,7 +107,7 @@ let windowState = {
 }
 
 function createWindow(initialIconId?: string): void {
-  const initialIcon = resolveDesktopAppIconImage(initialIconId)
+  const initialIcon = resolveDesktopAppIconPath(initialIconId)
   // Create the browser window.
   mainWindow = new BrowserWindow({
     width: windowState.width,
@@ -128,7 +128,7 @@ function createWindow(initialIconId?: string): void {
           }
         }
       : {}),
-    ...(!initialIcon.isEmpty() ? { icon: initialIcon } : {}),
+    ...(initialIcon ? { icon: initialIcon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false,
