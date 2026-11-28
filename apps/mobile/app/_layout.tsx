@@ -1,6 +1,6 @@
-import { Stack } from 'expo-router';
+import { Stack, router } from 'expo-router';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { MobileApi } from '../src/mobile/api.native';
 import { View, ActivityIndicator } from 'react-native';
 import { cssInterop } from 'nativewind';
@@ -13,9 +13,19 @@ import {
   getAllReleaseNotesForPlatform,
   type PlatformReleaseNotes,
 } from '@common/config/releaseNotes';
+import {
+  DISMISSED_ANNOUNCEMENTS_SETTING_KEY,
+  appendDismissedAnnouncementId,
+  fetchRemoteAnnouncements,
+  parseDismissedAnnouncementIds,
+  resolvePendingAnnouncement,
+  type AnnouncementActionRoute,
+  type ResolvedAnnouncement,
+} from '@common/config/announcements';
 import { syncClient } from '../src/mobile/sync-client.native';
 import { useAppTheme } from '../src/mobile/theme';
 import { WhatsNewModal } from '../src/components/WhatsNewModal';
+import { AnnouncementModal } from '../src/components/AnnouncementModal';
 import '../global.css';
 
 cssInterop(Image, { className: 'style' });
@@ -29,6 +39,9 @@ export default function RootLayout() {
   const [whatsNewNotes, setWhatsNewNotes] = useState<PlatformReleaseNotes[]>([]);
   const [whatsNewMode, setWhatsNewMode] = useState<'update' | 'history'>('update');
   const [whatsNewHasMore, setWhatsNewHasMore] = useState(false);
+  const [announcement, setAnnouncement] = useState<ResolvedAnnouncement | null>(null);
+  const [announcementVisible, setAnnouncementVisible] = useState(false);
+  const dismissedAnnouncementsRef = useRef<string | null>(null);
   const { isDark, setColorScheme, themeVars, themeClassName, palette } = useAppTheme();
 
   useEffect(() => {
@@ -38,6 +51,10 @@ export default function RootLayout() {
 
     // Initialize Database and Services
     MobileApi.init().then(async () => {
+      let whatsNewShowing = false;
+      let dismissedRaw: string | null = null;
+      const currentVersion = DataService.version;
+
       try {
         const settings = await DataService.db.getSettings();
         const theme = settings?.theme;
@@ -46,8 +63,12 @@ export default function RootLayout() {
         } else {
           setColorScheme('system');
         }
+        dismissedRaw =
+          typeof settings?.[DISMISSED_ANNOUNCEMENTS_SETTING_KEY] === 'string'
+            ? settings[DISMISSED_ANNOUNCEMENTS_SETTING_KEY]
+            : null;
+        dismissedAnnouncementsRef.current = dismissedRaw;
 
-        const currentVersion = DataService.version;
         const lastSeenVersion =
           typeof settings?.last_seen_version === 'string'
             ? settings.last_seen_version
@@ -77,6 +98,7 @@ export default function RootLayout() {
         }
 
         if (resolution.shouldShow && resolution.notes.length > 0) {
+          whatsNewShowing = true;
           setWhatsNewNotes(resolution.notes);
           setWhatsNewHasMore(resolution.hasMoreHistory);
           setWhatsNewMode('update');
@@ -86,11 +108,52 @@ export default function RootLayout() {
         console.error('Failed to initialize theme or release notes:', e);
       }
       setInitialized(true);
-      
+
       // Trigger silent background sync on launch
       syncClient.autoSyncBackground();
+
+      // Defer announcements to the next launch if What's New is shown
+      if (!whatsNewShowing) {
+        fetchRemoteAnnouncements()
+          .then((list) => {
+            const resolved = resolvePendingAnnouncement({
+              announcements: list,
+              dismissedIds: parseDismissedAnnouncementIds(dismissedRaw),
+              platform: 'mobile',
+              currentVersion,
+            });
+            if (resolved) {
+              setAnnouncement(resolved);
+              setAnnouncementVisible(true);
+            }
+          })
+          .catch(() => {});
+      }
     });
   }, [setColorScheme]);
+
+  const handleDismissAnnouncement = () => {
+    setAnnouncementVisible(false);
+    if (!announcement) return;
+    const nextValue = appendDismissedAnnouncementId(
+      dismissedAnnouncementsRef.current,
+      announcement.id,
+    );
+    dismissedAnnouncementsRef.current = nextValue;
+    DataService.db
+      .setSetting(DISMISSED_ANNOUNCEMENTS_SETTING_KEY, nextValue)
+      .catch(() => {});
+  };
+
+  const handleAnnouncementNavigate = (route: AnnouncementActionRoute) => {
+    const routeMap: Record<AnnouncementActionRoute, string> = {
+      settings: '/(tabs)/settings',
+      about: '/about',
+      extensions: '/extensions',
+      repositories: '/repositories',
+    };
+    router.push((routeMap[route] || '/(tabs)/settings') as any);
+  };
 
   if (!initialized) {
     return (
@@ -131,6 +194,12 @@ export default function RootLayout() {
             setWhatsNewMode('history');
             setWhatsNewHasMore(false);
           }}
+        />
+        <AnnouncementModal
+          visible={announcementVisible}
+          announcement={announcement}
+          onDismiss={handleDismissAnnouncement}
+          onNavigate={handleAnnouncementNavigate}
         />
       </QueryClientProvider>
     </View>

@@ -9,6 +9,7 @@ import { DownloadQueueProcessor } from '@renderer/widgets/download-queue'
 import Toast from '@renderer/shared/ui/Toast'
 import { UpdaterToast } from '@renderer/shared/ui/UpdaterToast'
 import { WhatsNewModal } from '@renderer/shared/ui/WhatsNewModal'
+import { AnnouncementModal } from '@renderer/shared/ui/AnnouncementModal'
 import { useAppUpdater } from '../hooks/useAppUpdater'
 import { StoreInitializer } from '../StoreInitializer'
 import { useLibraryStore } from '@renderer/shared/model'
@@ -21,6 +22,15 @@ import {
   getAllReleaseNotesForPlatform,
   type PlatformReleaseNotes
 } from '@common/config/releaseNotes'
+import {
+  DISMISSED_ANNOUNCEMENTS_SETTING_KEY,
+  appendDismissedAnnouncementId,
+  buildAnnouncementsFetchUrl,
+  parseDismissedAnnouncementIds,
+  resolvePendingAnnouncement,
+  type AnnouncementActionRoute,
+  type ResolvedAnnouncement
+} from '@common/config/announcements'
 
 const MediaDetails = lazy(() => import('@renderer/widgets/media-details/MediaDetails'))
 const ChapterReader = lazy(() => import('@renderer/widgets/reader/ChapterReader'))
@@ -28,17 +38,23 @@ const AnimeViewer = lazy(() => import('@renderer/widgets/anime-viewer/AnimeViewe
 
 function PostUpdateWhatsNewGate(): React.JSX.Element | null {
   const mobile = isMobile()
+  const navigate = useNavigate()
   const [whatsNewNotes, setWhatsNewNotes] = useState<PlatformReleaseNotes[]>([])
   const [hasMoreHistory, setHasMoreHistory] = useState(false)
   const [mode, setMode] = useState<'update' | 'history'>('update')
   const [isOpen, setIsOpen] = useState(false)
+  const [announcement, setAnnouncement] = useState<ResolvedAnnouncement | null>(null)
+  const [announcementOpen, setAnnouncementOpen] = useState(false)
+  const dismissedRawRef = useRef<string | null>(null)
   const checkedRef = useRef(false)
 
   useEffect(() => {
     if (mobile || checkedRef.current) return
     checkedRef.current = true
+    let cancelled = false
 
     const checkWhatsNew = async () => {
+      let whatsNewShowing = false
       try {
         const currentVersion = DataService.version
         const lastSeenRaw = await DataService.db.getSetting('last_seen_version').catch(() => null)
@@ -68,6 +84,7 @@ function PostUpdateWhatsNewGate(): React.JSX.Element | null {
         }
 
         if (resolution.shouldShow && resolution.notes.length > 0) {
+          whatsNewShowing = true
           setWhatsNewNotes(resolution.notes)
           setHasMoreHistory(resolution.hasMoreHistory)
           setMode('update')
@@ -76,27 +93,89 @@ function PostUpdateWhatsNewGate(): React.JSX.Element | null {
       } catch (err) {
         console.warn('[WhatsNew] Desktop check failed:', err)
       }
+
+      // Collision guard: defer announcements to the next launch when What's New is shown.
+      if (whatsNewShowing || cancelled) return
+
+      try {
+        const targetUrl = buildAnnouncementsFetchUrl()
+        if (!targetUrl) return
+        const [rawText, dismissedRaw] = await Promise.all([
+          DataService.fetchText(targetUrl, { attempts: 1 }).catch(() => null),
+          DataService.db.getSetting(DISMISSED_ANNOUNCEMENTS_SETTING_KEY).catch(() => null)
+        ])
+        if (cancelled || !rawText || typeof rawText !== 'string') return
+
+        const normalizedDismissed =
+          typeof dismissedRaw === 'string'
+            ? dismissedRaw
+            : (dismissedRaw as { value?: string } | null)?.value || null
+        dismissedRawRef.current = normalizedDismissed
+
+        const parsed = JSON.parse(rawText)
+        const resolved = resolvePendingAnnouncement({
+          announcements: Array.isArray(parsed) ? parsed : [],
+          dismissedIds: parseDismissedAnnouncementIds(normalizedDismissed),
+          platform: 'desktop',
+          currentVersion: DataService.version
+        })
+        if (!cancelled && resolved) {
+          setAnnouncement(resolved)
+          setAnnouncementOpen(true)
+        }
+      } catch {
+        /* Silent failure offline or on invalid feed */
+      }
     }
 
     void checkWhatsNew()
+    return () => {
+      cancelled = true
+    }
   }, [mobile])
 
   if (mobile) return null
 
+  const handleDismissAnnouncement = () => {
+    setAnnouncementOpen(false)
+    if (!announcement) return
+    const nextValue = appendDismissedAnnouncementId(dismissedRawRef.current, announcement.id)
+    dismissedRawRef.current = nextValue
+    DataService.db.setSetting(DISMISSED_ANNOUNCEMENTS_SETTING_KEY, nextValue).catch(() => {})
+  }
+
+  const handleAnnouncementNavigate = (route: AnnouncementActionRoute) => {
+    const routeMap: Record<AnnouncementActionRoute, string> = {
+      settings: '/settings',
+      about: '/about',
+      extensions: '/browse',
+      repositories: '/browse'
+    }
+    navigate(routeMap[route] || '/settings')
+  }
+
   return (
-    <WhatsNewModal
-      isOpen={isOpen}
-      onClose={() => setIsOpen(false)}
-      notes={whatsNewNotes}
-      currentVersion={DataService.version}
-      mode={mode}
-      hasMoreHistory={hasMoreHistory}
-      onViewAllHistory={() => {
-        setWhatsNewNotes(getAllReleaseNotesForPlatform('desktop'))
-        setMode('history')
-        setHasMoreHistory(false)
-      }}
-    />
+    <>
+      <WhatsNewModal
+        isOpen={isOpen}
+        onClose={() => setIsOpen(false)}
+        notes={whatsNewNotes}
+        currentVersion={DataService.version}
+        mode={mode}
+        hasMoreHistory={hasMoreHistory}
+        onViewAllHistory={() => {
+          setWhatsNewNotes(getAllReleaseNotesForPlatform('desktop'))
+          setMode('history')
+          setHasMoreHistory(false)
+        }}
+      />
+      <AnnouncementModal
+        isOpen={announcementOpen}
+        announcement={announcement}
+        onDismiss={handleDismissAnnouncement}
+        onNavigate={handleAnnouncementNavigate}
+      />
+    </>
   )
 }
 
