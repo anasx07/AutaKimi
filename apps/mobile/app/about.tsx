@@ -1,11 +1,13 @@
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import { View, ScrollView, TouchableOpacity, Alert } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Stack, router } from 'expo-router'
-import { ArrowLeft, ExternalLink, Shield, Code, Heart, Info, GitBranch, RefreshCw } from 'lucide-react-native'
+import { ArrowLeft, ExternalLink, Shield, Code, Heart, Info, GitBranch, RefreshCw, Sparkles } from 'lucide-react-native'
 import { DataService } from '@renderer/shared/api'
+import { getAllReleaseNotesForPlatform } from '@common/config/releaseNotes'
 import { checkMobileReleaseUpdate } from '../src/mobile/updater.native'
 import { Typography, Card, CardContent, Button } from '../src/native/ui'
+import { WhatsNewModal } from '../src/components/WhatsNewModal'
 import { useColorScheme } from 'nativewind'
 
 export default function AboutPage(): React.JSX.Element {
@@ -13,6 +15,8 @@ export default function AboutPage(): React.JSX.Element {
   const isDark = colorScheme === 'dark'
   const version = DataService.version
   const [checkingUpdate, setCheckingUpdate] = useState(false)
+  const [whatsNewVisible, setWhatsNewVisible] = useState(false)
+  const mobileNotes = useMemo(() => getAllReleaseNotesForPlatform('mobile'), [])
 
   const handleCheckUpdate = async () => {
     setCheckingUpdate(true)
@@ -102,6 +106,13 @@ export default function AboutPage(): React.JSX.Element {
               onPress={handleCheckUpdate}
             />
             <Button
+              title="What's New"
+              variant="outline"
+              size="sm"
+              icon={<Sparkles size={16} color="#e11d48" />}
+              onPress={() => setWhatsNewVisible(true)}
+            />
+            <Button
               title="GitHub"
               variant="outline"
               size="sm"
@@ -170,6 +181,14 @@ export default function AboutPage(): React.JSX.Element {
           </Typography>
         </View>
       </ScrollView>
+
+      <WhatsNewModal
+        visible={whatsNewVisible}
+        onClose={() => setWhatsNewVisible(false)}
+        notes={mobileNotes}
+        currentVersion={version}
+        mode="history"
+      />
     </SafeAreaView>
   )
 }
