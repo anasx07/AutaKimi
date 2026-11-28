@@ -46,7 +46,7 @@ const FAQS = [
 
 export default function Home() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [version, setVersion] = useState("2.4.0");
+  const [version, setVersion] = useState("2.5.0");
 
   useEffect(() => {
     fetch("https://api.github.com/repos/anasx07/AutaKimi/releases/latest")

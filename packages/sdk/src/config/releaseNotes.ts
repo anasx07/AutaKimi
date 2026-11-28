@@ -52,6 +52,60 @@ export interface ResolveWhatsNewOptions {
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    version: '2.5.0',
+    date: '2026-11-28',
+    summary:
+      'Shinobi Neko branding, runtime app icon switcher, remote announcements, and ascending sort defaults.',
+    shared: [
+      {
+        kind: 'feature',
+        title: 'Shinobi Neko Branding & 8-Icon Suite',
+        description:
+          'Introduced the new Shinobi Neko identity with 8 selectable light and shadow variants available in Settings.'
+      },
+      {
+        kind: 'feature',
+        title: 'Remote Announcements Popup',
+        description:
+          'Added lightweight one-time announcement modals for major platform updates and community news without interfering with What’s New.'
+      }
+    ],
+    desktop: [
+      {
+        kind: 'feature',
+        title: 'Live Window & Taskbar Icon Switching',
+        description:
+          'Switch app icons live across the window, Windows taskbar, titlebar, sidebar, and About screen with multi-resolution .ico and inline SVG rendering.'
+      },
+      {
+        kind: 'improvement',
+        title: 'Frosted-Glass Player Quality Menu',
+        description:
+          'Replaced the native browser dropdown in the anime player with a custom upward-opening frosted-glass quality popover.'
+      },
+      {
+        kind: 'fix',
+        title: 'Ascending Chapter & Episode Fallback Order',
+        description:
+          'Standardized chapter lists and inline anime episode panels to sort from Chapter 1 / Episode 1 by default.'
+      }
+    ],
+    mobile: [
+      {
+        kind: 'feature',
+        title: 'Native Android Launcher Icon Switcher',
+        description:
+          'Change your Android launcher icon directly from Display Settings using adaptive activity aliases and high-resolution previews.'
+      },
+      {
+        kind: 'fix',
+        title: 'Ascending Chapter & Episode Default Sort',
+        description:
+          'Defaulted manga chapters, anime episodes, and the in-reader chapter sheet to start from Chapter 1 / Episode 1, with a Default Sort picker in Reader Settings.'
+      }
+    ]
+  },
+  {
     version: '2.4.0',
     date: '2026-11-28',
     summary: 'Player parity, offline anime downloads, and What’s New highlights.',
