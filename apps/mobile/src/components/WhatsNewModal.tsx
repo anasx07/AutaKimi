@@ -1,10 +1,11 @@
 import React from "react";
 import { Modal, View, ScrollView, TouchableOpacity } from "react-native";
-import { X, ArrowUpRight } from "lucide-react-native";
+import { X, ArrowUpRight, Star, Coffee } from "lucide-react-native";
 import type {
   PlatformReleaseNotes,
   ReleaseNoteKind,
 } from "@common/config/releaseNotes";
+import { DataService } from "@renderer/shared/api";
 import { Typography, Button } from "../native/ui";
 import { useAppTheme } from "../mobile/theme";
 
@@ -179,20 +180,42 @@ export function WhatsNewModal({
           </ScrollView>
 
           {/* Footer */}
-          <View className="px-5 py-3.5 border-t border-border/60 bg-secondary/20 flex-row items-center justify-between gap-3">
-            {mode === "update" && hasMoreHistory && onViewAllHistory ? (
+          <View className="px-5 py-3.5 border-t border-border/60 bg-secondary/20 flex-row items-center justify-between gap-2">
+            <View className="flex-row items-center flex-wrap gap-2 flex-1">
+              {mode === "update" && hasMoreHistory && onViewAllHistory ? (
+                <TouchableOpacity
+                  onPress={onViewAllHistory}
+                  className="flex-row items-center gap-1 py-1.5 mr-1"
+                >
+                  <Typography className="text-xs font-medium text-muted-foreground">
+                    History
+                  </Typography>
+                  <ArrowUpRight size={13} color={palette.mutedForeground} />
+                </TouchableOpacity>
+              ) : null}
               <TouchableOpacity
-                onPress={onViewAllHistory}
-                className="flex-row items-center gap-1 py-1.5"
+                onPress={() =>
+                  DataService.openExternal("https://github.com/anasx07/AutaKimi")
+                }
+                className="flex-row items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border/70 bg-background/70"
               >
-                <Typography className="text-xs font-medium text-muted-foreground">
-                  Full changelog
+                <Star size={12} color="#f59e0b" />
+                <Typography className="text-[11px] font-medium text-muted-foreground">
+                  Star
                 </Typography>
-                <ArrowUpRight size={13} color={palette.mutedForeground} />
               </TouchableOpacity>
-            ) : (
-              <View />
-            )}
+              <TouchableOpacity
+                onPress={() =>
+                  DataService.openExternal("https://ko-fi.com/autakimi/goal?g=0")
+                }
+                className="flex-row items-center gap-1 px-2.5 py-1.5 rounded-lg border border-border/70 bg-background/70"
+              >
+                <Coffee size={12} color="#e11d48" />
+                <Typography className="text-[11px] font-medium text-muted-foreground">
+                  Ko-fi
+                </Typography>
+              </TouchableOpacity>
+            </View>
             <Button title="Continue" size="sm" onPress={onClose} />
           </View>
         </View>

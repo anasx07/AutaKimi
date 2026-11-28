@@ -2,7 +2,7 @@ import React, { useState, useMemo } from 'react'
 import { View, ScrollView, TouchableOpacity, Alert } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Stack, router } from 'expo-router'
-import { ArrowLeft, ExternalLink, Shield, Code, Heart, Info, GitBranch, RefreshCw, Sparkles } from 'lucide-react-native'
+import { ArrowLeft, ExternalLink, Shield, Code, Heart, Info, GitBranch, RefreshCw, Sparkles, Star, Coffee } from 'lucide-react-native'
 import { DataService } from '@renderer/shared/api'
 import { getAllReleaseNotesForPlatform } from '@common/config/releaseNotes'
 import { checkMobileReleaseUpdate } from '../src/mobile/updater.native'
@@ -111,6 +111,20 @@ export default function AboutPage(): React.JSX.Element {
               size="sm"
               icon={<Sparkles size={16} color="#e11d48" />}
               onPress={() => setWhatsNewVisible(true)}
+            />
+            <Button
+              title="Star on GitHub"
+              variant="outline"
+              size="sm"
+              icon={<Star size={16} color="#f59e0b" />}
+              onPress={() => DataService.openExternal('https://github.com/anasx07/AutaKimi')}
+            />
+            <Button
+              title="Support on Ko-fi"
+              variant="outline"
+              size="sm"
+              icon={<Coffee size={16} color="#e11d48" />}
+              onPress={() => DataService.openExternal('https://ko-fi.com/autakimi/goal?g=0')}
             />
             <Button
               title="GitHub"

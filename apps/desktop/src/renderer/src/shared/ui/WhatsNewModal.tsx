@@ -1,7 +1,8 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { X, ArrowUpRight } from 'lucide-react'
+import { X, ArrowUpRight, Star, Coffee } from 'lucide-react'
 import type { PlatformReleaseNotes, ReleaseNoteKind } from '@common/config/releaseNotes'
+import { DataService } from '@renderer/shared/api'
 import { Button } from '@renderer/shared/ui'
 import { cn } from '@renderer/shared/lib/utils'
 import appIcon from '../../app/assets/app-icon/256x256.png'
@@ -182,21 +183,37 @@ export function WhatsNewModal({
         </div>
 
         {/* Minimal Footer */}
-        <div className="px-6 py-3.5 border-t border-border/60 bg-secondary/25 flex items-center justify-between gap-3 shrink-0">
-          {mode === 'update' && hasMoreHistory && onViewAllHistory ? (
+        <div className="px-6 py-3.5 border-t border-border/60 bg-secondary/25 flex items-center justify-between gap-3 flex-wrap shrink-0">
+          <div className="flex items-center gap-2 flex-wrap">
+            {mode === 'update' && hasMoreHistory && onViewAllHistory && (
+              <button
+                type="button"
+                onClick={onViewAllHistory}
+                className="inline-flex items-center gap-1 px-2.5 py-1 rounded-md text-xs font-medium text-muted-foreground hover:text-foreground hover:bg-secondary/80 transition-colors"
+              >
+                <span>Full changelog</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </button>
+            )}
             <button
               type="button"
-              onClick={onViewAllHistory}
-              className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
+              onClick={() => DataService.openExternal('https://github.com/anasx07/AutaKimi')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-border/60 bg-background/60 hover:bg-background text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors"
+              title="Star AutaKimi on GitHub"
             >
-              <span>Full changelog</span>
-              <ArrowUpRight className="h-3.5 w-3.5" />
+              <Star className="h-3 w-3 text-amber-500" />
+              <span>Star on GitHub</span>
             </button>
-          ) : (
-            <span className="text-[11px] text-muted-foreground/80">
-              Press <kbd className="px-1.5 py-0.5 rounded bg-background border border-border/70 font-mono text-[10px]">Esc</kbd> to dismiss
-            </span>
-          )}
+            <button
+              type="button"
+              onClick={() => DataService.openExternal('https://ko-fi.com/autakimi/goal?g=0')}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md border border-border/60 bg-background/60 hover:bg-background text-[11px] font-medium text-muted-foreground hover:text-foreground transition-colors"
+              title="Support Cloud Sync Server Goal on Ko-fi"
+            >
+              <Coffee className="h-3 w-3 text-primary" />
+              <span>Support on Ko-fi</span>
+            </button>
+          </div>
 
           <Button size="sm" onClick={onClose} className="h-8 px-5 rounded-lg font-semibold text-xs">
             Continue

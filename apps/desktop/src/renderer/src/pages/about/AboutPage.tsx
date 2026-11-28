@@ -4,7 +4,7 @@ import { DataService } from '@renderer/shared/api'
 import { isMobile } from '@renderer/shared/platform'
 import { useNavigate } from 'react-router-dom'
 import { useState, useMemo } from 'react'
-import { Info, Github, ExternalLink, ShieldCheck, Code, Heart, Sparkles, Users, RefreshCcw } from 'lucide-react'
+import { Info, Github, ExternalLink, ShieldCheck, Code, Heart, Sparkles, Users, RefreshCcw, Star, Coffee } from 'lucide-react'
 import { useUIStore } from '@renderer/shared/model'
 import { getAllReleaseNotesForPlatform } from '@common/config/releaseNotes'
 import appIcon from '../../app/assets/app-icon/256x256.png'
@@ -105,6 +105,24 @@ export default function AboutPage(): React.JSX.Element {
             >
               <Github className="h-4 w-4" />
               Source Code
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-2 rounded-xl px-4 h-9 border-border/60 bg-secondary/40 backdrop-blur-sm hover:bg-secondary/70 text-xs font-bold transition-all"
+              onClick={() => DataService.openExternal('https://github.com/anasx07/AutaKimi')}
+            >
+              <Star className="h-4 w-4 text-amber-500" />
+              Star on GitHub
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-2 rounded-xl px-4 h-9 border-border/60 bg-secondary/40 backdrop-blur-sm hover:bg-secondary/70 text-xs font-bold transition-all"
+              onClick={() => DataService.openExternal('https://ko-fi.com/autakimi/goal?g=0')}
+            >
+              <Coffee className="h-4 w-4 text-primary" />
+              Support on Ko-fi
             </Button>
             <Button
               variant="outline"

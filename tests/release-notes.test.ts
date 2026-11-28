@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
+import rootPkg from '../package.json'
 import {
+  RELEASE_NOTES,
   getWhatsNewNotes,
   getAllReleaseNotesForPlatform,
   compareSemver,
@@ -158,5 +160,24 @@ describe('releaseNotes & What’s New resolution', () => {
       '2.4.0',
       '2.3.1'
     ])
+  })
+
+  it('documents the current package.json version in RELEASE_NOTES for at least one platform', () => {
+    const desktop = getWhatsNewNotes({
+      platform: 'desktop',
+      currentVersion: rootPkg.version,
+      lastSeenVersion: '2.3.1',
+      hasExistingUserData: true,
+      releaseNotes: RELEASE_NOTES
+    })
+    const mobile = getWhatsNewNotes({
+      platform: 'mobile',
+      currentVersion: rootPkg.version,
+      lastSeenVersion: '2.3.1',
+      hasExistingUserData: true,
+      releaseNotes: RELEASE_NOTES
+    })
+    expect(RELEASE_NOTES.some((e) => e.version === rootPkg.version)).toBe(true)
+    expect(desktop.shouldShow || mobile.shouldShow).toBe(true)
   })
 })
