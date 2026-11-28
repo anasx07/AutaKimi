@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import {
   View,
   ScrollView,
@@ -9,6 +9,8 @@ import {
 import { Typography, Button, Card } from "@mobile/native/ui";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { DataService } from "@renderer/shared/api";
+import { getAllReleaseNotesForPlatform } from "@common/config/releaseNotes";
+import { WhatsNewModal } from "../../src/components/WhatsNewModal";
 import {
   checkMobileReleaseUpdate,
   type MobileReleaseCheckResult,
@@ -34,6 +36,7 @@ import {
   Package,
   Share2,
   RefreshCw,
+  Sparkles,
 } from "lucide-react-native";
 
 type SettingsMap = Record<string, string>;
@@ -43,6 +46,8 @@ export default function SettingsTab() {
   const [loading, setLoading] = useState(true);
   const [clearing, setClearing] = useState(false);
   const [backupLoading, setBackupLoading] = useState(false);
+  const [whatsNewVisible, setWhatsNewVisible] = useState(false);
+  const mobileNotes = useMemo(() => getAllReleaseNotesForPlatform("mobile"), []);
   const [checkingUpdate, setCheckingUpdate] = useState(false);
   const [updateInfo, setUpdateInfo] = useState<MobileReleaseCheckResult | null>(
     null,
@@ -695,6 +700,24 @@ export default function SettingsTab() {
             </TouchableOpacity>
             <View className="border-t border-border/50" />
             <TouchableOpacity
+              onPress={() => setWhatsNewVisible(true)}
+              className="flex-row items-center justify-between px-4 py-4 active:bg-secondary"
+            >
+              <View className="flex-row items-center flex-1 mr-2">
+                <Sparkles size={18} color="#e11d48" />
+                <View className="ml-3 flex-1">
+                  <Typography className="font-medium">
+                    What&apos;s New
+                  </Typography>
+                  <Typography className="text-xs text-muted-foreground">
+                    View recent Mobile release highlights
+                  </Typography>
+                </View>
+              </View>
+              <ChevronRight size={16} color="#94a3b8" />
+            </TouchableOpacity>
+            <View className="border-t border-border/50" />
+            <TouchableOpacity
               onPress={handleCheckUpdate}
               disabled={checkingUpdate}
               className="flex-row items-center justify-between px-4 py-4 active:bg-secondary"
@@ -721,6 +744,14 @@ export default function SettingsTab() {
           </Card>
         </View>
       </ScrollView>
+
+      <WhatsNewModal
+        visible={whatsNewVisible}
+        onClose={() => setWhatsNewVisible(false)}
+        notes={mobileNotes}
+        currentVersion={DataService.version}
+        mode="history"
+      />
     </SafeAreaView>
   );
 }

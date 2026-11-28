@@ -1,9 +1,12 @@
 import { Card, Button, Badge, MobilePage } from '@renderer/shared/ui'
+import { WhatsNewModal } from '@renderer/shared/ui/WhatsNewModal'
 import { DataService } from '@renderer/shared/api'
 import { isMobile } from '@renderer/shared/platform'
 import { useNavigate } from 'react-router-dom'
+import { useState, useMemo } from 'react'
 import { Info, Github, ExternalLink, ShieldCheck, Code, Heart, Sparkles, Users, RefreshCcw } from 'lucide-react'
 import { useUIStore } from '@renderer/shared/model'
+import { getAllReleaseNotesForPlatform } from '@common/config/releaseNotes'
 import appIcon from '../../app/assets/app-icon/256x256.png'
 
 export default function AboutPage(): React.JSX.Element {
@@ -12,6 +15,8 @@ export default function AboutPage(): React.JSX.Element {
   const version = DataService.version
   const updateStatus = useUIStore((s) => s.updateStatus)
   const updateVersion = useUIStore((s) => s.updateVersion)
+  const [whatsNewOpen, setWhatsNewOpen] = useState(false)
+  const desktopNotes = useMemo(() => getAllReleaseNotesForPlatform('desktop'), [])
 
   const features = [
     {
@@ -109,6 +114,15 @@ export default function AboutPage(): React.JSX.Element {
             >
               <ExternalLink className="h-4 w-4" />
               Official Site
+            </Button>
+            <Button
+              variant="outline"
+              size="sm"
+              className="gap-2 rounded-xl px-4 h-9 border-border/60 bg-secondary/40 backdrop-blur-sm hover:bg-secondary/70 text-xs font-bold transition-all"
+              onClick={() => setWhatsNewOpen(true)}
+            >
+              <Sparkles className="h-4 w-4 text-primary" />
+              What&apos;s New
             </Button>
             <Button
               variant="outline"
@@ -232,6 +246,14 @@ export default function AboutPage(): React.JSX.Element {
           </p>
         </div>
       </div>
+
+      <WhatsNewModal
+        isOpen={whatsNewOpen}
+        onClose={() => setWhatsNewOpen(false)}
+        notes={desktopNotes}
+        currentVersion={version}
+        mode="history"
+      />
     </MobilePage>
   )
 }

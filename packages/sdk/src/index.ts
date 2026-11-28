@@ -22,3 +22,4 @@ export * from "./utils/smartDownloads";
 export * from "./utils/discordPresence";
 export * from "./utils/wrappedStats";
 export * from "./utils/videoQuality";
+export * from "./config/releaseNotes";

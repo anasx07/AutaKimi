@@ -1,5 +1,5 @@
 import { Outlet, useLocation, useNavigate } from 'react-router-dom'
-import { lazy, Suspense, useEffect, useRef } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { Sidebar } from '../components/Sidebar'
 import { MobileBottomNav } from '../components/MobileBottomNav'
 import { sharedTabNavigationMemory } from '../components/navigationMemory'
@@ -8,16 +8,97 @@ import { TitleBar } from '@renderer/widgets/title-bar'
 import { DownloadQueueProcessor } from '@renderer/widgets/download-queue'
 import Toast from '@renderer/shared/ui/Toast'
 import { UpdaterToast } from '@renderer/shared/ui/UpdaterToast'
+import { WhatsNewModal } from '@renderer/shared/ui/WhatsNewModal'
 import { useAppUpdater } from '../hooks/useAppUpdater'
 import { StoreInitializer } from '../StoreInitializer'
 import { useLibraryStore } from '@renderer/shared/model'
 import { ErrorBoundary } from '@renderer/shared/ui/ErrorBoundary'
+import { DataService } from '@renderer/shared/api'
 import { isMobile } from '@renderer/shared/platform'
 import { cn } from '@renderer/shared/lib/utils'
+import {
+  getWhatsNewNotes,
+  getAllReleaseNotesForPlatform,
+  type PlatformReleaseNotes
+} from '@common/config/releaseNotes'
 
 const MediaDetails = lazy(() => import('@renderer/widgets/media-details/MediaDetails'))
 const ChapterReader = lazy(() => import('@renderer/widgets/reader/ChapterReader'))
 const AnimeViewer = lazy(() => import('@renderer/widgets/anime-viewer/AnimeViewer'))
+
+function PostUpdateWhatsNewGate(): React.JSX.Element | null {
+  const mobile = isMobile()
+  const [whatsNewNotes, setWhatsNewNotes] = useState<PlatformReleaseNotes[]>([])
+  const [hasMoreHistory, setHasMoreHistory] = useState(false)
+  const [mode, setMode] = useState<'update' | 'history'>('update')
+  const [isOpen, setIsOpen] = useState(false)
+  const checkedRef = useRef(false)
+
+  useEffect(() => {
+    if (mobile || checkedRef.current) return
+    checkedRef.current = true
+
+    const checkWhatsNew = async () => {
+      try {
+        const currentVersion = DataService.version
+        const lastSeenRaw = await DataService.db.getSetting('last_seen_version').catch(() => null)
+        const lastSeenVersion =
+          typeof lastSeenRaw === 'string'
+            ? lastSeenRaw
+            : (lastSeenRaw as { value?: string } | null)?.value || null
+
+        const libraryCount = useLibraryStore.getState().library.length
+        let hasExistingUserData = libraryCount > 0
+        if (!hasExistingUserData) {
+          const histRows = await DataService.db.getHistory({ limit: 1 }).catch(() => [])
+          hasExistingUserData = Array.isArray(histRows) && histRows.length > 0
+        }
+
+        const resolution = getWhatsNewNotes({
+          platform: 'desktop',
+          currentVersion,
+          lastSeenVersion,
+          hasExistingUserData
+        })
+
+        if (resolution.nextSeenVersion && resolution.nextSeenVersion !== lastSeenVersion) {
+          await DataService.db
+            .setSetting('last_seen_version', resolution.nextSeenVersion)
+            .catch(() => {})
+        }
+
+        if (resolution.shouldShow && resolution.notes.length > 0) {
+          setWhatsNewNotes(resolution.notes)
+          setHasMoreHistory(resolution.hasMoreHistory)
+          setMode('update')
+          setIsOpen(true)
+        }
+      } catch (err) {
+        console.warn('[WhatsNew] Desktop check failed:', err)
+      }
+    }
+
+    void checkWhatsNew()
+  }, [mobile])
+
+  if (mobile) return null
+
+  return (
+    <WhatsNewModal
+      isOpen={isOpen}
+      onClose={() => setIsOpen(false)}
+      notes={whatsNewNotes}
+      currentVersion={DataService.version}
+      mode={mode}
+      hasMoreHistory={hasMoreHistory}
+      onViewAllHistory={() => {
+        setWhatsNewNotes(getAllReleaseNotesForPlatform('desktop'))
+        setMode('history')
+        setHasMoreHistory(false)
+      }}
+    />
+  )
+}
 
 export function AppLayout(): React.JSX.Element {
   useAppUpdater()
@@ -206,6 +287,7 @@ export function AppLayout(): React.JSX.Element {
         )}
         <Toast />
         {!mobile && <UpdaterToast />}
+        {!mobile && <PostUpdateWhatsNewGate />}
       </div>
     </StoreInitializer>
   )

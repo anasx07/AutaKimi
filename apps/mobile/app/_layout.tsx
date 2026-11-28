@@ -8,8 +8,14 @@ import { StatusBar } from 'expo-status-bar';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
 import { DataService } from '@renderer/shared/api';
+import {
+  getWhatsNewNotes,
+  getAllReleaseNotesForPlatform,
+  type PlatformReleaseNotes,
+} from '@common/config/releaseNotes';
 import { syncClient } from '../src/mobile/sync-client.native';
 import { useAppTheme } from '../src/mobile/theme';
+import { WhatsNewModal } from '../src/components/WhatsNewModal';
 import '../global.css';
 
 cssInterop(Image, { className: 'style' });
@@ -19,6 +25,10 @@ const queryClient = new QueryClient();
 
 export default function RootLayout() {
   const [initialized, setInitialized] = useState(false);
+  const [whatsNewVisible, setWhatsNewVisible] = useState(false);
+  const [whatsNewNotes, setWhatsNewNotes] = useState<PlatformReleaseNotes[]>([]);
+  const [whatsNewMode, setWhatsNewMode] = useState<'update' | 'history'>('update');
+  const [whatsNewHasMore, setWhatsNewHasMore] = useState(false);
   const { isDark, setColorScheme, themeVars, themeClassName, palette } = useAppTheme();
 
   useEffect(() => {
@@ -36,8 +46,44 @@ export default function RootLayout() {
         } else {
           setColorScheme('system');
         }
+
+        const currentVersion = DataService.version;
+        const lastSeenVersion =
+          typeof settings?.last_seen_version === 'string'
+            ? settings.last_seen_version
+            : null;
+        const [libSample, histSample] = await Promise.all([
+          DataService.db.getLibrary({ limit: 1 }).catch(() => []),
+          DataService.db.getHistory({ limit: 1 }).catch(() => []),
+        ]);
+        const hasExistingUserData =
+          (Array.isArray(libSample) && libSample.length > 0) ||
+          (Array.isArray(histSample) && histSample.length > 0);
+
+        const resolution = getWhatsNewNotes({
+          platform: 'mobile',
+          currentVersion,
+          lastSeenVersion,
+          hasExistingUserData,
+        });
+
+        if (
+          resolution.nextSeenVersion &&
+          resolution.nextSeenVersion !== lastSeenVersion
+        ) {
+          await DataService.db
+            .setSetting('last_seen_version', resolution.nextSeenVersion)
+            .catch(() => {});
+        }
+
+        if (resolution.shouldShow && resolution.notes.length > 0) {
+          setWhatsNewNotes(resolution.notes);
+          setWhatsNewHasMore(resolution.hasMoreHistory);
+          setWhatsNewMode('update');
+          setWhatsNewVisible(true);
+        }
       } catch (e) {
-        console.error('Failed to initialize theme setting:', e);
+        console.error('Failed to initialize theme or release notes:', e);
       }
       setInitialized(true);
       
@@ -73,6 +119,19 @@ export default function RootLayout() {
         >
           <Stack.Screen name="(tabs)" />
         </Stack>
+        <WhatsNewModal
+          visible={whatsNewVisible}
+          onClose={() => setWhatsNewVisible(false)}
+          notes={whatsNewNotes}
+          currentVersion={DataService.version}
+          mode={whatsNewMode}
+          hasMoreHistory={whatsNewHasMore}
+          onViewAllHistory={() => {
+            setWhatsNewNotes(getAllReleaseNotesForPlatform('mobile'));
+            setWhatsNewMode('history');
+            setWhatsNewHasMore(false);
+          }}
+        />
       </QueryClientProvider>
     </View>
   );
