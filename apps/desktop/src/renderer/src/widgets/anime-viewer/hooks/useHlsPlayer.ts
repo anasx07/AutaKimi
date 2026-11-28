@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import Hls from 'hls.js'
 import { DataService } from '@renderer/shared/api'
+import { normalizeQualityLevels, matchSavedQualityLevel } from '@common/utils/videoQuality'
 import { QualityLevel } from '../components/VideoControls'
 
 function formatTime(seconds: number): string {
@@ -78,6 +79,11 @@ export function useHlsPlayer({
 
   // Setup HLS / Video playback & attach proxy headers
   useEffect(() => {
+    setQualityLevels([])
+    setSelectedQuality(-1)
+    setCurrentQualityLabel('')
+    setMp4QualityLabel('')
+
     if (!activeServerUrl) return
 
     let isMounted = true
@@ -155,46 +161,25 @@ export function useHlsPlayer({
             if (isMounted) {
               const rawLevels = (data as any)?.levels || hls.levels || []
               if (rawLevels && rawLevels.length > 0) {
-                const parsed: QualityLevel[] = rawLevels.map((lvl: any, idx: number) => {
-                  const height = lvl.height || 0
-                  const label =
-                    height > 0 ? `${height}p` : lvl.name || `${Math.round(lvl.bitrate / 1000)}k`
-                  return {
+                const sorted = normalizeQualityLevels(
+                  rawLevels.map((lvl: any, idx: number) => ({
                     index: idx,
-                    height,
+                    width: lvl.width,
+                    height: lvl.height,
                     bitrate: lvl.bitrate,
-                    label
-                  }
-                })
-
-                // Deduplicate by height keeping highest bitrate, and sort descending
-                const heightMap = new Map<number, QualityLevel>()
-                for (const lvl of parsed) {
-                  const existing = heightMap.get(lvl.height)
-                  if (!existing || (lvl.bitrate && lvl.bitrate > (existing.bitrate || 0))) {
-                    heightMap.set(lvl.height, lvl)
-                  }
-                }
-                const sorted = Array.from(heightMap.values()).sort((a, b) => b.height - a.height)
+                    name: lvl.name
+                  }))
+                )
                 setQualityLevels(sorted)
 
                 // Check stored preference
                 const savedQuality =
                   localStorage.getItem('autakimi-anime-preferred-quality') || 'auto'
-                if (savedQuality && savedQuality !== 'auto') {
-                  const matched = sorted.find(
-                    (q) =>
-                      q.label.toLowerCase() === savedQuality.toLowerCase() ||
-                      (parseInt(savedQuality, 10) > 0 && q.height === parseInt(savedQuality, 10))
-                  )
-                  if (matched) {
-                    hls.currentLevel = matched.index
-                    setSelectedQuality(matched.index)
-                    setCurrentQualityLabel(matched.label)
-                  } else {
-                    hls.currentLevel = -1
-                    setSelectedQuality(-1)
-                  }
+                const matched = matchSavedQualityLevel(sorted, savedQuality)
+                if (matched) {
+                  hls.currentLevel = matched.index
+                  setSelectedQuality(matched.index)
+                  setCurrentQualityLabel(matched.label)
                 } else {
                   hls.currentLevel = -1
                   setSelectedQuality(-1)
