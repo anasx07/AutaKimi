@@ -21,6 +21,23 @@ import { router, useFocusEffect } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useColorScheme } from "nativewind";
 
+function safeParseMetadata(raw: unknown): Record<string, any> {
+  if (!raw) return {};
+  if (typeof raw === "string") {
+    try {
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed)
+        ? parsed
+        : {};
+    } catch {
+      return {};
+    }
+  }
+  return typeof raw === "object" && !Array.isArray(raw)
+    ? (raw as Record<string, any>)
+    : {};
+}
+
 // Local hook — avoids importing shared useMangaQueries which pulls in
 // Vite-specific SourceRegistry (import.meta.glob) that Metro can't handle
 function useLibraryItems(type?: "manga" | "anime") {
@@ -46,11 +63,7 @@ function useLibraryItems(type?: "manga" | "anime") {
         author: e.author,
         artist: e.artist,
         genres: e.genres,
-        ...(e.metadata
-          ? typeof e.metadata === "string"
-            ? JSON.parse(e.metadata)
-            : e.metadata
-          : {}),
+        ...safeParseMetadata(e.metadata),
       }));
     },
     initialPageParam: 0,

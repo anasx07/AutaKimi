@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef, useMemo, useCallback } from 'react'
+import { useEffect, useState, useRef, useMemo, useCallback, PointerEvent as ReactPointerEvent } from 'react'
 import {
   useLibraryStore,
   useReaderStore,
@@ -85,6 +85,8 @@ export default function ChapterReader() {
   const [scrollEl, setScrollEl] = useState<HTMLDivElement | null>(null)
   const [showShareModal, setShowShareModal] = useState(false)
   const [scrubberHover, setScrubberHover] = useState<{ x: number; page: number } | null>(null)
+  const [isScrubbing, setIsScrubbing] = useState(false)
+  const scrubberRef = useRef<HTMLDivElement>(null)
   const [isZenMode, setIsZenMode] = useState(false)
   const [zenToast, setZenToast] = useState<string | null>(null)
   const [isTopHovered, setIsTopHovered] = useState(false)
@@ -759,6 +761,74 @@ export default function ChapterReader() {
     [isInfiniteScroll, findNextChapter]
   )
 
+  const computeScrubFromClientX = useCallback(
+    (clientX: number): { x: number; page: number } | null => {
+      const el = scrubberRef.current
+      if (!el || totalPages <= 0) return null
+      const rect = el.getBoundingClientRect()
+      if (rect.width <= 0) return null
+      const x = Math.max(0, Math.min(rect.width, clientX - rect.left))
+      const isRtl =
+        readingMode === 'paged-rtl' ||
+        readingMode === 'continuous-rtl' ||
+        readingMode === 'paged-double-rtl'
+      const ratio = isRtl ? 1 - x / rect.width : x / rect.width
+      const page = Math.max(1, Math.min(totalPages, Math.ceil(ratio * totalPages)))
+      return { x, page }
+    },
+    [readingMode, totalPages]
+  )
+
+  const jumpToPageNumber = useCallback(
+    (targetPage: number, smooth: boolean) => {
+      if (isVertical || isHorizontalContinuous) {
+        const safeId = activeChapter?.id
+          ? typeof CSS !== 'undefined' && CSS.escape
+            ? CSS.escape(activeChapter.id)
+            : activeChapter.id
+          : ''
+        const chapterSelector = safeId ? `[data-chapter-id="${safeId}"] ` : ''
+        const pageEl = scrollRef.current?.querySelector(
+          `${chapterSelector}[data-page-index="${targetPage - 1}"]`
+        )
+        if (pageEl) {
+          pageEl.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto' })
+        }
+      } else {
+        setCurrentPage(targetPage)
+        if (activeChapter) {
+          savePageProgress(activeChapter.id, targetPage, activeChapter.number)
+        }
+      }
+    },
+    [isVertical, isHorizontalContinuous, activeChapter, savePageProgress]
+  )
+
+  useEffect(() => {
+    if (!isScrubbing) return
+
+    const handlePointerMove = (e: PointerEvent) => {
+      const next = computeScrubFromClientX(e.clientX)
+      if (!next) return
+      setScrubberHover(next)
+      jumpToPageNumber(next.page, false)
+    }
+
+    const handlePointerUp = () => {
+      setIsScrubbing(false)
+      setScrubberHover(null)
+    }
+
+    window.addEventListener('pointermove', handlePointerMove)
+    window.addEventListener('pointerup', handlePointerUp)
+    window.addEventListener('pointercancel', handlePointerUp)
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove)
+      window.removeEventListener('pointerup', handlePointerUp)
+      window.removeEventListener('pointercancel', handlePointerUp)
+    }
+  }, [isScrubbing, computeScrubFromClientX, jumpToPageNumber])
+
   if (!activeChapter || !selectedManga || !resolvedPkg) return null
 
   const readerBg =
@@ -958,54 +1028,34 @@ export default function ChapterReader() {
 
       {totalPages > 0 && (
         <div
-          className="fixed bottom-0 left-0 right-0 h-2 hover:h-2.5 bg-neutral-950/60 backdrop-blur-sm z-[110] cursor-pointer group transition-all"
+          ref={scrubberRef}
+          className={cn(
+            'fixed bottom-0 left-0 right-0 bg-neutral-950/60 backdrop-blur-sm z-[110] cursor-pointer group transition-all touch-none select-none',
+            isScrubbing ? 'h-2.5' : 'h-2 hover:h-2.5'
+          )}
           onMouseMove={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect()
-            const x = e.clientX - rect.left
-            const isRtl =
-              readingMode === 'paged-rtl' ||
-              readingMode === 'continuous-rtl' ||
-              readingMode === 'paged-double-rtl'
-            const ratio = isRtl ? 1 - x / rect.width : x / rect.width
-            const hoverPage = Math.max(1, Math.min(totalPages, Math.ceil(ratio * totalPages)))
-            setScrubberHover({ x, page: hoverPage })
+            if (isScrubbing) return
+            const next = computeScrubFromClientX(e.clientX)
+            if (next) setScrubberHover(next)
           }}
-          onMouseLeave={() => setScrubberHover(null)}
-          onClick={(e) => {
-            const rect = e.currentTarget.getBoundingClientRect()
-            const x = e.clientX - rect.left
-            const isRtl =
-              readingMode === 'paged-rtl' ||
-              readingMode === 'continuous-rtl' ||
-              readingMode === 'paged-double-rtl'
-            const ratio = isRtl ? 1 - x / rect.width : x / rect.width
-            const targetPage = Math.max(1, Math.min(totalPages, Math.ceil(ratio * totalPages)))
-
-            if (isVertical || isHorizontalContinuous) {
-              const safeId = activeChapter?.id
-                ? typeof CSS !== 'undefined' && CSS.escape
-                  ? CSS.escape(activeChapter.id)
-                  : activeChapter.id
-                : ''
-              const chapterSelector = safeId ? `[data-chapter-id="${safeId}"] ` : ''
-              const pageEl = scrollRef.current?.querySelector(
-                `${chapterSelector}[data-page-index="${targetPage - 1}"]`
-              )
-              if (pageEl) {
-                pageEl.scrollIntoView({ behavior: 'smooth' })
-              }
-            } else {
-              setCurrentPage(targetPage)
-              if (activeChapter) {
-                savePageProgress(activeChapter.id, targetPage, activeChapter.number)
-              }
-            }
+          onMouseLeave={() => {
+            if (!isScrubbing) setScrubberHover(null)
+          }}
+          onPointerDown={(e: ReactPointerEvent<HTMLDivElement>) => {
+            if (e.button !== 0 && e.pointerType === 'mouse') return
+            e.preventDefault()
+            const next = computeScrubFromClientX(e.clientX)
+            if (!next) return
+            setIsScrubbing(true)
+            setScrubberHover(next)
+            jumpToPageNumber(next.page, true)
           }}
           title="Seek Page"
         >
           <div
             className={cn(
-              'absolute top-0 bottom-0 bg-primary transition-all duration-150 shadow-[0_0_15px_rgba(var(--primary),0.6)]',
+              'absolute top-0 bottom-0 bg-primary shadow-[0_0_15px_rgba(var(--primary),0.6)]',
+              isScrubbing ? 'transition-none' : 'transition-all duration-150',
               readingMode === 'paged-rtl' ||
                 readingMode === 'continuous-rtl' ||
                 readingMode === 'paged-double-rtl'

@@ -1,4 +1,11 @@
-import { memo, useRef, MouseEvent } from 'react'
+import {
+  memo,
+  useRef,
+  useState,
+  useCallback,
+  useEffect,
+  PointerEvent as ReactPointerEvent
+} from 'react'
 import {
   Play,
   Pause,
@@ -79,14 +86,57 @@ export const MiniPipControls = memo(function MiniPipControls({
   onClose
 }: MiniPipControlsProps) {
   const barRef = useRef<HTMLDivElement | null>(null)
+  const [isDragging, setIsDragging] = useState(false)
+  const [dragTime, setDragTime] = useState<number | null>(null)
 
-  const handleSeek = (e: MouseEvent<HTMLDivElement>) => {
+  const computeTimeFromClientX = useCallback(
+    (clientX: number): number | null => {
+      if (!barRef.current || !duration) return null
+      const rect = barRef.current.getBoundingClientRect()
+      if (rect.width <= 0) return null
+      const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width))
+      return ratio * duration
+    },
+    [duration]
+  )
+
+  const handlePointerDown = (e: ReactPointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return
     e.stopPropagation()
-    if (!barRef.current || !duration) return
-    const rect = barRef.current.getBoundingClientRect()
-    const ratio = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width))
-    onSeekTo(ratio * duration)
+    e.preventDefault()
+    const targetTime = computeTimeFromClientX(e.clientX)
+    if (targetTime === null) return
+    setIsDragging(true)
+    setDragTime(targetTime)
+    onSeekTo(targetTime)
   }
+
+  useEffect(() => {
+    if (!isDragging) return
+
+    const handlePointerMove = (e: PointerEvent) => {
+      const targetTime = computeTimeFromClientX(e.clientX)
+      if (targetTime === null) return
+      setDragTime(targetTime)
+      onSeekTo(targetTime)
+    }
+
+    const handlePointerUp = () => {
+      setIsDragging(false)
+      setDragTime(null)
+    }
+
+    window.addEventListener('pointermove', handlePointerMove)
+    window.addEventListener('pointerup', handlePointerUp)
+    window.addEventListener('pointercancel', handlePointerUp)
+    return () => {
+      window.removeEventListener('pointermove', handlePointerMove)
+      window.removeEventListener('pointerup', handlePointerUp)
+      window.removeEventListener('pointercancel', handlePointerUp)
+    }
+  }, [isDragging, computeTimeFromClientX, onSeekTo])
+
+  const displayedTime = isDragging && dragTime !== null ? dragTime : currentTime
 
   return (
     <div className="pointer-events-none absolute inset-0 z-30 flex flex-col justify-between">
@@ -214,10 +264,16 @@ export const MiniPipControls = memo(function MiniPipControls({
           {videoType !== 'embed' && (
             <div
               ref={barRef}
-              onClick={handleSeek}
-              className="relative w-full h-3 flex items-center cursor-pointer group/miniseek mb-1"
+              onPointerDown={handlePointerDown}
+              onClick={(e) => e.stopPropagation()}
+              className="relative w-full h-3 flex items-center cursor-pointer group/miniseek mb-1 touch-none select-none"
             >
-              <div className="w-full h-1 group-hover/miniseek:h-1.5 bg-white/25 rounded-full overflow-hidden relative transition-all">
+              <div
+                className={cn(
+                  'w-full bg-white/25 rounded-full overflow-hidden relative transition-all',
+                  isDragging ? 'h-1.5' : 'h-1 group-hover/miniseek:h-1.5'
+                )}
+              >
                 {duration > 0 && skipTimes?.op && skipTimes.op.startTime < duration && (
                   <div
                     className="absolute top-0 bottom-0 bg-amber-400/70 pointer-events-none"
@@ -228,8 +284,8 @@ export const MiniPipControls = memo(function MiniPipControls({
                   />
                 )}
                 <div
-                  className="h-full bg-primary rounded-full"
-                  style={{ width: `${duration ? (currentTime / duration) * 100 : 0}%` }}
+                  className={cn('h-full bg-primary rounded-full', isDragging && 'transition-none')}
+                  style={{ width: `${duration ? (displayedTime / duration) * 100 : 0}%` }}
                 />
               </div>
             </div>
@@ -290,7 +346,7 @@ export const MiniPipControls = memo(function MiniPipControls({
 
               {videoType !== 'embed' && (
                 <span className="text-[10px] font-mono text-white/75 ml-1">
-                  {formatMiniTime(currentTime)} / {formatMiniTime(duration)}
+                  {formatMiniTime(displayedTime)} / {formatMiniTime(duration)}
                 </span>
               )}
             </div>
