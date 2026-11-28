@@ -12,7 +12,7 @@ import {
 import { useSettingsStore } from '@renderer/shared/model'
 import { DataService } from '@renderer/shared/api'
 import { APP_ICON_VARIANTS } from '@common/config/appIcons'
-import { getAppIconAsset } from '@renderer/shared/lib/appIcons'
+import { AppIconGraphic } from '@renderer/shared/ui/AppIconGraphic'
 import { cn } from '@renderer/shared/lib/utils'
 import type { DiscordRpcStatus } from '@common/utils/discordPresence'
 import {
@@ -202,10 +202,10 @@ export function GeneralSettings({ onThemeSelect }: GeneralSettingsProps): React.
                       <Check className="w-3 h-3" strokeWidth={3} />
                     </span>
                   )}
-                  <img
-                    src={getAppIconAsset(variant.id)}
-                    alt={variant.label}
-                    className="w-12 h-12 rounded-full object-contain mb-2.5 transition-transform duration-200 group-hover:scale-105"
+                  <AppIconGraphic
+                    iconId={variant.id}
+                    label={variant.label}
+                    className="w-12 h-12 rounded-full mb-2.5 transition-transform duration-200 group-hover:scale-105"
                   />
                   <span className="text-xs font-bold text-foreground leading-tight">
                     {variant.label}

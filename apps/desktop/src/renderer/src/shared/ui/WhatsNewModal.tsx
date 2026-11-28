@@ -6,7 +6,7 @@ import { DataService } from '@renderer/shared/api'
 import { Button } from '@renderer/shared/ui'
 import { cn } from '@renderer/shared/lib/utils'
 import { useSettingsStore } from '@renderer/shared/model'
-import { getAppIconAsset } from '@renderer/shared/lib/appIcons'
+import { AppIconGraphic } from '@renderer/shared/ui/AppIconGraphic'
 
 interface WhatsNewModalProps {
   isOpen: boolean
@@ -52,7 +52,6 @@ export function WhatsNewModal({
   onViewAllHistory
 }: WhatsNewModalProps): React.JSX.Element | null {
   const appIconId = useSettingsStore((s) => s.appIcon)
-  const activeIconSrc = getAppIconAsset(appIconId)
 
   useEffect(() => {
     if (!isOpen) return
@@ -85,10 +84,10 @@ export function WhatsNewModal({
         {/* Clean Editorial Header */}
         <div className="px-6 pt-5 pb-4 border-b border-border/60 flex items-start justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3.5 min-w-0">
-            <img
-              src={activeIconSrc}
-              alt="AutaKimi"
-              className="w-10 h-10 rounded-xl object-contain bg-secondary/60 p-1 border border-border/60 shrink-0"
+            <AppIconGraphic
+              iconId={appIconId}
+              label="AutaKimi"
+              className="w-10 h-10 rounded-xl bg-secondary/60 p-1 border border-border/60 shrink-0"
             />
             <div className="min-w-0">
               <div className="flex items-center gap-2">
