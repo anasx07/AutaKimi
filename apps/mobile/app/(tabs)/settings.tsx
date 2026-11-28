@@ -5,11 +5,17 @@ import {
   TouchableOpacity,
   Switch,
   Alert,
+  Image,
 } from "react-native";
 import { Typography, Button, Card } from "@mobile/native/ui";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { DataService } from "@renderer/shared/api";
 import { getAllReleaseNotesForPlatform } from "@common/config/releaseNotes";
+import { APP_ICON_VARIANTS, DEFAULT_APP_ICON_ID } from "@common/config/appIcons";
+import {
+  applyNativeAppIcon,
+  getMobileAppIconAsset,
+} from "../../src/mobile/appIcon.native";
 import { WhatsNewModal } from "../../src/components/WhatsNewModal";
 import {
   checkMobileReleaseUpdate,
@@ -495,6 +501,58 @@ export default function SettingsTab() {
                 trackColor={{ false: switchTrackFalse, true: "#e11d4880" }}
                 thumbColor={boolVal("showNsfw") ? "#e11d48" : switchThumbOff}
               />
+            </View>
+            <View className="border-t border-border/50" />
+            <View className="px-4 py-4">
+              <View className="mb-3">
+                <Typography className="font-medium">App Icon</Typography>
+                <Typography className="text-xs text-muted-foreground">
+                  Choose a Shinobi Neko launcher icon (Android updates home screen in a moment)
+                </Typography>
+              </View>
+              <View className="flex-row flex-wrap justify-between gap-y-2.5">
+                {APP_ICON_VARIANTS.map((variant) => {
+                  const activeIcon = strVal("app_icon", DEFAULT_APP_ICON_ID);
+                  const selected = activeIcon === variant.id;
+                  return (
+                    <TouchableOpacity
+                      key={variant.id}
+                      activeOpacity={0.8}
+                      onPress={() => {
+                        set("app_icon", variant.id);
+                        applyNativeAppIcon(variant.id);
+                      }}
+                      className={`w-[23.5%] items-center rounded-xl py-2.5 px-1 border ${
+                        selected
+                          ? "border-primary bg-primary/10"
+                          : "border-border/60 bg-background/40"
+                      }`}
+                    >
+                      <View className="relative mb-1.5">
+                        <Image
+                          source={getMobileAppIconAsset(variant.id)}
+                          style={{ width: 42, height: 42, borderRadius: 21 }}
+                        />
+                        {selected && (
+                          <View
+                            className="absolute -top-1 -right-1 w-4 h-4 rounded-full bg-primary items-center justify-center"
+                          >
+                            <Check size={10} color="#ffffff" />
+                          </View>
+                        )}
+                      </View>
+                      <Typography
+                        className={`text-[10px] text-center font-semibold ${
+                          selected ? "text-primary" : "text-foreground"
+                        }`}
+                        numberOfLines={1}
+                      >
+                        {variant.label}
+                      </Typography>
+                    </TouchableOpacity>
+                  );
+                })}
+              </View>
             </View>
           </Card>
         </View>

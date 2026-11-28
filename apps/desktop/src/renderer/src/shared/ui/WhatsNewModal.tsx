@@ -5,7 +5,8 @@ import type { PlatformReleaseNotes, ReleaseNoteKind } from '@common/config/relea
 import { DataService } from '@renderer/shared/api'
 import { Button } from '@renderer/shared/ui'
 import { cn } from '@renderer/shared/lib/utils'
-import appIcon from '../../app/assets/app-icon/256x256.png'
+import { useSettingsStore } from '@renderer/shared/model'
+import { getAppIconAsset } from '@renderer/shared/lib/appIcons'
 
 interface WhatsNewModalProps {
   isOpen: boolean
@@ -50,6 +51,9 @@ export function WhatsNewModal({
   hasMoreHistory = false,
   onViewAllHistory
 }: WhatsNewModalProps): React.JSX.Element | null {
+  const appIconId = useSettingsStore((s) => s.appIcon)
+  const activeIconSrc = getAppIconAsset(appIconId)
+
   useEffect(() => {
     if (!isOpen) return
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -82,7 +86,7 @@ export function WhatsNewModal({
         <div className="px-6 pt-5 pb-4 border-b border-border/60 flex items-start justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3.5 min-w-0">
             <img
-              src={appIcon}
+              src={activeIconSrc}
               alt="AutaKimi"
               className="w-10 h-10 rounded-xl object-contain bg-secondary/60 p-1 border border-border/60 shrink-0"
             />

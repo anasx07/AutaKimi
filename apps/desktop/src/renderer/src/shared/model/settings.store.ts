@@ -8,6 +8,7 @@ import {
   CustomThemeConfig,
   DEFAULT_CUSTOM_THEME
 } from '@common/types'
+import { DEFAULT_APP_ICON_ID, isValidAppIconId, type AppIconId } from '@common/config/appIcons'
 import {
   applyCustomThemeVariables,
   clearCustomThemeVariables
@@ -37,6 +38,7 @@ type SettingsState = SettingsSchema['app'] &
     setColorTheme: (colorTheme: ColorThemeType) => Promise<void>
     customThemeConfig: CustomThemeConfig
     setCustomThemeConfig: (config: Partial<CustomThemeConfig>) => Promise<void>
+    setAppIcon: (iconId: AppIconId) => Promise<void>
     setDisplayMode: (mode: ViewMode) => Promise<void>
     setShowNsfw: (val: boolean) => Promise<void>
     setSelectedLangs: (langs: string[]) => Promise<void>
@@ -103,6 +105,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   theme: 'system',
   colorTheme: 'default',
   customThemeConfig: DEFAULT_CUSTOM_THEME,
+  appIcon: DEFAULT_APP_ICON_ID,
   showNsfw: false,
   selectedLangs: ['all'],
   browseMediaType: 'manga',
@@ -255,6 +258,20 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       applyTheme(get().theme, colorTheme, get().customThemeConfig)
     } catch (e) {
       console.error('Failed to save color theme:', e)
+    }
+  },
+
+  setAppIcon: async (iconId) => {
+    const safeId = isValidAppIconId(iconId) ? iconId : DEFAULT_APP_ICON_ID
+    try {
+      await DataService.db.setSetting('app_icon', safeId)
+      try {
+        localStorage.setItem('appIcon', safeId)
+      } catch {}
+      set({ appIcon: safeId })
+      await DataService.window.setIcon(safeId)
+    } catch (e) {
+      console.error('Failed to save app icon:', e)
     }
   },
 
@@ -411,13 +428,16 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
 
   _init: (settings) => {
-    const { theme, colorTheme, customThemeConfig } = settings.app
+    const { theme, colorTheme, customThemeConfig, appIcon } = settings.app
+    const safeIconId = isValidAppIconId(appIcon) ? appIcon : DEFAULT_APP_ICON_ID
 
     // Apply theme and color theme logic via extracted utility
     applyTheme(theme, colorTheme, customThemeConfig)
+    DataService.window.setIcon(safeIconId).catch(() => {})
 
     set({
       ...settings.app,
+      appIcon: safeIconId,
       customThemeConfig: customThemeConfig || DEFAULT_CUSTOM_THEME,
       ...settings.network,
       ...settings.download,

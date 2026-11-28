@@ -3,6 +3,7 @@ import { join } from 'path'
 import { IpcChannel } from '../types/ipc'
 import { registerHandler, wrapIpc, isValidUrl } from './utils'
 import { cloudflareService } from '../services/cloudflare.service'
+import { resolveDesktopAppIconImage } from '../utils/appIcon'
 
 export function registerWindowHandlers() {
   registerHandler(
@@ -68,6 +69,21 @@ export function registerWindowHandlers() {
       if (win && process.platform === 'win32') {
         win.setTitleBarOverlay(options)
       }
+    })
+  )
+
+  registerHandler(
+    IpcChannel.WINDOW_SET_ICON,
+    wrapIpc(async (event, iconId: string) => {
+      if (typeof iconId !== 'string') throw new Error('Invalid icon ID')
+      const win = BrowserWindow.fromWebContents(event.sender)
+      if (win) {
+        const iconImg = resolveDesktopAppIconImage(iconId)
+        if (!iconImg.isEmpty()) {
+          win.setIcon(iconImg)
+        }
+      }
+      return true
     })
   )
 

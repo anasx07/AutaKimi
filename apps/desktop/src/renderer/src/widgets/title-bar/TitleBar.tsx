@@ -2,11 +2,12 @@ import { useEffect, useRef } from 'react'
 import { useSettingsStore } from '@renderer/shared/model'
 import { DataService } from '@renderer/shared/api'
 import { cn } from '@renderer/shared/lib/utils'
-import appIcon from '../../app/assets/app-icon/64x64.png'
+import { getAppIconAsset } from '@renderer/shared/lib/appIcons'
 
 export default function TitleBar() {
   const platform = DataService.platform
-  const { theme, colorTheme, customThemeConfig } = useSettingsStore()
+  const { theme, colorTheme, customThemeConfig, appIcon } = useSettingsStore()
+  const activeIconSrc = getAppIconAsset(appIcon)
   const ref = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
@@ -59,7 +60,7 @@ export default function TitleBar() {
       style={{ WebkitAppRegion: 'drag' } as any}
     >
       <div className="flex items-center gap-2">
-        <img src={appIcon} className="w-6 h-6 object-contain" alt="Logo" />
+        <img src={activeIconSrc} className="w-6 h-6 object-contain" alt="Logo" />
         <span className="text-xs font-semibold text-foreground/80 tracking-wide">AutaKimi</span>
       </div>
 

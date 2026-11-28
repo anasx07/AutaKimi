@@ -74,6 +74,7 @@ export enum IpcChannel {
   WINDOW_IS_FULLSCREEN = "window:is-fullscreen",
   WINDOW_FULLSCREEN_CHANGE = "window:fullscreen-change",
   WINDOW_UPDATE_OVERLAY = "window:update-overlay",
+  WINDOW_SET_ICON = "window:set-icon",
 
   // Downloads
   DOWNLOAD_CHAPTER = "download:chapter",
@@ -331,6 +332,7 @@ export type IpcInvokeMap = {
     color: string;
     symbolColor: string;
   }) => Promise<IpcResult<void>>;
+  [IpcChannel.WINDOW_SET_ICON]: (iconId: string) => Promise<IpcResult<boolean>>;
 
   [IpcChannel.DOWNLOAD_CHAPTER]: (args: {
     mangaId: string;
@@ -575,6 +577,7 @@ export interface ElectronApi {
       callback: IpcEventMap[IpcChannel.WINDOW_FULLSCREEN_CHANGE],
     ) => () => void;
     updateOverlay: IpcInvokeMap[IpcChannel.WINDOW_UPDATE_OVERLAY];
+    setIcon: IpcInvokeMap[IpcChannel.WINDOW_SET_ICON];
     openExternal: IpcInvokeMap[IpcChannel.OPEN_EXTERNAL];
     openInternalBrowser: IpcInvokeMap[IpcChannel.OPEN_INTERNAL_BROWSER];
   };

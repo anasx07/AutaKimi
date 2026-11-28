@@ -6,10 +6,14 @@ import {
   SlidersHorizontal,
   Gamepad2,
   ExternalLink,
-  RefreshCw
+  RefreshCw,
+  Check
 } from 'lucide-react'
 import { useSettingsStore } from '@renderer/shared/model'
 import { DataService } from '@renderer/shared/api'
+import { APP_ICON_VARIANTS } from '@common/config/appIcons'
+import { getAppIconAsset } from '@renderer/shared/lib/appIcons'
+import { cn } from '@renderer/shared/lib/utils'
 import type { DiscordRpcStatus } from '@common/utils/discordPresence'
 import {
   Badge,
@@ -35,7 +39,9 @@ export function GeneralSettings({ onThemeSelect }: GeneralSettingsProps): React.
     theme,
     colorTheme,
     customThemeConfig,
+    appIcon,
     setTheme,
+    setAppIcon,
     displayMode,
     setDisplayMode,
     showNsfw,
@@ -162,6 +168,54 @@ export function GeneralSettings({ onThemeSelect }: GeneralSettingsProps): React.
                 onSelect={handleSelect}
               />
             ))}
+          </div>
+        </div>
+
+        <div className="space-y-4 pt-4">
+          <div className="flex items-center justify-between pl-1">
+            <div>
+              <h3 className="text-xs font-black flex items-center gap-2 uppercase tracking-[0.2em] text-foreground">
+                App Icon
+              </h3>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                Customize the Shinobi Neko icon across the window, taskbar, and interface.
+              </p>
+            </div>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            {APP_ICON_VARIANTS.map((variant) => {
+              const selected = appIcon === variant.id
+              return (
+                <button
+                  key={variant.id}
+                  type="button"
+                  onClick={() => setAppIcon(variant.id)}
+                  className={cn(
+                    'group relative flex flex-col items-center text-center p-3.5 rounded-xl border transition-all duration-200 bg-card hover:bg-secondary/40',
+                    selected
+                      ? 'border-primary ring-2 ring-primary/25 shadow-sm'
+                      : 'border-border/80 hover:border-border'
+                  )}
+                >
+                  {selected && (
+                    <span className="absolute top-2 right-2 w-5 h-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-sm">
+                      <Check className="w-3 h-3" strokeWidth={3} />
+                    </span>
+                  )}
+                  <img
+                    src={getAppIconAsset(variant.id)}
+                    alt={variant.label}
+                    className="w-12 h-12 rounded-full object-contain mb-2.5 transition-transform duration-200 group-hover:scale-105"
+                  />
+                  <span className="text-xs font-bold text-foreground leading-tight">
+                    {variant.label}
+                  </span>
+                  <span className="text-[10px] text-muted-foreground mt-0.5 leading-tight">
+                    {variant.subtitle}
+                  </span>
+                </button>
+              )
+            })}
           </div>
         </div>
       </section>

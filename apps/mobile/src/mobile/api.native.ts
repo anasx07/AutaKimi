@@ -13,6 +13,7 @@ import { MobileExtension } from "./extension.native";
 import { MobileDownload } from "./download.native";
 import { MobileCache, setCacheInvalidateCallback } from "./cache.native";
 import { identityService } from "./identity.native";
+import { applyNativeAppIcon } from "./appIcon.native";
 import { mobileBypassProvider } from "./bypass.native";
 import {
   CfCookieStore,
@@ -541,6 +542,10 @@ export const MobileApi: ElectronApi = {
     isFullScreen: async () => ({ ok: true, value: false }),
     onFullScreenChange: () => () => {},
     updateOverlay: async () => ({ ok: true, value: undefined }),
+    setIcon: async (iconId: string) => {
+      await applyNativeAppIcon(iconId);
+      return { ok: true, value: true };
+    },
     openExternal: async (url: string) => {
       await WebBrowser.openBrowserAsync(url);
       return { ok: true, value: undefined };

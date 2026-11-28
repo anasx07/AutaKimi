@@ -1,11 +1,13 @@
-import React, { useState, useMemo } from 'react'
-import { View, ScrollView, TouchableOpacity, Alert } from 'react-native'
+import React, { useState, useMemo, useEffect } from 'react'
+import { View, ScrollView, TouchableOpacity, Alert, Image } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Stack, router } from 'expo-router'
 import { ArrowLeft, ExternalLink, Shield, Code, Heart, Info, GitBranch, RefreshCw, Sparkles, Star, Coffee } from 'lucide-react-native'
 import { DataService } from '@renderer/shared/api'
 import { getAllReleaseNotesForPlatform } from '@common/config/releaseNotes'
+import { DEFAULT_APP_ICON_ID } from '@common/config/appIcons'
 import { checkMobileReleaseUpdate } from '../src/mobile/updater.native'
+import { getMobileAppIconAsset } from '../src/mobile/appIcon.native'
 import { Typography, Card, CardContent, Button } from '../src/native/ui'
 import { WhatsNewModal } from '../src/components/WhatsNewModal'
 import { useColorScheme } from 'nativewind'
@@ -16,7 +18,17 @@ export default function AboutPage(): React.JSX.Element {
   const version = DataService.version
   const [checkingUpdate, setCheckingUpdate] = useState(false)
   const [whatsNewVisible, setWhatsNewVisible] = useState(false)
+  const [appIconId, setAppIconId] = useState<string>(DEFAULT_APP_ICON_ID)
   const mobileNotes = useMemo(() => getAllReleaseNotesForPlatform('mobile'), [])
+
+  useEffect(() => {
+    DataService.db
+      .getSetting('app_icon')
+      .then((val: string | null) => {
+        if (val) setAppIconId(val)
+      })
+      .catch(() => {})
+  }, [])
 
   const handleCheckUpdate = async () => {
     setCheckingUpdate(true)
@@ -78,9 +90,10 @@ export default function AboutPage(): React.JSX.Element {
       <ScrollView className="flex-1" contentContainerStyle={{ paddingBottom: 40 }}>
         {/* Hero */}
         <View className="items-center px-6 pt-10 pb-6">
-          <View className="w-24 h-24 rounded-full bg-primary items-center justify-center mb-6">
-            <Shield size={48} color="#fff" />
-          </View>
+          <Image
+            source={getMobileAppIconAsset(appIconId)}
+            style={{ width: 96, height: 96, borderRadius: 48, marginBottom: 24 }}
+          />
           <Typography variant="h1" className="font-black text-4xl text-center mb-2">
             AutaKimi
           </Typography>

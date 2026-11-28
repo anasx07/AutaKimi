@@ -11,7 +11,7 @@ import {
   initializeAutoUpdater,
   replayUpdateStateToRenderer
 } from './services/app-updater'
-import icon from '../../resources/icon.png?asset'
+import { resolveDesktopAppIconImage } from './utils/appIcon'
 
 if (!app.requestSingleInstanceLock()) {
   app.quit()
@@ -106,7 +106,8 @@ let windowState = {
   isMaximized: false
 }
 
-function createWindow(): void {
+function createWindow(initialIconId?: string): void {
+  const initialIcon = resolveDesktopAppIconImage(initialIconId)
   // Create the browser window.
   mainWindow = new BrowserWindow({
     width: windowState.width,
@@ -127,7 +128,7 @@ function createWindow(): void {
           }
         }
       : {}),
-    ...(process.platform === 'linux' ? { icon } : {}),
+    ...(!initialIcon.isEmpty() ? { icon: initialIcon } : {}),
     webPreferences: {
       preload: join(__dirname, '../preload/index.js'),
       sandbox: false,
@@ -653,7 +654,8 @@ app.whenReady().then(async () => {
     event.returnValue = app.getVersion()
   })
 
-  // Load window state
+  // Load window state & preferred app icon
+  let savedAppIcon: string | undefined
   try {
     const row = db.prepare('SELECT value FROM settings WHERE key = ?').get('window_state') as
       | { value: string }
@@ -664,16 +666,22 @@ app.whenReady().then(async () => {
         windowState = { ...windowState, ...saved }
       }
     }
+    const iconRow = db.prepare('SELECT value FROM settings WHERE key = ?').get('app_icon') as
+      | { value: string }
+      | undefined
+    if (iconRow?.value) {
+      savedAppIcon = iconRow.value
+    }
   } catch (e) {
     console.error('Failed to load window state:', e)
   }
 
-  createWindow()
+  createWindow(savedAppIcon)
 
   app.on('activate', function () {
     // On macOS it's common to re-create a window in the app when the
     // dock icon is clicked and there are no other windows open.
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    if (BrowserWindow.getAllWindows().length === 0) createWindow(savedAppIcon)
   })
 })
 

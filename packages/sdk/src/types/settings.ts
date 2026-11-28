@@ -1,5 +1,6 @@
 import { ThemeType, ColorThemeType, ViewMode } from "./ui";
 import { ReadingMode, ReaderShortcuts, EyeCareTintPreset } from "./reader";
+import { AppIconId, DEFAULT_APP_ICON_ID } from "../config/appIcons";
 
 export interface CustomThemeConfig {
   accent: string;
@@ -20,6 +21,7 @@ export interface SettingsSchema {
     theme: ThemeType;
     colorTheme: ColorThemeType;
     customThemeConfig?: CustomThemeConfig;
+    appIcon: AppIconId;
     showNsfw: boolean;
     selectedLangs: string[];
     autoNextAnime: boolean;
@@ -73,6 +75,7 @@ export const DEFAULT_SETTINGS: SettingsSchema = {
     theme: "system",
     colorTheme: "default",
     customThemeConfig: DEFAULT_CUSTOM_THEME,
+    appIcon: DEFAULT_APP_ICON_ID,
     showNsfw: false,
     selectedLangs: ["all"],
     autoNextAnime: true,
@@ -132,6 +135,7 @@ export const SETTINGS_KEY_MAP: Record<string, keyof SettingsSchema | string> = {
   theme: "app.theme",
   colorTheme: "app.colorTheme",
   custom_theme_config: "app.customThemeConfig",
+  app_icon: "app.appIcon",
   showNsfw: "app.showNsfw",
   selectedLangs: "app.selectedLangs",
   autoNextAnime: "app.autoNextAnime",
