@@ -64,6 +64,11 @@ import {
   type ServerProbeResult,
 } from "@common/services/episodePrefetch.service";
 import {
+  normalizeQualityLevels,
+  resolveTrackMaxResolution,
+  type NormalizedQualityLevel,
+} from "@common/utils/videoQuality";
+import {
   getVideoHeaders,
   sanitizeHeadersMap,
   DEFAULT_MOBILE_USER_AGENT,
@@ -247,6 +252,8 @@ function DirectVideoPlayer({
   refererUrl,
   initialTime,
   contentFit = "contain",
+  maxQualityHeight = null,
+  onQualityMetadata,
   onProgress,
   onEnd,
   onError,
@@ -258,6 +265,11 @@ function DirectVideoPlayer({
   refererUrl?: string;
   initialTime: number;
   contentFit?: VideoContentFit;
+  maxQualityHeight?: number | null;
+  onQualityMetadata?: (
+    levels: NormalizedQualityLevel[],
+    activeHeight: number | null,
+  ) => void;
   onProgress: (currentTime: number, duration: number) => void;
   onEnd: () => void;
   onError: (reason: string) => void;
@@ -268,6 +280,12 @@ function DirectVideoPlayer({
   const videoViewRef = useRef<VideoView | null>(null);
   const onErrorRef = useRef(onError);
   onErrorRef.current = onError;
+  const onQualityMetadataRef = useRef(onQualityMetadata);
+  onQualityMetadataRef.current = onQualityMetadata;
+  const discoveredLevelsRef = useRef<NormalizedQualityLevel[]>([]);
+  const activeHeightRef = useRef<number | null>(null);
+  const maxQualityHeightRef = useRef<number | null>(maxQualityHeight);
+  maxQualityHeightRef.current = maxQualityHeight;
   const hasReadyRef = useRef(false);
   const hasReportedErrorRef = useRef(false);
 
@@ -315,6 +333,9 @@ function DirectVideoPlayer({
     hasAppliedInitialSeekRef.current = false;
     hasReadyRef.current = false;
     hasReportedErrorRef.current = false;
+    discoveredLevelsRef.current = [];
+    activeHeightRef.current = null;
+    onQualityMetadataRef.current?.([], null);
 
     // 12s watchdog if direct stream hangs in loading state
     const watchdog = setTimeout(() => {
@@ -328,8 +349,55 @@ function DirectVideoPlayer({
   }, [server.url]);
 
   useEffect(() => {
+    try {
+      player.maxResolution = resolveTrackMaxResolution(
+        discoveredLevelsRef.current,
+        maxQualityHeight ?? null,
+      );
+    } catch {}
+  }, [player, maxQualityHeight]);
+
+  useEffect(() => {
     applyInitialSeekIfReady(initialTime);
   }, [initialTime, applyInitialSeekIfReady]);
+
+  useEventListener(player, "sourceLoad", (event: any) => {
+    const rawTracks = Array.isArray(event?.availableVideoTracks)
+      ? event.availableVideoTracks
+      : player.availableVideoTracks || [];
+    const normalized = normalizeQualityLevels(
+      rawTracks.map((t: any, idx: number) => ({
+        index: idx,
+        width: t?.size?.width,
+        height: t?.size?.height,
+        bitrate: t?.peakBitrate ?? t?.averageBitrate ?? t?.bitrate,
+      })),
+    );
+    discoveredLevelsRef.current = normalized;
+    const trackHeight =
+      player.videoTrack?.size?.height && player.videoTrack.size.height > 0
+        ? Math.round(player.videoTrack.size.height)
+        : normalized.length === 1 && normalized[0].height > 0
+          ? normalized[0].height
+          : null;
+    activeHeightRef.current = trackHeight;
+    try {
+      player.maxResolution = resolveTrackMaxResolution(
+        normalized,
+        maxQualityHeightRef.current ?? null,
+      );
+    } catch {}
+    onQualityMetadataRef.current?.(normalized, trackHeight);
+  });
+
+  useEventListener(player, "videoTrackChange", (event: any) => {
+    const nextHeight =
+      event?.videoTrack?.size?.height && event.videoTrack.size.height > 0
+        ? Math.round(event.videoTrack.size.height)
+        : null;
+    activeHeightRef.current = nextHeight;
+    onQualityMetadataRef.current?.(discoveredLevelsRef.current, nextHeight);
+  });
 
   useEventListener(player, "statusChange", (event: any) => {
     const nextStatus = event?.status;
@@ -599,6 +667,15 @@ export default function PlayerScreen() {
   const [isLocked, setIsLocked] = useState(false);
   const [isBypassingCf, setIsBypassingCf] = useState(false);
   const [aspectFit, setAspectFit] = useState<VideoContentFit>("contain");
+  const [availableQualities, setAvailableQualities] = useState<
+    NormalizedQualityLevel[]
+  >([]);
+  const [activeQualityHeight, setActiveQualityHeight] = useState<number | null>(
+    null,
+  );
+  const [preferredMaxHeight, setPreferredMaxHeight] = useState<number | null>(
+    null,
+  );
   const [initialTime, setInitialTime] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
@@ -637,6 +714,49 @@ export default function PlayerScreen() {
       prev === "contain" ? "cover" : prev === "cover" ? "fill" : "contain",
     );
   }, []);
+  const handleQualityMetadata = useCallback(
+    (levels: NormalizedQualityLevel[], activeHeight: number | null) => {
+      setAvailableQualities(levels);
+      setActiveQualityHeight(activeHeight);
+    },
+    [],
+  );
+  const selectableQualityHeights = useMemo(
+    () =>
+      availableQualities
+        .map((q) => q.height)
+        .filter((h, idx, arr) => h > 0 && arr.indexOf(h) === idx),
+    [availableQualities],
+  );
+  const cycleVideoQuality = useCallback(() => {
+    if (selectableQualityHeights.length <= 1) return;
+    setPreferredMaxHeight((prev) => {
+      let next: number | null;
+      if (prev === null) {
+        next = selectableQualityHeights[0] ?? null;
+      } else {
+        const curIdx = selectableQualityHeights.indexOf(prev);
+        next =
+          curIdx >= 0 && curIdx + 1 < selectableQualityHeights.length
+            ? selectableQualityHeights[curIdx + 1]
+            : null;
+      }
+      DataService.db
+        .setSetting(
+          "mobile_preferred_video_quality",
+          next === null ? "auto" : String(next),
+        )
+        .catch(() => {});
+      return next;
+    });
+  }, [selectableQualityHeights]);
+  const qualityPillLabel = useMemo(() => {
+    if (preferredMaxHeight !== null) return `${preferredMaxHeight}p`;
+    if (selectableQualityHeights.length > 1) {
+      return activeQualityHeight ? `Auto (${activeQualityHeight}p)` : "Auto";
+    }
+    return activeQualityHeight ? `${activeQualityHeight}p` : null;
+  }, [preferredMaxHeight, selectableQualityHeights.length, activeQualityHeight]);
   const seekBy = useCallback(
     (deltaSeconds: number) => {
       const upper = duration > 0 ? duration : currentTime + 300;
@@ -741,18 +861,32 @@ export default function PlayerScreen() {
     setSkipTimes(null);
     setOutroDismissed(false);
     setPlaybackSpeed(1);
+    setAvailableQualities([]);
+    setActiveQualityHeight(null);
     setIsSwitchingServer(false);
     setSwitchingNotice(null);
     playerPlaybackRateRef.current?.(1);
   }, [episodeId]);
 
-  // Load autoNextAnime setting from SQLite
+  // Load autoNextAnime & preferred video quality from SQLite
   useEffect(() => {
     DataService.db
       .getSetting("autoNextAnime")
       .then((val: any) => {
         const raw = typeof val === "object" && val !== null ? val.value : val;
         setAutoNextEnabled(raw === "true" || raw === true);
+      })
+      .catch(() => {});
+    DataService.db
+      .getSetting("mobile_preferred_video_quality")
+      .then((val: any) => {
+        const raw = typeof val === "object" && val !== null ? val.value : val;
+        if (typeof raw === "string" && raw !== "auto") {
+          const parsed = Number.parseInt(raw, 10);
+          if (Number.isFinite(parsed) && parsed > 0) {
+            setPreferredMaxHeight(parsed);
+          }
+        }
       })
       .catch(() => {});
   }, []);
@@ -1466,6 +1600,8 @@ export default function PlayerScreen() {
               refererUrl={episodeUrl}
               initialTime={initialTime}
               contentFit={aspectFit}
+              maxQualityHeight={preferredMaxHeight}
+              onQualityMetadata={handleQualityMetadata}
               onProgress={handleProgress}
               onEnd={handleEpisodeEnd}
               onError={failoverToNextServer}
@@ -1733,6 +1869,28 @@ export default function PlayerScreen() {
 
               {activeServer?.type !== "embed" && (
                 <>
+                  {qualityPillLabel && (
+                    <TouchableOpacity
+                      disabled={selectableQualityHeights.length <= 1}
+                      onPress={cycleVideoQuality}
+                      className={`px-2.5 py-1 rounded-full border ${
+                        preferredMaxHeight !== null
+                          ? "bg-primary/15 border-primary/50"
+                          : "bg-secondary border-border"
+                      }`}
+                    >
+                      <Typography
+                        className={`text-[11px] font-bold ${
+                          preferredMaxHeight !== null
+                            ? "text-primary"
+                            : "text-foreground"
+                        }`}
+                      >
+                        {qualityPillLabel}
+                      </Typography>
+                    </TouchableOpacity>
+                  )}
+
                   <TouchableOpacity
                     onPress={cyclePlaybackSpeed}
                     className={`px-2.5 py-1 rounded-full border ${
@@ -1959,6 +2117,21 @@ export default function PlayerScreen() {
                     <View className="flex-row items-center gap-1.5">
                       {activeServer?.type !== "embed" && (
                         <>
+                          {qualityPillLabel && (
+                            <TouchableOpacity
+                              disabled={selectableQualityHeights.length <= 1}
+                              className={`px-2.5 py-1 rounded-full ${
+                                preferredMaxHeight !== null
+                                  ? "bg-primary/80"
+                                  : "bg-white/15"
+                              }`}
+                              onPress={cycleVideoQuality}
+                            >
+                              <Typography className="text-white text-[11px] font-bold">
+                                {qualityPillLabel}
+                              </Typography>
+                            </TouchableOpacity>
+                          )}
                           <TouchableOpacity
                             className="px-2.5 py-1 rounded-full bg-white/15"
                             onPress={cyclePlaybackSpeed}

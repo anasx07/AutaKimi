@@ -32,6 +32,8 @@ export interface QualityLevel {
   label: string
 }
 
+export type VideoFitMode = 'contain' | 'cover' | 'fill'
+
 export interface VideoControlsProps {
   showControls: boolean
   currentTime: number
@@ -43,6 +45,7 @@ export interface VideoControlsProps {
   playbackRate: number
   isFullscreen: boolean
   isPiP: boolean
+  videoFit?: VideoFitMode
   videoType: 'hls' | 'mp4' | 'embed'
   qualityLevels: QualityLevel[]
   selectedQuality: number
@@ -56,6 +59,7 @@ export interface VideoControlsProps {
   onToggleMute: () => void
   onVolumeChange: (e: ChangeEvent<HTMLInputElement>) => void
   onChangeSpeed: () => void
+  onCycleVideoFit?: () => void
   onToggleFullscreen: () => void
   onTogglePiP: () => void
   onQualityChange: (levelIndex: number) => void
@@ -87,6 +91,7 @@ export const VideoControls = memo(function VideoControls({
   playbackRate,
   isFullscreen,
   isPiP,
+  videoFit = 'contain',
   videoType,
   qualityLevels,
   selectedQuality,
@@ -100,6 +105,7 @@ export const VideoControls = memo(function VideoControls({
   onToggleMute,
   onVolumeChange,
   onChangeSpeed,
+  onCycleVideoFit,
   onToggleFullscreen,
   onTogglePiP,
   onQualityChange,
@@ -462,11 +468,35 @@ export const VideoControls = memo(function VideoControls({
             </span>
           )}
 
+          {/* Video Aspect Fit Mode (Fit / Crop / Stretch) */}
+          {videoType !== 'embed' && onCycleVideoFit && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={(e) => {
+                onCycleVideoFit()
+                e.currentTarget.blur()
+              }}
+              className={cn(
+                'h-8 px-2.5 text-xs font-bold rounded-lg transition-colors',
+                videoFit !== 'contain'
+                  ? 'text-primary bg-primary/15 hover:bg-primary/25'
+                  : 'text-white/70 hover:text-white hover:bg-white/10'
+              )}
+              title="Aspect Fit: Fit (Contain) / Crop (Cover) / Stretch (Fill)"
+            >
+              {videoFit === 'contain' ? 'Fit' : videoFit === 'cover' ? 'Crop' : 'Stretch'}
+            </Button>
+          )}
+
           {/* Speed */}
           <Button
             variant="ghost"
             size="sm"
-            onClick={onChangeSpeed}
+            onClick={(e) => {
+              onChangeSpeed()
+              e.currentTarget.blur()
+            }}
             className="h-8 px-2.5 text-xs font-bold text-white/70 hover:text-white hover:bg-white/10 rounded-lg"
             title="Playback Speed"
           >

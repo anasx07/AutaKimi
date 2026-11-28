@@ -50,7 +50,7 @@ import { ExtensionResolver } from '@renderer/shared/api/sources/resolver'
 import { isMobile } from '@renderer/shared/platform'
 import { ServerSelector, ServerItem } from './components/ServerSelector'
 import { EpisodeDrawer } from './components/EpisodeDrawer'
-import { VideoControls, QualityLevel } from './components/VideoControls'
+import { VideoControls, QualityLevel, VideoFitMode } from './components/VideoControls'
 import { MiniPipControls } from './components/MiniPipControls'
 import { useHlsPlayer } from './hooks/useHlsPlayer'
 import { useMediaSession } from './hooks/useMediaSession'
@@ -286,6 +286,25 @@ export default function AnimeViewer({
       const next = !prev
       try {
         localStorage.setItem('autakimi-anime-ambient-mode', String(next))
+      } catch {}
+      return next
+    })
+  }, [])
+
+  const [videoFit, setVideoFit] = useState<VideoFitMode>(() => {
+    try {
+      const saved = localStorage.getItem('autakimi-anime-video-fit')
+      if (saved === 'contain' || saved === 'cover' || saved === 'fill') return saved
+    } catch {}
+    return 'contain'
+  })
+
+  const cycleVideoFit = useCallback(() => {
+    setVideoFit((prev) => {
+      const next: VideoFitMode =
+        prev === 'contain' ? 'cover' : prev === 'cover' ? 'fill' : 'contain'
+      try {
+        localStorage.setItem('autakimi-anime-video-fit', next)
       } catch {}
       return next
     })
@@ -1759,7 +1778,16 @@ export default function AnimeViewer({
       >
         <video
           ref={videoRef}
-          className="w-full h-full object-contain cursor-pointer"
+          className={cn(
+            'w-full h-full cursor-pointer',
+            isMini
+              ? 'object-contain'
+              : videoFit === 'cover'
+                ? 'object-cover'
+                : videoFit === 'fill'
+                  ? 'object-fill'
+                  : 'object-contain'
+          )}
           playsInline
           autoPlay={!startPaused}
           onLoadedMetadata={handleLoadedMetadata}
@@ -2339,6 +2367,7 @@ export default function AnimeViewer({
               playbackRate={playbackRate}
               isFullscreen={isFullscreen}
               isPiP={isPiP}
+              videoFit={videoFit}
               videoType={videoType}
               qualityLevels={qualityLevels}
               selectedQuality={selectedQuality}
@@ -2352,6 +2381,7 @@ export default function AnimeViewer({
               onToggleMute={toggleMute}
               onVolumeChange={handleVolumeChange}
               onChangeSpeed={changeSpeed}
+              onCycleVideoFit={cycleVideoFit}
               onToggleFullscreen={toggleFullscreen}
               onTogglePiP={togglePiP}
               onQualityChange={handleQualityChange}
@@ -2537,6 +2567,26 @@ export default function AnimeViewer({
             >
               <RefreshCw className="h-4 w-4" />
             </Button>
+
+            {videoType !== 'embed' && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={(e) => {
+                  cycleVideoFit()
+                  e.currentTarget.blur()
+                }}
+                className={cn(
+                  'h-8 px-2.5 rounded-full text-xs font-semibold gap-1.5 border',
+                  videoFit !== 'contain'
+                    ? 'bg-primary/15 border-primary/40 text-primary'
+                    : 'border-border/70 text-muted-foreground hover:text-foreground'
+                )}
+                title="Aspect Fit: Fit (Contain) / Crop (Cover) / Stretch (Fill)"
+              >
+                <span>{videoFit === 'contain' ? 'Fit' : videoFit === 'cover' ? 'Crop' : 'Stretch'}</span>
+              </Button>
+            )}
 
             <Button
               variant="ghost"
