@@ -1740,7 +1740,7 @@ export default function AnimeViewer({
       <iframe
         key={activeEmbedUrl}
         src={activeEmbedUrl}
-        className="w-full h-full border-none shadow-2xl bg-black"
+        className="absolute inset-0 w-full h-full border-none shadow-2xl bg-black"
         allowFullScreen
         allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
         title="Video Player"
@@ -1753,7 +1753,7 @@ export default function AnimeViewer({
       />
     ) : (
       <div
-        className="relative w-full h-full flex items-center justify-center bg-black overflow-hidden"
+        className="absolute inset-0 w-full h-full flex items-center justify-center bg-black overflow-hidden"
         onClick={togglePlay}
         onDoubleClick={isMini ? () => onExpandMini?.() : toggleFullscreen}
       >
@@ -2117,7 +2117,7 @@ export default function AnimeViewer({
           )}
 
           {/* Main Content Area */}
-          <div className="flex-1 relative flex items-center justify-center bg-black group">
+          <div className="flex-1 min-h-0 min-w-0 relative flex items-center justify-center bg-black overflow-hidden group">
             {/* Navigation Overlays (Invisible zones for quick prev/next on sides) */}
             {!loading && !error && (
               <>
