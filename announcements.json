@@ -1,0 +1,14 @@
+[
+  {
+    "id": "template-announcement",
+    "active": false,
+    "kind": "announcement",
+    "badge": "Announcement",
+    "title": "AutaKimi Announcement Title",
+    "body": "Set active to true to display this announcement once across Desktop and Mobile.",
+    "platforms": ["desktop", "mobile"],
+    "minVersion": "2.0.0",
+    "ctaLabel": "Open Settings",
+    "ctaAction": "settings"
+  }
+]
