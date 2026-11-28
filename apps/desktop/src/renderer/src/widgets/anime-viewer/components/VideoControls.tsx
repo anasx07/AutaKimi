@@ -19,7 +19,9 @@ import {
   VolumeX,
   Maximize,
   Minimize,
-  PictureInPicture
+  PictureInPicture,
+  ChevronDown,
+  Check
 } from 'lucide-react'
 import type { EpisodeSkipTimes } from '@common/services/skipTimes.service'
 import { Button } from '@renderer/shared/ui'
@@ -114,15 +116,43 @@ export const VideoControls = memo(function VideoControls({
   skipTimes
 }: VideoControlsProps) {
   const progressBarRef = useRef<HTMLDivElement | null>(null)
+  const qualityMenuRef = useRef<HTMLDivElement | null>(null)
   const [hoverTime, setHoverTime] = useState<number | null>(null)
   const [hoverX, setHoverX] = useState<number>(0)
   const [isDragging, setIsDragging] = useState(false)
   const [dragTime, setDragTime] = useState<number | null>(null)
+  const [isQualityMenuOpen, setIsQualityMenuOpen] = useState(false)
   const dragCleanupRef = useRef<(() => void) | null>(null)
   const durationRef = useRef(duration)
   durationRef.current = duration
   const onSeekToRef = useRef(onSeekTo)
   onSeekToRef.current = onSeekTo
+
+  useEffect(() => {
+    if (!showControls) {
+      setIsQualityMenuOpen(false)
+    }
+  }, [showControls])
+
+  useEffect(() => {
+    if (!isQualityMenuOpen) return
+    const handlePointerDown = (ev: globalThis.MouseEvent) => {
+      if (qualityMenuRef.current && !qualityMenuRef.current.contains(ev.target as Node)) {
+        setIsQualityMenuOpen(false)
+      }
+    }
+    const handleKeyDown = (ev: KeyboardEvent) => {
+      if (ev.key === 'Escape') {
+        setIsQualityMenuOpen(false)
+      }
+    }
+    document.addEventListener('mousedown', handlePointerDown)
+    window.addEventListener('keydown', handleKeyDown)
+    return () => {
+      document.removeEventListener('mousedown', handlePointerDown)
+      window.removeEventListener('keydown', handleKeyDown)
+    }
+  }, [isQualityMenuOpen])
 
   const computeTimeAtClientX = useCallback((clientX: number) => {
     const bar = progressBarRef.current
@@ -431,30 +461,103 @@ export const VideoControls = memo(function VideoControls({
         <div className="flex items-center gap-2">
           {/* HLS Multi-Quality Selector */}
           {videoType === 'hls' && qualityLevels.length > 0 && (
-            <div className="flex items-center bg-white/5 hover:bg-white/10 border border-white/10 rounded-lg px-2.5 h-8 transition-colors">
-              <span className="text-[10px] text-white/40 font-bold mr-2 uppercase tracking-tight select-none">
-                Quality
-              </span>
-              <select
-                value={selectedQuality}
-                onChange={(e) => {
-                  onQualityChange(parseInt(e.target.value, 10))
+            <div ref={qualityMenuRef} className="relative">
+              <button
+                type="button"
+                aria-haspopup="listbox"
+                aria-expanded={isQualityMenuOpen}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setIsQualityMenuOpen((prev) => !prev)
                   e.currentTarget.blur()
                 }}
-                className="bg-transparent text-xs font-bold text-white/90 outline-none cursor-pointer"
+                className={cn(
+                  'flex items-center gap-2 rounded-lg px-2.5 h-8 border transition-all cursor-pointer select-none',
+                  isQualityMenuOpen
+                    ? 'bg-white/15 border-primary/50 text-white shadow-sm'
+                    : 'bg-white/5 hover:bg-white/10 border-white/10 text-white/90'
+                )}
                 title="Select Video Quality"
               >
-                <option value={-1} className="bg-neutral-900 text-white">
-                  {selectedQuality === -1 && currentQualityLabel
-                    ? `Auto (${currentQualityLabel})`
-                    : 'Auto'}
-                </option>
-                {qualityLevels.map((q) => (
-                  <option key={q.index} value={q.index} className="bg-neutral-900 text-white">
-                    {q.label}
-                  </option>
-                ))}
-              </select>
+                <span className="text-[10px] text-white/45 font-bold uppercase tracking-tight">
+                  Quality
+                </span>
+                <span className="text-xs font-bold text-white/95">
+                  {selectedQuality === -1
+                    ? currentQualityLabel
+                      ? `Auto (${currentQualityLabel})`
+                      : 'Auto'
+                    : qualityLevels.find((q) => q.index === selectedQuality)?.label || 'Auto'}
+                </span>
+                <ChevronDown
+                  className={cn(
+                    'h-3.5 w-3.5 text-white/60 transition-transform duration-150',
+                    isQualityMenuOpen && 'rotate-180 text-primary'
+                  )}
+                />
+              </button>
+
+              {isQualityMenuOpen && (
+                <div
+                  role="listbox"
+                  aria-label="Video Quality"
+                  onClick={(e) => e.stopPropagation()}
+                  className="absolute bottom-full right-0 mb-2.5 min-w-[168px] rounded-xl bg-zinc-950/95 backdrop-blur-xl border border-white/15 shadow-2xl shadow-black/75 p-1.5 z-50 animate-in fade-in slide-in-from-bottom-2 duration-150"
+                >
+                  <div className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-white/40 border-b border-white/10 mb-1">
+                    Quality
+                  </div>
+                  <div className="max-h-56 overflow-y-auto space-y-0.5">
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={selectedQuality === -1}
+                      onClick={() => {
+                        onQualityChange(-1)
+                        setIsQualityMenuOpen(false)
+                      }}
+                      className={cn(
+                        'w-full flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left',
+                        selectedQuality === -1
+                          ? 'bg-primary/15 text-primary font-bold'
+                          : 'text-white/80 hover:text-white hover:bg-white/10 font-medium'
+                      )}
+                    >
+                      <span>
+                        {currentQualityLabel && selectedQuality === -1
+                          ? `Auto (${currentQualityLabel})`
+                          : 'Auto'}
+                      </span>
+                      {selectedQuality === -1 && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
+                    </button>
+
+                    {qualityLevels.map((q) => {
+                      const active = selectedQuality === q.index
+                      return (
+                        <button
+                          key={q.index}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          onClick={() => {
+                            onQualityChange(q.index)
+                            setIsQualityMenuOpen(false)
+                          }}
+                          className={cn(
+                            'w-full flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left',
+                            active
+                              ? 'bg-primary/15 text-primary font-bold'
+                              : 'text-white/80 hover:text-white hover:bg-white/10 font-medium'
+                          )}
+                        >
+                          <span>{q.label}</span>
+                          {active && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
           )}
 
