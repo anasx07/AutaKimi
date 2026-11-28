@@ -35,6 +35,7 @@ import {
 } from "lucide-react-native";
 import { DataService } from "@renderer/shared/api";
 import { resolveExtensionBadge } from "@common/services/repoIdentity";
+import { sortSequencesByNumber } from "@common/utils/chapterSort";
 import {
   extractRawStreamUrls,
   normalizeStreamServers,
@@ -85,6 +86,16 @@ export default function AnimeDetailsScreen() {
   const [searchQuery, setSearchQuery] = useState("");
   const [sortAsc, setSortAsc] = useState(true);
   const [filterMode, setFilterMode] = useState<"all" | "unwatched">("all");
+
+  useEffect(() => {
+    DataService.db
+      .getSetting("default_chapter_sort")
+      .then((val) => {
+        if (val === "desc") setSortAsc(false);
+        else if (val === "asc") setSortAsc(true);
+      })
+      .catch(() => {});
+  }, []);
   const [showTrackingModal, setShowTrackingModal] = useState(false);
   const [downloadStatuses, setDownloadStatuses] = useState<Record<string, string>>({});
   const [resolvingEpisodes, setResolvingEpisodes] = useState<Set<string>>(new Set());
@@ -401,9 +412,7 @@ export default function AnimeDetailsScreen() {
 
   const sortedEpisodes = useMemo(() => {
     if (!episodes || !Array.isArray(episodes)) return [];
-    return [...episodes].sort(
-      (a: any, b: any) => Number(a.number || 0) - Number(b.number || 0),
-    );
+    return sortSequencesByNumber(episodes, "asc");
   }, [episodes]);
 
   const unwatchedCount = useMemo(() => {

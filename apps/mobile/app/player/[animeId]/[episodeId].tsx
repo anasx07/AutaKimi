@@ -25,6 +25,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { LinearGradient } from "expo-linear-gradient";
 import { Typography, Button } from "@mobile/native/ui";
 import { DataService } from "@renderer/shared/api";
+import { sortSequencesByNumber } from "@common/utils/chapterSort";
 import {
   ArrowLeft,
   AlertTriangle,
@@ -814,9 +815,7 @@ export default function PlayerScreen() {
 
   const sortedEpisodes = useMemo(() => {
     if (!allEpisodes || !Array.isArray(allEpisodes)) return [];
-    return [...allEpisodes].sort(
-      (a: any, b: any) => Number(a.number || 0) - Number(b.number || 0),
-    );
+    return sortSequencesByNumber(allEpisodes, "asc");
   }, [allEpisodes]);
 
   const isCurrentEpisodeMatch = useCallback(

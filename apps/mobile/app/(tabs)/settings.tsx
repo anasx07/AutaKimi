@@ -369,6 +369,16 @@ export default function SettingsTab() {
           </View>
           <Card className="overflow-hidden">
             <OptionPicker
+              label="Default Chapter & Episode Sort"
+              currentValue={strVal("default_chapter_sort", "asc")}
+              options={[
+                { label: "Oldest First (1 → Latest)", value: "asc" },
+                { label: "Newest First (Latest → 1)", value: "desc" },
+              ]}
+              onSelect={(v) => set("default_chapter_sort", v)}
+            />
+            <View className="border-t border-border/50" />
+            <OptionPicker
               label="Reading Direction"
               currentValue={strVal("reading_mode_v2", "continuous-vertical")}
               options={[

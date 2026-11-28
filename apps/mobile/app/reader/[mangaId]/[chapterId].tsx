@@ -18,6 +18,7 @@ import * as FileSystem from "expo-file-system/legacy";
 import { useQuery } from "@tanstack/react-query";
 import { Typography, Button } from "@mobile/native/ui";
 import { DataService } from "@renderer/shared/api";
+import { sortSequencesByNumber } from "@common/utils/chapterSort";
 import {
   ArrowLeft,
   AlertTriangle,
@@ -781,12 +782,7 @@ export default function ReaderScreen() {
 
   // Find next/prev chapters
   const sortedChapters = useMemo(
-    () =>
-      allChapters
-        ? [...allChapters].sort(
-            (a, b) => Number(a.number || 0) - Number(b.number || 0),
-          )
-        : [],
+    () => (allChapters ? sortSequencesByNumber(allChapters, "asc") : []),
     [allChapters],
   );
 
@@ -1729,7 +1725,7 @@ export default function ReaderScreen() {
             </View>
 
             <ScrollView className="my-1">
-              {[...sortedChapters].reverse().map((ch) => {
+              {sortedChapters.map((ch) => {
                 const isActive = ch.id === chapterId;
                 const prog = readerProgressMap.get(String(ch.id));
                 const isRead = Boolean(prog?.isRead);

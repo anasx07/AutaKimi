@@ -70,7 +70,7 @@ export function ReadingSettings(): React.JSX.Element {
         <Card className="border-border bg-card divide-y divide-border overflow-hidden">
           <SettingsRow
             title="Default Sort"
-            description="Order for chapters in manga details."
+            description="Order for chapters and episodes in media details."
             className="bg-muted/20"
           >
             <div className="w-40">
