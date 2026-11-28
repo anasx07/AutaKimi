@@ -1,6 +1,6 @@
 import React from "react";
 import { Modal, View, ScrollView, TouchableOpacity } from "react-native";
-import { Sparkles, Wrench, Zap, X, History } from "lucide-react-native";
+import { X, ArrowUpRight } from "lucide-react-native";
 import type {
   PlatformReleaseNotes,
   ReleaseNoteKind,
@@ -18,36 +18,27 @@ interface WhatsNewModalProps {
   onViewAllHistory?: () => void;
 }
 
-const KIND_META: Record<
+const KIND_STYLES: Record<
   ReleaseNoteKind,
-  {
-    label: string;
-    badgeBg: string;
-    badgeText: string;
-    iconColor: string;
-    Icon: typeof Sparkles;
-  }
+  { label: string; dotColor: string; pillBg: string; pillText: string }
 > = {
   feature: {
     label: "New",
-    badgeBg: "bg-emerald-500/15 border-emerald-500/30",
-    badgeText: "text-emerald-500",
-    iconColor: "#10b981",
-    Icon: Sparkles,
+    dotColor: "#10b981",
+    pillBg: "bg-emerald-500/10 border-emerald-500/25",
+    pillText: "text-emerald-500",
   },
   improvement: {
     label: "Improved",
-    badgeBg: "bg-sky-500/15 border-sky-500/30",
-    badgeText: "text-sky-500",
-    iconColor: "#0ea5e9",
-    Icon: Zap,
+    dotColor: "#0ea5e9",
+    pillBg: "bg-sky-500/10 border-sky-500/25",
+    pillText: "text-sky-500",
   },
   fix: {
     label: "Fixed",
-    badgeBg: "bg-amber-500/15 border-amber-500/30",
-    badgeText: "text-amber-500",
-    iconColor: "#f59e0b",
-    Icon: Wrench,
+    dotColor: "#f59e0b",
+    pillBg: "bg-amber-500/10 border-amber-500/25",
+    pillText: "text-amber-500",
   },
 };
 
@@ -72,110 +63,112 @@ export function WhatsNewModal({
     >
       <View
         className={`${themeClassName} flex-1 items-center justify-center px-5`}
-        style={[{ backgroundColor: "rgba(0,0,0,0.65)" }, themeVars]}
+        style={[{ backgroundColor: "rgba(0,0,0,0.62)" }, themeVars]}
       >
         <View
-          className="w-full max-w-md rounded-2xl bg-card border border-border overflow-hidden shadow-2xl"
+          className="w-full max-w-md rounded-3xl bg-card border border-border overflow-hidden"
           style={{ maxHeight: "82%" }}
         >
-          {/* Header */}
-          <View className="px-5 pt-5 pb-4 border-b border-border flex-row items-start justify-between">
-            <View className="flex-row items-center gap-3 flex-1 pr-2">
-              <View className="w-10 h-10 rounded-xl bg-primary/15 border border-primary/30 items-center justify-center">
-                <Sparkles size={20} color="#e11d48" />
-              </View>
-              <View className="flex-1">
-                <View className="flex-row items-center flex-wrap gap-2">
-                  <Typography className="text-base font-bold text-foreground">
-                    {mode === "history"
-                      ? "Mobile Release Notes"
-                      : "What's New in AutaKimi"}
-                  </Typography>
-                  <View className="px-2 py-0.5 rounded-full bg-primary/15 border border-primary/30">
-                    <Typography className="text-[10px] font-bold text-primary">
-                      v{cleanVersion}
-                    </Typography>
-                  </View>
-                </View>
-                <Typography className="text-xs text-muted-foreground mt-0.5">
-                  {mode === "history"
-                    ? "Changes tailored for AutaKimi Mobile."
-                    : "Here is what changed on Mobile in this update."}
+          {/* Editorial Header */}
+          <View className="px-5 pt-5 pb-4 border-b border-border/70 flex-row items-start justify-between gap-3">
+            <View className="flex-1">
+              <View className="flex-row items-center gap-2">
+                <Typography className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground">
+                  AutaKimi Mobile
+                </Typography>
+                <Typography className="text-[10px] text-muted-foreground/50">
+                  •
+                </Typography>
+                <Typography className="text-[11px] font-bold text-primary">
+                  v{cleanVersion}
                 </Typography>
               </View>
+              <Typography className="text-xl font-bold tracking-tight text-foreground mt-0.5">
+                {mode === "history"
+                  ? "Release Notes"
+                  : `What’s new in v${cleanVersion}`}
+              </Typography>
             </View>
             <TouchableOpacity
               onPress={onClose}
-              className="p-1.5 rounded-full bg-secondary"
+              className="p-1.5 rounded-lg bg-secondary/80"
               accessibilityLabel="Close What's New"
             >
               <X size={16} color={palette.mutedForeground} />
             </TouchableOpacity>
           </View>
 
-          {/* Body */}
+          {/* Clean Divider-Based Rows */}
           <ScrollView
             className="px-5 py-4"
-            contentContainerStyle={{ gap: 16, paddingBottom: 8 }}
+            contentContainerStyle={{ gap: 20, paddingBottom: 10 }}
             showsVerticalScrollIndicator={false}
           >
             {notes.length === 0 ? (
-              <View className="py-8 items-center">
+              <View className="py-10 items-center">
                 <Typography className="text-sm font-semibold text-foreground text-center">
-                  No Mobile notes recorded yet
+                  No Mobile release notes yet
                 </Typography>
                 <Typography className="text-xs text-muted-foreground text-center mt-1">
-                  Release highlights for Android/Mobile updates will appear here.
+                  Changes from upcoming Android updates will appear here.
                 </Typography>
               </View>
             ) : (
               notes.map((release) => (
-                <View key={release.version} className="gap-2.5">
-                  <View className="flex-row items-center justify-between gap-2">
-                    <Typography className="text-xs font-bold text-primary uppercase tracking-wider">
-                      v{release.version}
-                    </Typography>
-                    <Typography className="text-[11px] text-muted-foreground">
+                <View key={release.version}>
+                  <View className="flex-row items-baseline justify-between gap-2 pb-2 border-b border-border/60">
+                    <View className="flex-row items-baseline gap-2 flex-1">
+                      <Typography className="text-xs font-bold text-foreground">
+                        v{release.version}
+                      </Typography>
+                      {release.summary ? (
+                        <Typography
+                          className="text-xs text-muted-foreground flex-1"
+                          numberOfLines={1}
+                        >
+                          {release.summary}
+                        </Typography>
+                      ) : null}
+                    </View>
+                    <Typography className="text-[11px] text-muted-foreground/75">
                       {release.date}
                     </Typography>
                   </View>
-                  {release.summary ? (
-                    <Typography className="text-xs text-muted-foreground -mt-1">
-                      {release.summary}
-                    </Typography>
-                  ) : null}
 
-                  <View className="gap-2">
+                  <View>
                     {release.items.map((item, idx) => {
-                      const meta = KIND_META[item.kind] || KIND_META.improvement;
-                      const Icon = meta.Icon;
+                      const style = KIND_STYLES[item.kind] || KIND_STYLES.improvement;
+                      const isLast = idx === release.items.length - 1;
                       return (
                         <View
                           key={`${release.version}-${idx}`}
-                          className="p-3 rounded-xl bg-secondary/50 border border-border flex-row items-start gap-2.5"
+                          className={`py-3 ${isLast ? "" : "border-b border-border/40"}`}
                         >
-                          <View className="w-7 h-7 rounded-lg bg-card border border-border items-center justify-center mt-0.5">
-                            <Icon size={14} color={meta.iconColor} />
-                          </View>
-                          <View className="flex-1 gap-1">
-                            <View className="flex-row items-center flex-wrap gap-1.5">
+                          <View className="flex-row items-center gap-2 mb-1">
+                            <View
+                              className={`flex-row items-center gap-1.5 px-2 py-0.5 rounded-md border ${style.pillBg}`}
+                            >
                               <View
-                                className={`px-1.5 py-0.5 rounded border ${meta.badgeBg}`}
+                                style={{
+                                  width: 5,
+                                  height: 5,
+                                  borderRadius: 99,
+                                  backgroundColor: style.dotColor,
+                                }}
+                              />
+                              <Typography
+                                className={`text-[10px] font-semibold ${style.pillText}`}
                               >
-                                <Typography
-                                  className={`text-[9px] font-bold uppercase ${meta.badgeText}`}
-                                >
-                                  {meta.label}
-                                </Typography>
-                              </View>
-                              <Typography className="text-xs font-bold text-foreground">
-                                {item.title}
+                                {style.label}
                               </Typography>
                             </View>
-                            <Typography className="text-xs text-muted-foreground leading-relaxed">
-                              {item.description}
+                            <Typography className="text-[13.5px] font-semibold text-foreground flex-1">
+                              {item.title}
                             </Typography>
                           </View>
+                          <Typography className="text-xs text-muted-foreground leading-5">
+                            {item.description}
+                          </Typography>
                         </View>
                       );
                     })}
@@ -186,21 +179,21 @@ export function WhatsNewModal({
           </ScrollView>
 
           {/* Footer */}
-          <View className="px-5 py-3.5 border-t border-border flex-row items-center justify-between gap-3">
+          <View className="px-5 py-3.5 border-t border-border/60 bg-secondary/20 flex-row items-center justify-between gap-3">
             {mode === "update" && hasMoreHistory && onViewAllHistory ? (
               <TouchableOpacity
                 onPress={onViewAllHistory}
-                className="flex-row items-center gap-1.5 px-2 py-1.5"
+                className="flex-row items-center gap-1 py-1.5"
               >
-                <History size={14} color={palette.mutedForeground} />
-                <Typography className="text-xs font-semibold text-muted-foreground">
-                  View History
+                <Typography className="text-xs font-medium text-muted-foreground">
+                  Full changelog
                 </Typography>
+                <ArrowUpRight size={13} color={palette.mutedForeground} />
               </TouchableOpacity>
             ) : (
               <View />
             )}
-            <Button title="Got it" size="sm" onPress={onClose} />
+            <Button title="Continue" size="sm" onPress={onClose} />
           </View>
         </View>
       </View>
