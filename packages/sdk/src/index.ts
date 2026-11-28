@@ -25,3 +25,4 @@ export * from "./utils/videoQuality";
 export * from "./config/releaseNotes";
 export * from "./config/appIcons";
 export * from "./config/announcements";
+export * from "./utils/chapterSort";

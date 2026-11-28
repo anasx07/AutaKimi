@@ -15,6 +15,7 @@ import {
 import { Virtuoso } from 'react-virtuoso'
 import { Button, Input, ErrorState, ChapterItemSkeleton, SeasonSelector } from '@renderer/shared/ui'
 import { DataService } from '@renderer/shared/api'
+import { sortSequencesByNumber } from '@common/utils/chapterSort'
 import { cn } from '@renderer/shared/lib/utils'
 import { Chapter, MediaSeason } from '@renderer/shared/api/sources/types'
 
@@ -60,7 +61,7 @@ export const ChapterEpisodeList = ({
   onRefresh,
   onToggleMarkAll,
   downloadProgress = {},
-  defaultSortOrder = 'desc',
+  defaultSortOrder = 'asc',
   fillHeight = false,
   seasons,
   activeSeasonUrl,
@@ -119,16 +120,7 @@ export const ChapterEpisodeList = ({
       )
     }
 
-    return result.sort((a, b) => {
-      const cleanNum = (val: any) => {
-        if (typeof val === 'number') return val
-        const match = String(val || '').match(/[\d.]+/)
-        return match ? parseFloat(match[0]) : 0
-      }
-      const numA = cleanNum(a.number)
-      const numB = cleanNum(b.number)
-      return sortOrder === 'desc' ? numB - numA : numA - numB
-    })
+    return sortSequencesByNumber(result, sortOrder)
   }, [items, search, sortOrder, filterMode, readChapterIds, downloadStatuses])
 
   const renderChapterItem = (item: Chapter): React.JSX.Element | null => {

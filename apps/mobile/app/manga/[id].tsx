@@ -15,6 +15,7 @@ import {
 } from 'lucide-react-native'
 import { DataService } from '@renderer/shared/api'
 import { resolveExtensionBadge } from '@common/services/repoIdentity'
+import { sortSequencesByNumber } from '@common/utils/chapterSort'
 import { Chapter } from '@common/types'
 import { TrackingModal } from '../../src/native/components/TrackingModal'
 import { MobileTracker } from '../../src/mobile/tracker.native'
@@ -43,11 +44,21 @@ export default function MangaDetailsScreen() {
   const [downloadStatuses, setDownloadStatuses] = useState<Record<string, string>>({})
   const [downloadingChapters, setDownloadingChapters] = useState<Set<string>>(new Set())
   const [activeProgress, setActiveProgress] = useState<Record<string, { cached: number; total: number; status: string }>>({})
-  const [sortAsc, setSortAsc] = useState(false)
+  const [sortAsc, setSortAsc] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [filterMode, setFilterMode] = useState<'all' | 'unread'>('all')
   const [batchDownloading, setBatchDownloading] = useState(false)
   const [showTrackingModal, setShowTrackingModal] = useState(false)
+
+  useEffect(() => {
+    DataService.db
+      .getSetting('default_chapter_sort')
+      .then((val) => {
+        if (val === 'desc') setSortAsc(false)
+        else if (val === 'asc') setSortAsc(true)
+      })
+      .catch(() => {})
+  }, [])
 
   // 1. Fetch cached manga info from SQLite
   const { data: cachedManga } = useQuery({
@@ -383,9 +394,7 @@ export default function MangaDetailsScreen() {
   })
 
   const sortedAscChapters = useMemo(() => {
-    return chapters
-      ? [...chapters].sort((a, b) => Number(a.number || 0) - Number(b.number || 0))
-      : []
+    return chapters ? sortSequencesByNumber(chapters, 'asc') : []
   }, [chapters])
 
   const unreadCount = useMemo(() => {

@@ -2,6 +2,8 @@ import { memo, ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Play, Search, ArrowUpDown, CheckCircle, Loader2 } from 'lucide-react'
 import { Button, Input, SeasonSelector } from '@renderer/shared/ui'
 import { cn } from '@renderer/shared/lib/utils'
+import { useReaderStore } from '@renderer/shared/model'
+import { sortSequencesByNumber } from '@common/utils/chapterSort'
 import { Chapter, MediaSeason } from '@renderer/shared/api/sources/types'
 
 export interface InlineEpisodesPanelProps {
@@ -31,27 +33,27 @@ export const InlineEpisodesPanel = memo(function InlineEpisodesPanel({
   activeSeasonUrl,
   onSelectSeason
 }: InlineEpisodesPanelProps) {
+  const defaultChapterSort = useReaderStore((s) => s.defaultChapterSort)
   const [search, setSearch] = useState('')
-  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('asc')
+  const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>(defaultChapterSort || 'asc')
   const activeItemRef = useRef<HTMLButtonElement | null>(null)
+
+  useEffect(() => {
+    setSortOrder(defaultChapterSort || 'asc')
+  }, [defaultChapterSort])
 
   const prefix = extLang === 'ar' ? 'الحلقة' : 'Episode'
 
   const filteredEpisodes = useMemo(() => {
     const q = search.trim().toLowerCase()
-    return episodes
-      .filter((ep) => {
-        if (!q) return true
-        return (
-          String(ep.number).toLowerCase().includes(q) ||
-          (ep.title && ep.title.toLowerCase().includes(q))
-        )
-      })
-      .sort((a, b) => {
-        const na = parseFloat(String(a.number || '0'))
-        const nb = parseFloat(String(b.number || '0'))
-        return sortOrder === 'asc' ? na - nb : nb - na
-      })
+    const filtered = episodes.filter((ep) => {
+      if (!q) return true
+      return (
+        String(ep.number).toLowerCase().includes(q) ||
+        (ep.title && ep.title.toLowerCase().includes(q))
+      )
+    })
+    return sortSequencesByNumber(filtered, sortOrder)
   }, [episodes, search, sortOrder])
 
   useEffect(() => {
