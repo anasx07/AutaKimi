@@ -1,9 +1,10 @@
 import { useEffect } from 'react'
 import { createPortal } from 'react-dom'
-import { Sparkles, Wrench, Zap, X, History } from 'lucide-react'
+import { X, ArrowUpRight } from 'lucide-react'
 import type { PlatformReleaseNotes, ReleaseNoteKind } from '@common/config/releaseNotes'
-import { Button, Badge } from '@renderer/shared/ui'
+import { Button } from '@renderer/shared/ui'
 import { cn } from '@renderer/shared/lib/utils'
+import appIcon from '../../app/assets/app-icon/256x256.png'
 
 interface WhatsNewModalProps {
   isOpen: boolean
@@ -15,24 +16,27 @@ interface WhatsNewModalProps {
   onViewAllHistory?: () => void
 }
 
-const KIND_META: Record<
+const KIND_STYLES: Record<
   ReleaseNoteKind,
-  { label: string; badgeClass: string; Icon: typeof Sparkles }
+  { label: string; dotClass: string; textClass: string; bgClass: string }
 > = {
   feature: {
     label: 'New',
-    badgeClass: 'bg-emerald-500/15 text-emerald-500 border-emerald-500/30',
-    Icon: Sparkles
+    dotClass: 'bg-emerald-500',
+    textClass: 'text-emerald-600 dark:text-emerald-400',
+    bgClass: 'bg-emerald-500/10 border-emerald-500/20'
   },
   improvement: {
     label: 'Improved',
-    badgeClass: 'bg-sky-500/15 text-sky-500 border-sky-500/30',
-    Icon: Zap
+    dotClass: 'bg-sky-500',
+    textClass: 'text-sky-600 dark:text-sky-400',
+    bgClass: 'bg-sky-500/10 border-sky-500/20'
   },
   fix: {
     label: 'Fixed',
-    badgeClass: 'bg-amber-500/15 text-amber-500 border-amber-500/30',
-    Icon: Wrench
+    dotClass: 'bg-amber-500',
+    textClass: 'text-amber-600 dark:text-amber-400',
+    bgClass: 'bg-amber-500/10 border-amber-500/20'
   }
 }
 
@@ -61,102 +65,110 @@ export function WhatsNewModal({
   const cleanVersion = currentVersion.replace(/^v/i, '')
 
   return createPortal(
-    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 animate-in fade-in duration-200">
-      <div className="absolute inset-0 bg-background/80 backdrop-blur-sm" onClick={onClose} />
+    <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 animate-in fade-in duration-150">
+      <div
+        className="absolute inset-0 bg-black/55 backdrop-blur-md"
+        onClick={onClose}
+        aria-hidden="true"
+      />
       <div
         role="dialog"
         aria-modal="true"
         aria-labelledby="whats-new-title"
-        className="relative w-full max-w-lg bg-card border border-border rounded-2xl shadow-2xl overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col max-h-[82vh]"
+        className="relative w-full max-w-[540px] bg-card border border-border/80 rounded-2xl shadow-[0_24px_70px_-15px_rgba(0,0,0,0.45)] overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col max-h-[82vh]"
       >
-        {/* Header */}
-        <div className="relative px-6 pt-6 pb-4 border-b border-border/60 bg-gradient-to-br from-primary/10 via-card to-card shrink-0">
+        {/* Clean Editorial Header */}
+        <div className="px-6 pt-5 pb-4 border-b border-border/60 flex items-start justify-between gap-4 shrink-0">
+          <div className="flex items-center gap-3.5 min-w-0">
+            <img
+              src={appIcon}
+              alt="AutaKimi"
+              className="w-10 h-10 rounded-xl object-contain bg-secondary/60 p-1 border border-border/60 shrink-0"
+            />
+            <div className="min-w-0">
+              <div className="flex items-center gap-2">
+                <span className="text-[10px] font-bold uppercase tracking-[0.14em] text-muted-foreground">
+                  AutaKimi Desktop
+                </span>
+                <span className="text-muted-foreground/40">•</span>
+                <span className="text-[11px] font-mono font-semibold text-primary">
+                  v{cleanVersion}
+                </span>
+              </div>
+              <h2
+                id="whats-new-title"
+                className="text-[19px] font-bold tracking-tight text-foreground mt-0.5 leading-tight"
+              >
+                {mode === 'history' ? 'Release Notes' : `What’s new in v${cleanVersion}`}
+              </h2>
+            </div>
+          </div>
+
           <button
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="absolute top-4 right-4 rounded-full p-1.5 text-muted-foreground hover:text-foreground hover:bg-secondary/80 transition-colors"
+            className="rounded-lg p-1.5 text-muted-foreground hover:text-foreground hover:bg-secondary/80 transition-colors shrink-0"
           >
             <X className="h-4 w-4" />
           </button>
-          <div className="flex items-center gap-3 pr-8">
-            <div className="w-10 h-10 rounded-xl bg-primary/15 border border-primary/30 flex items-center justify-center text-primary shrink-0">
-              <Sparkles className="h-5 w-5" />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 flex-wrap">
-                <h2
-                  id="whats-new-title"
-                  className="text-lg font-black tracking-tight text-foreground"
-                >
-                  {mode === 'history' ? 'Desktop Release Notes' : "What's New in AutaKimi"}
-                </h2>
-                <Badge className="bg-primary/15 text-primary border-primary/30 text-[10px] font-black">
-                  v{cleanVersion}
-                </Badge>
-              </div>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                {mode === 'history'
-                  ? 'Highlights tailored specifically for AutaKimi Desktop.'
-                  : 'Here is what changed on Desktop in your latest update.'}
-              </p>
-            </div>
-          </div>
         </div>
 
-        {/* Body */}
-        <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-5">
+        {/* Breathable Divider-Based List */}
+        <div className="flex-1 min-h-0 overflow-y-auto px-6 py-4 space-y-6">
           {notes.length === 0 ? (
-            <div className="py-8 text-center space-y-1.5">
-              <p className="text-sm font-semibold text-foreground">No Desktop notes recorded yet</p>
+            <div className="py-10 text-center space-y-1">
+              <p className="text-sm font-semibold text-foreground">
+                No Desktop release notes yet
+              </p>
               <p className="text-xs text-muted-foreground">
-                Release highlights for Desktop updates will appear here.
+                Changes from future Desktop updates will be listed here.
               </p>
             </div>
           ) : (
             notes.map((release) => (
-              <div key={release.version} className="space-y-3">
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span className="text-xs font-black uppercase tracking-wider text-primary">
+              <section key={release.version} className="space-y-2">
+                <div className="flex items-baseline justify-between gap-3 pb-1.5 border-b border-border/60">
+                  <div className="flex items-baseline gap-2 min-w-0">
+                    <span className="text-xs font-mono font-bold text-foreground">
                       v{release.version}
                     </span>
                     {release.summary && (
                       <span className="text-xs text-muted-foreground truncate">
-                        • {release.summary}
+                        {release.summary}
                       </span>
                     )}
                   </div>
-                  <span className="text-[11px] font-mono text-muted-foreground/70 shrink-0">
+                  <span className="text-[11px] font-mono text-muted-foreground/75 shrink-0">
                     {release.date}
                   </span>
                 </div>
 
-                <div className="space-y-2">
+                <div className="divide-y divide-border/45">
                   {release.items.map((item, idx) => {
-                    const meta = KIND_META[item.kind] || KIND_META.improvement
-                    const Icon = meta.Icon
+                    const style = KIND_STYLES[item.kind] || KIND_STYLES.improvement
                     return (
                       <div
                         key={`${release.version}-${idx}`}
-                        className="p-3 rounded-xl bg-secondary/35 border border-border/50 flex items-start gap-3"
+                        className="py-3 first:pt-2 last:pb-1 flex items-start gap-3.5"
                       >
-                        <div className="mt-0.5 w-7 h-7 rounded-lg bg-background/80 border border-border/60 flex items-center justify-center shrink-0 text-primary">
-                          <Icon className="h-3.5 w-3.5" />
+                        <div className="w-[78px] shrink-0 pt-0.5">
+                          <span
+                            className={cn(
+                              'inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[10px] font-semibold tracking-tight',
+                              style.bgClass,
+                              style.textClass
+                            )}
+                          >
+                            <span className={cn('w-1.5 h-1.5 rounded-full', style.dotClass)} />
+                            {style.label}
+                          </span>
                         </div>
-                        <div className="min-w-0 flex-1 space-y-1">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <span
-                              className={cn(
-                                'px-1.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wide border',
-                                meta.badgeClass
-                              )}
-                            >
-                              {meta.label}
-                            </span>
-                            <h3 className="text-xs font-bold text-foreground">{item.title}</h3>
-                          </div>
-                          <p className="text-xs text-muted-foreground leading-relaxed">
+                        <div className="min-w-0 flex-1">
+                          <h3 className="text-[13.5px] font-semibold text-foreground leading-snug">
+                            {item.title}
+                          </h3>
+                          <p className="text-[12.5px] text-muted-foreground leading-relaxed mt-0.5">
                             {item.description}
                           </p>
                         </div>
@@ -164,28 +176,30 @@ export function WhatsNewModal({
                     )
                   })}
                 </div>
-              </div>
+              </section>
             ))
           )}
         </div>
 
-        {/* Footer */}
-        <div className="px-6 py-4 border-t border-border/60 bg-card/90 flex items-center justify-between gap-3 shrink-0">
+        {/* Minimal Footer */}
+        <div className="px-6 py-3.5 border-t border-border/60 bg-secondary/25 flex items-center justify-between gap-3 shrink-0">
           {mode === 'update' && hasMoreHistory && onViewAllHistory ? (
-            <Button
-              variant="ghost"
-              size="sm"
+            <button
+              type="button"
               onClick={onViewAllHistory}
-              className="gap-1.5 text-xs text-muted-foreground hover:text-foreground"
+              className="inline-flex items-center gap-1 text-xs font-medium text-muted-foreground hover:text-foreground transition-colors"
             >
-              <History className="h-3.5 w-3.5" />
-              View All History
-            </Button>
+              <span>Full changelog</span>
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </button>
           ) : (
-            <div />
+            <span className="text-[11px] text-muted-foreground/80">
+              Press <kbd className="px-1.5 py-0.5 rounded bg-background border border-border/70 font-mono text-[10px]">Esc</kbd> to dismiss
+            </span>
           )}
-          <Button size="sm" onClick={onClose} className="px-5 font-bold text-xs">
-            Got it
+
+          <Button size="sm" onClick={onClose} className="h-8 px-5 rounded-lg font-semibold text-xs">
+            Continue
           </Button>
         </div>
       </div>
