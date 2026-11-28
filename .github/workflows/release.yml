@@ -28,6 +28,8 @@ jobs:
     name: Build Desktop (Windows)
     if: github.event_name != 'workflow_dispatch' || inputs.platform == 'all' || inputs.platform == 'desktop'
     runs-on: windows-latest
+    outputs:
+      artifact-id: ${{ steps.upload-desktop.outputs.artifact-id }}
 
     steps:
       - name: Checkout Repository
@@ -54,6 +56,7 @@ jobs:
           npx electron-builder --win --publish never
 
       - name: Upload Desktop Artifacts
+        id: upload-desktop
         uses: actions/upload-artifact@v4
         with:
           name: desktop-artifacts
@@ -61,6 +64,52 @@ jobs:
             apps/desktop/dist/*.exe
             apps/desktop/dist/*.blockmap
             apps/desktop/dist/latest.yml
+
+  sign-desktop:
+    name: Sign Desktop (SignPath)
+    needs: [build-desktop]
+    if: needs.build-desktop.result == 'success' && vars.SIGNPATH_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Submit Signing Request to SignPath
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ secrets.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'autakimi' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ needs.build-desktop.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed-desktop-artifacts
+
+      - name: Recalculate latest.yml Checksum for Signed Installer
+        shell: bash
+        run: |
+          node -e '
+            const fs = require("fs");
+            const crypto = require("crypto");
+            const path = require("path");
+            const dir = "signed-desktop-artifacts";
+            const exePath = path.join(dir, "AutaKimi.exe");
+            const ymlPath = path.join(dir, "latest.yml");
+            if (!fs.existsSync(exePath) || !fs.existsSync(ymlPath)) process.exit(0);
+            const buf = fs.readFileSync(exePath);
+            const sha512 = crypto.createHash("sha512").update(buf).digest("base64");
+            const size = buf.length;
+            let yml = fs.readFileSync(ymlPath, "utf8");
+            yml = yml.replace(/^(\s*sha512:\s*).*$/gm, `$1${sha512}`);
+            yml = yml.replace(/^(\s*size:\s*).*$/gm, `$1${size}`);
+            fs.writeFileSync(ymlPath, yml, "utf8");
+          '
+
+      - name: Upload Signed Desktop Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-artifacts-signed
+          path: signed-desktop-artifacts/*
 
   build-android:
     name: Build Android (Linux)
@@ -147,11 +196,12 @@ jobs:
 
   publish:
     name: Publish Release
-    needs: [build-desktop, build-android]
+    needs: [build-desktop, sign-desktop, build-android]
     if: >-
       always() &&
       !cancelled() &&
-      (needs.build-desktop.result == 'success' || needs.build-android.result == 'success')
+      (needs.build-desktop.result == 'success' || needs.build-android.result == 'success') &&
+      needs.sign-desktop.result != 'failure'
     runs-on: ubuntu-latest
 
     steps:
@@ -162,8 +212,16 @@ jobs:
           sparse-checkout: |
             package.json
 
+      - name: Download Signed Desktop Artifacts
+        if: needs.sign-desktop.result == 'success'
+        uses: actions/download-artifact@v4
+        continue-on-error: true
+        with:
+          name: desktop-artifacts-signed
+          path: release-artifacts
+
       - name: Download Desktop Artifacts
-        if: needs.build-desktop.result == 'success'
+        if: needs.build-desktop.result == 'success' && needs.sign-desktop.result != 'success'
         uses: actions/download-artifact@v4
         continue-on-error: true
         with:

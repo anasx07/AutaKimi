@@ -149,6 +149,10 @@ AutaKimi includes a built-in **Developer Mode** for authors building custom exte
 
 AutaKimi is distributed under the terms of the **GNU General Public License v3.0 (GPLv3)**. See the [LICENSE](./LICENSE) file for more details.
 
+## 🔐 Code Signing
+
+Windows release binaries are prepared for free open-source code signing provided by [SignPath.io](https://signpath.io), certificate by the **SignPath Foundation**. See our [Code Signing Policy](./CODE_SIGNING_POLICY.md) for details.
+
 ---
 
 <p align="center">
