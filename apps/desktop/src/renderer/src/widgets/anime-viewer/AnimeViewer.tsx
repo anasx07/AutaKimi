@@ -17,6 +17,7 @@ import {
   PictureInPicture2
 } from 'lucide-react'
 import type { Chapter } from '@common/types'
+import { computeContiguousBufferedPercent } from '@common/utils/videoQuality'
 import {
   parseEpisodeNumber,
   evaluateSkipUIState,
@@ -1023,6 +1024,14 @@ export default function AnimeViewer({
     [effectivePkg, nextEpisode, effectiveManga?.id, effectiveManga?.title]
   )
 
+  const syncBufferedProgress = useCallback(
+    (video: HTMLVideoElement) => {
+      const dur = video.duration || duration || 0
+      setBufferedPercent(computeContiguousBufferedPercent(video.buffered, video.currentTime, dur))
+    },
+    [duration]
+  )
+
   const handleTimeUpdate = () => {
     clearWatchdog()
     const video = videoRef.current
@@ -1034,12 +1043,7 @@ export default function AnimeViewer({
     }
 
     const dur = video.duration || duration || 0
-
-    // Calculate buffered percentage
-    if (video.buffered.length > 0) {
-      const bufferedEnd = video.buffered.end(video.buffered.length - 1)
-      setBufferedPercent(Math.min(100, (bufferedEnd / (dur || 1)) * 100))
-    }
+    syncBufferedProgress(video)
 
     // Background pre-fetch next episode stream URLs + AniSkip timestamps once playback hits 80%
     if (effectivePkg && effectiveChapter && nextEpisode?.url) {
@@ -1789,8 +1793,12 @@ export default function AnimeViewer({
                   : 'object-contain'
           )}
           playsInline
+          preload="auto"
           autoPlay={!startPaused}
           onLoadedMetadata={handleLoadedMetadata}
+          onProgress={() => {
+            if (videoRef.current) syncBufferedProgress(videoRef.current)
+          }}
           onTimeUpdate={handleTimeUpdate}
           onCanPlay={() => {
             clearWatchdog()

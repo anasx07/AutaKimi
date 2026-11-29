@@ -103,3 +103,32 @@ export function resolveTrackMaxResolution(
     height: fallback.height
   }
 }
+
+export interface BufferedTimeRangesLike {
+  length: number
+  start: (index: number) => number
+  end: (index: number) => number
+}
+
+/**
+ * Returns the buffered percentage [0..100] up to the end of the contiguous
+ * buffered range containing `currentTime`, ignoring disjoint future ranges.
+ */
+export function computeContiguousBufferedPercent(
+  buffered: BufferedTimeRangesLike | null | undefined,
+  currentTime: number,
+  duration: number
+): number {
+  if (!buffered || buffered.length === 0 || !Number.isFinite(duration) || duration <= 0) {
+    return 0
+  }
+  const safeTime = Number.isFinite(currentTime) && currentTime > 0 ? currentTime : 0
+  for (let i = 0; i < buffered.length; i++) {
+    const start = buffered.start(i)
+    const end = buffered.end(i)
+    if (start <= safeTime + 0.25 && end >= safeTime) {
+      return Math.max(0, Math.min(100, (end / duration) * 100))
+    }
+  }
+  return Math.max(0, Math.min(100, (safeTime / duration) * 100))
+}
