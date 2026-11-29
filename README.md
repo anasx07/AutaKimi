@@ -3,7 +3,7 @@
 **AutaKimi** is a modern, privacy-first, cross-platform media framework designed for organized Manga, Webtoon, and Anime consumption. Built with a decentralized "empty shell" architecture, it provides an ultra-fast, native experience across **Windows, Android, and iOS** without accounts, telemetry, or centralized tracking.
 
 [![CI & Quality Verification](https://github.com/anasx07/AutaKimi/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/anasx07/AutaKimi/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/Version-2.1.1-blue.svg)](https://github.com/anasx07/AutaKimi/releases)
+[![Version](https://img.shields.io/badge/Version-2.5.0-blue.svg)](https://github.com/anasx07/AutaKimi/releases)
 [![License: GPL v3](https://img.shields.io/badge/License-GPLv3-green.svg)](https://www.gnu.org/licenses/gpl-3.0)
 [![Website](https://img.shields.io/badge/Website-anasx07.github.io%2FAutaKimi-purple)](https://anasx07.github.io/AutaKimi/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue.svg)](https://www.typescriptlang.org/)
@@ -17,7 +17,7 @@
 
 - **🛡️ 100% Privacy-First & Local-First:** No accounts, no telemetry, and zero tracking. Your entire library, bookmarks, and watch history are stored locally on your device in a high-performance SQLite database via Drizzle ORM.
 - **🎬 Advanced Anime Video Player:**
-  - **Direct Stream Extraction:** Prioritizes direct MP4/HLS streams from popular hosting providers (VOE, Uqload, VidMoly, MixDrop, StreamRuby) for smooth, ad-free playback.
+  - **Direct Stream Extraction:** Prioritizes direct MP4 and HLS (`.m3u8`) streams for smooth, low-overhead playback.
   - **Dead Stream Probing & Auto-Failover:** Automatically detects broken embeds or dead notices and switches to available mirrors in real time.
   - **Malicious Popup & Redirect Blocker:** Sandboxed iframe execution prevents ad hijacks and unwanted browser popups.
   - **Full Playback Controls:** Multi-speed playback, audio/subtitle selector, and auto-next episode progression.
@@ -62,17 +62,17 @@ AutaKimi guarantees host process safety against untrusted third-party extension 
 
 ## 📖 Adding Extensions (Repositories)
 
-AutaKimi does not bundle any media sources by default. To discover content, subscribe to an official or community extension repository:
+AutaKimi does not bundle any media sources or scrapers by default. Users can import compatible local directories or custom `manifest.json` repositories:
 
 1. Open **AutaKimi** and go to **Settings** ➔ **Extensions / Repositories**.
-2. Click **Add Repository** and enter the official community repository URL:
+2. Click **Add Repository** and enter your custom manifest URL, for example:
    ```http
-   https://raw.githubusercontent.com/Autakimi-Ecosystem/autakimi-extensions/main/dist/manifest.json
+   https://example.com/manifest.json
    ```
-3. Click **Add**. AutaKimi will automatically hydrate available Manga catalogs, Anime sources, and scraping templates across 20+ languages.
+3. Click **Add**. AutaKimi isolates each repository's metadata and loads extensions inside sandboxed worker threads.
 
 > [!NOTE]
-> For information on creating or contributing extensions, visit the [AutaKimi Extensions Repository](https://github.com/Autakimi-Ecosystem/autakimi-extensions).
+> AutaKimi only provides the empty viewer shell and sandboxed extension runtime; repository maintainers are solely responsible for the sources they publish.
 
 ---
 
@@ -130,7 +130,7 @@ AutaKimi includes a built-in **Developer Mode** for authors building custom exte
 
 1. Go to **Settings** ➔ **Advanced Settings** and enable **Developer Mode**.
 2. Navigate to **Settings** ➔ **Extensions**.
-3. Click the **"Load Local Directory"** button and select your local `autakimi-extensions/dist/` folder.
+3. Click the **"Load Local Directory"** button and select your local extension `dist/` folder.
 4. The app's **Local File System Interceptor** will route repository queries directly to your local files, allowing you to iterate on scrapers in real time without committing to GitHub!
 
 ---
