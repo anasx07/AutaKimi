@@ -23,7 +23,8 @@ async function getAllowedDirectories(): Promise<string[]> {
 
   try {
     const userDataPath = app.getPath('userData')
-    allowed.push(userDataPath)
+    allowed.push(path.join(userDataPath, 'downloads'))
+    allowed.push(path.join(userDataPath, 'icons'))
   } catch {}
 
   if (is.dev) {
@@ -64,24 +65,27 @@ export async function handleLocalProtocol(request: Request): Promise<Response> {
   const rawUrl = request.url
 
   try {
-    // 1. Strip protocol prefix and decode target path
+    // 1. Strip protocol prefix and decode target path BEFORE traversal/null-byte checks
     let rawPath = rawUrl.replace(/^autakimi-local:\/\//i, '')
     // Remove query parameters or hash if present
     rawPath = rawPath.split('?')[0].split('#')[0]
 
-    // Prevent null-byte injection and path traversal sequences
-    if (rawPath.includes('\0') || rawPath.includes('..')) {
+    let decoded = decodeURIComponent(rawPath)
+    if (decoded.includes('\0') || decoded.includes('..')) {
       return new Response('Forbidden: directory traversal or null byte detected', { status: 403 })
     }
-
-    let decoded = decodeURIComponent(rawPath)
     if (process.platform === 'win32' && /^\/[a-zA-Z]:/.test(decoded)) {
       decoded = decoded.slice(1)
     }
     let resolvedPath = path.resolve(decoded)
+    if (fs.existsSync(resolvedPath)) {
+      resolvedPath = fs.realpathSync(resolvedPath)
+    }
 
     // 2. Validate that the resolved path is strictly inside an allowed directory
-    const allowedDirs = await getAllowedDirectories()
+    const allowedDirs = (await getAllowedDirectories()).map((d) =>
+      fs.existsSync(d) ? fs.realpathSync(d) : path.resolve(d)
+    )
     const isAllowed = allowedDirs.some((dir) => isPathInside(resolvedPath, dir))
 
     if (!isAllowed) {

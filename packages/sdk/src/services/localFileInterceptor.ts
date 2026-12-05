@@ -169,15 +169,18 @@ export function tryReadLocalFile(urlStr: string): Response | null {
   }
 
   if (fs.statSync(canonicalPath).isDirectory()) {
-    const manifestFile = path.join(canonicalPath, 'manifest.json')
-    const templatesFile = path.join(canonicalPath, 'templates.json')
-    if (fs.existsSync(manifestFile)) {
-      const body = fs.readFileSync(manifestFile, 'utf8')
-      return createLocalFileResponse({ body })
-    }
-    if (fs.existsSync(templatesFile)) {
-      const body = fs.readFileSync(templatesFile, 'utf8')
-      return createLocalFileResponse({ body })
+    for (const candidateName of ['manifest.json', 'templates.json']) {
+      const candidateFile = path.join(canonicalPath, candidateName)
+      if (fs.existsSync(candidateFile)) {
+        const realCandidate = fs.realpathSync(candidateFile)
+        if (!isPathAllowed(realCandidate, allowedDirs)) {
+          const err = new Error('Access denied: symlink escapes allowed directories') as any
+          err.status = 403
+          throw err
+        }
+        const body = fs.readFileSync(realCandidate, 'utf8')
+        return createLocalFileResponse({ body })
+      }
     }
     return null
   }
