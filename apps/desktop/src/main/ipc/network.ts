@@ -5,12 +5,23 @@ import { NetworkConfig } from '@common/config/network'
 import { registerHandler, wrapIpc, isValidUrl } from './utils'
 import { cacheManager, CacheGroup } from '../services/cache.service'
 import { streamProxyService } from '../services/stream-proxy.service'
+import { isPrivateOrLoopbackHost } from '../utils/cacheProtocol'
+
+function assertPublicUrl(url: string): void {
+  if (typeof url !== 'string' || !isValidUrl(url)) {
+    throw new Error('Invalid URL')
+  }
+  const parsed = new URL(url)
+  if ((parsed.protocol === 'http:' || parsed.protocol === 'https:') && isPrivateOrLoopbackHost(parsed.hostname)) {
+    throw new Error(`Blocked private/loopback host: ${parsed.hostname}`)
+  }
+}
 
 export function registerNetworkHandlers() {
   registerHandler(
     IpcChannel.FETCH_REPO,
     wrapIpc(async (_, url: string) => {
-      if (typeof url !== 'string' || !isValidUrl(url)) throw new Error('Invalid URL')
+      assertPublicUrl(url)
       const headers = { 'User-Agent': NetworkConfig.DEFAULT_UA }
       const response = await extensionOrchestrator.fetch(url, { headers })
       if (!response.ok)
@@ -22,7 +33,7 @@ export function registerNetworkHandlers() {
   registerHandler(
     IpcChannel.FETCH_TEXT,
     wrapIpc(async (_, url: string, options?: any) => {
-      if (typeof url !== 'string' || !isValidUrl(url)) throw new Error('Invalid URL')
+      assertPublicUrl(url)
       if (options !== undefined && typeof options !== 'object') throw new Error('Invalid options')
       console.log(`[FetchText] → ${url}`)
       try {
@@ -92,8 +103,10 @@ export function registerNetworkHandlers() {
       ) => {
         if (!args || typeof args !== 'object') throw new Error('Invalid arguments')
         const { url, headers = {}, timeoutMs = 2500 } = args
-        if (typeof url !== 'string' || !isValidUrl(url)) {
-          return { alive: false, status: 0, pingMs: 0, error: 'Invalid URL' }
+        try {
+          assertPublicUrl(url)
+        } catch (err: any) {
+          return { alive: false, status: 0, pingMs: 0, error: err?.message || 'Invalid URL' }
         }
 
         const startTime = Date.now()

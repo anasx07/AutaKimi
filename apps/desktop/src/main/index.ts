@@ -229,12 +229,8 @@ function createWindow(initialIconId?: string): void {
   session.defaultSession.webRequest.onHeadersReceived((details, callback) => {
     let responseHeaders = { ...details.responseHeaders }
 
-    // Scope CSP, X-Frame-Options, and CORS modifications to subframes (embeds), media streams, and XHR/fetch
-    if (
-      details.resourceType === 'subFrame' ||
-      details.resourceType === 'media' ||
-      details.resourceType === 'xhr'
-    ) {
+    // Strip frame-blocking headers only on subFrame (embeds), not on XHR/media
+    if (details.resourceType === 'subFrame') {
       for (const key in responseHeaders) {
         const lower = key.toLowerCase()
         if (
@@ -245,7 +241,24 @@ function createWindow(initialIconId?: string): void {
           delete responseHeaders[key]
         }
       }
-      // Allow CORS headers for media streaming and API calls
+    }
+
+    // Allow CORS headers for subframes, media streams, and XHR/fetch (case-insensitive cleanup first)
+    if (
+      details.resourceType === 'subFrame' ||
+      details.resourceType === 'media' ||
+      details.resourceType === 'xhr'
+    ) {
+      for (const key in responseHeaders) {
+        const lower = key.toLowerCase()
+        if (
+          lower === 'access-control-allow-origin' ||
+          lower === 'access-control-allow-methods' ||
+          lower === 'access-control-allow-headers'
+        ) {
+          delete responseHeaders[key]
+        }
+      }
       responseHeaders['Access-Control-Allow-Origin'] = ['*']
       responseHeaders['Access-Control-Allow-Methods'] = ['GET, HEAD, OPTIONS, POST']
       responseHeaders['Access-Control-Allow-Headers'] = ['*']
