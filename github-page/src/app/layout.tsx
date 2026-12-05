@@ -204,6 +204,11 @@ export default function RootLayout({ children }) {
       className={`${inter.variable} ${outfit.variable} dark scroll-smooth`}
     >
       <head>
+        <meta
+          httpEquiv="Content-Security-Policy"
+          content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: https:; media-src 'self' data: https:; connect-src 'self' https://api.github.com https://github.com;"
+        />
+        <meta name="referrer" content="strict-origin-when-cross-origin" />
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
