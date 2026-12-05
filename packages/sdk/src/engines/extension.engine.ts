@@ -115,6 +115,10 @@ export class ExtensionEngine {
     }
 
     let code = "";
+    if (!basePkg || /[/\\?#%]|\.\./.test(basePkg)) {
+      throw new Error(`Invalid extension package identifier: ${ext.pkg}`)
+    }
+
     const bypassCf =
       (await this.platform.getSetting("bypass_cloudflare")) === "true";
 

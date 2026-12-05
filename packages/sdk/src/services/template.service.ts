@@ -430,8 +430,11 @@ export class TemplateService {
   /**
    * Fetches template definitions from a remote JSON file
    */
-  async fetchTemplates(url: string): Promise<{ success: boolean; count: number; error?: string }> {
+  async fetchTemplates(url: string, depth = 0): Promise<{ success: boolean; count: number; error?: string }> {
     try {
+      if (depth > 2) {
+        throw new Error('Template manifest redirect depth exceeded')
+      }
       const res = await networkClient.fetch(url)
       if (!res.ok) throw new Error(`Failed to fetch templates: ${res.error}`)
       
@@ -449,9 +452,11 @@ export class TemplateService {
 
       // If data is a repository manifest pointing to a relative templates file, resolve and fetch that file
       if (typeof data.templates === 'string') {
-        const lastSlash = url.lastIndexOf('/')
-        const baseUrl = lastSlash !== -1 ? url.substring(0, lastSlash + 1) : `${url}/`
-        return this.fetchTemplates(`${baseUrl}${data.templates}`)
+        const resolvedUrl = new URL(data.templates, url).toString()
+        if (resolvedUrl === url) {
+          throw new Error('Cyclic templates manifest reference detected')
+        }
+        return this.fetchTemplates(resolvedUrl, depth + 1)
       }
 
       if (!data.templates || !Array.isArray(data.templates)) {
