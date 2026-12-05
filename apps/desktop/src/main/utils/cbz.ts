@@ -192,6 +192,10 @@ async function getOrParseCbzIndex(cbzPath: string): Promise<CbzIndex> {
     await fd.read(eocdHeader, 0, 22, eocdOffset)
     const cdSize = eocdHeader.readUInt32LE(12)
     const cdOffset = eocdHeader.readUInt32LE(16)
+    const MAX_CD_SIZE = 16 * 1024 * 1024
+    if (cdSize > MAX_CD_SIZE || cdOffset + cdSize > fileSize) {
+      throw new Error(`Invalid or oversized CBZ Central Directory (${cdSize} bytes)`)
+    }
 
     // Read Central Directory
     const cdBuf = Buffer.alloc(cdSize)
@@ -285,6 +289,11 @@ export async function readCbzEntry(cbzPath: string, entryName: string): Promise<
       entry.dataOffset = entry.localHeaderOffset + 30 + localNameLen + localExtraLen
     }
 
+    const MAX_ENTRY_SIZE = 100 * 1024 * 1024
+    if (entry.compressedSize > MAX_ENTRY_SIZE || entry.uncompressedSize > MAX_ENTRY_SIZE) {
+      throw new Error(`CBZ entry exceeds maximum allowed size (${MAX_ENTRY_SIZE} bytes)`)
+    }
+
     const compressedBuf = Buffer.alloc(entry.compressedSize)
     await fd.read(compressedBuf, 0, entry.compressedSize, entry.dataOffset)
 
@@ -292,8 +301,8 @@ export async function readCbzEntry(cbzPath: string, entryName: string): Promise<
       // STORE: Raw uncompressed image
       return compressedBuf
     } else if (entry.method === 8) {
-      // DEFLATE: Decompress using raw inflate
-      return zlib.inflateRawSync(compressedBuf)
+      // DEFLATE: Decompress using raw inflate with zip-bomb output cap
+      return zlib.inflateRawSync(compressedBuf, { maxOutputLength: MAX_ENTRY_SIZE })
     } else {
       throw new Error(`Unsupported compression method in CBZ: ${entry.method}`)
     }
