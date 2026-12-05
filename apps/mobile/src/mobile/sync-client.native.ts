@@ -29,14 +29,10 @@ async function computeHmacResponse(secret: string, challenge: string): Promise<s
     }
   }
 
-  try {
-    return await Crypto.digestStringAsync(
-      Crypto.CryptoDigestAlgorithm.SHA256,
-      `${secret}:${challenge}`
-    )
-  } catch {
-    return secret
-  }
+  return await Crypto.digestStringAsync(
+    Crypto.CryptoDigestAlgorithm.SHA256,
+    `${secret}:${challenge}`
+  )
 }
 
 export class SyncClient {
