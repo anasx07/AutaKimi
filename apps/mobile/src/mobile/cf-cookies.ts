@@ -249,42 +249,39 @@ export const CfBypassFlow = {
   }
 }
 
-export function getImageHeaders(imageUrl: string, refererUrl?: string): Record<string, string> {
+function buildMediaHeaders(
+  mediaUrl: string,
+  accept: string,
+  refererUrl?: string
+): Record<string, string> {
   const headers: Record<string, string> = {
     'User-Agent': DEFAULT_MOBILE_USER_AGENT,
-    'Accept': 'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8'
+    Accept: accept
   }
 
   // 1. Referer Header for anti-hotlinking
   if (refererUrl && (refererUrl.startsWith('http://') || refererUrl.startsWith('https://'))) {
     headers['Referer'] = sanitizeHeaderValue(refererUrl, 'Referer')
-  } else if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
+  } else if (mediaUrl.startsWith('http://') || mediaUrl.startsWith('https://')) {
     try {
-      const u = new URL(imageUrl)
+      const u = new URL(mediaUrl)
       headers['Referer'] = sanitizeHeaderValue(u.origin, 'Referer')
     } catch {}
   }
 
-  // 2. Cookie Header from CfCookieStore
-  if (imageUrl.startsWith('http://') || imageUrl.startsWith('https://')) {
+  // 2. Cookie Header from CfCookieStore (scoped strictly to mediaUrl's own host/domain)
+  if (mediaUrl.startsWith('http://') || mediaUrl.startsWith('https://')) {
     try {
-      const imgDomain = new URL(imageUrl).hostname
-      let cfCookie = CfCookieStore.get(imgDomain)
-
-      if (!cfCookie && refererUrl) {
-        try {
-          const refDomain = new URL(refererUrl).hostname
-          cfCookie = CfCookieStore.get(refDomain)
-        } catch {}
-      }
+      const mediaDomain = new URL(mediaUrl).hostname
+      let cfCookie = CfCookieStore.get(mediaDomain)
 
       if (!cfCookie) {
         const allCookies = CfCookieStore.getAll()
         for (const [storedDomain, cookieVal] of Object.entries(allCookies)) {
           if (
-            imgDomain === storedDomain ||
-            imgDomain.endsWith('.' + storedDomain) ||
-            storedDomain.endsWith('.' + imgDomain)
+            mediaDomain === storedDomain ||
+            mediaDomain.endsWith('.' + storedDomain) ||
+            storedDomain.endsWith('.' + mediaDomain)
           ) {
             cfCookie = cookieVal
             break
@@ -301,56 +298,16 @@ export function getImageHeaders(imageUrl: string, refererUrl?: string): Record<s
   return headers
 }
 
+export function getImageHeaders(imageUrl: string, refererUrl?: string): Record<string, string> {
+  return buildMediaHeaders(
+    imageUrl,
+    'image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8',
+    refererUrl
+  )
+}
+
 export function getVideoHeaders(videoUrl: string, refererUrl?: string): Record<string, string> {
-  const headers: Record<string, string> = {
-    'User-Agent': DEFAULT_MOBILE_USER_AGENT,
-    'Accept': '*/*'
-  }
-
-  // 1. Referer Header for anti-hotlinking
-  if (refererUrl && (refererUrl.startsWith('http://') || refererUrl.startsWith('https://'))) {
-    headers['Referer'] = sanitizeHeaderValue(refererUrl, 'Referer')
-  } else if (videoUrl.startsWith('http://') || videoUrl.startsWith('https://')) {
-    try {
-      const u = new URL(videoUrl)
-      headers['Referer'] = sanitizeHeaderValue(u.origin, 'Referer')
-    } catch {}
-  }
-
-  // 2. Cookie Header from CfCookieStore
-  if (videoUrl.startsWith('http://') || videoUrl.startsWith('https://')) {
-    try {
-      const vidDomain = new URL(videoUrl).hostname
-      let cfCookie = CfCookieStore.get(vidDomain)
-
-      if (!cfCookie && refererUrl) {
-        try {
-          const refDomain = new URL(refererUrl).hostname
-          cfCookie = CfCookieStore.get(refDomain)
-        } catch {}
-      }
-
-      if (!cfCookie) {
-        const allCookies = CfCookieStore.getAll()
-        for (const [storedDomain, cookieVal] of Object.entries(allCookies)) {
-          if (
-            vidDomain === storedDomain ||
-            vidDomain.endsWith('.' + storedDomain) ||
-            storedDomain.endsWith('.' + vidDomain)
-          ) {
-            cfCookie = cookieVal
-            break
-          }
-        }
-      }
-
-      if (cfCookie) {
-        headers['Cookie'] = cfCookie.includes('=') ? cfCookie : `cf_clearance=${cfCookie}`
-      }
-    } catch {}
-  }
-
-  return headers
+  return buildMediaHeaders(videoUrl, '*/*', refererUrl)
 }
 
 export function buildImageSource(
