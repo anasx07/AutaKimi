@@ -1,6 +1,9 @@
 import { settingsRepo } from '../db'
 import crypto from 'crypto'
+import { safeStorage } from 'electron'
 import { AppService, ServicePriority } from './service.registry'
+
+const SAFE_PREFIX = 'safe:'
 
 export class IdentityService implements AppService {
   public priority = ServicePriority.CORE
@@ -16,10 +19,36 @@ export class IdentityService implements AppService {
       await settingsRepo.set('device_id', this.deviceId)
     }
 
-    this.syncSecret = await settingsRepo.get('sync_secret')
+    const rawSecret = await settingsRepo.get('sync_secret')
+    if (rawSecret) {
+      if (rawSecret.startsWith(SAFE_PREFIX)) {
+        try {
+          if (safeStorage.isEncryptionAvailable()) {
+            this.syncSecret = safeStorage.decryptString(
+              Buffer.from(rawSecret.slice(SAFE_PREFIX.length), 'base64')
+            )
+          }
+        } catch (err) {
+          console.warn('[IdentityService] Failed to decrypt sync_secret, regenerating:', err)
+        }
+      } else {
+        this.syncSecret = rawSecret
+        // Migrate legacy plaintext secret to safeStorage when available
+        if (safeStorage.isEncryptionAvailable()) {
+          const encrypted = safeStorage.encryptString(rawSecret).toString('base64')
+          await settingsRepo.set('sync_secret', `${SAFE_PREFIX}${encrypted}`)
+        }
+      }
+    }
+
     if (!this.syncSecret) {
       this.syncSecret = crypto.randomBytes(32).toString('hex')
-      await settingsRepo.set('sync_secret', this.syncSecret)
+      if (safeStorage.isEncryptionAvailable()) {
+        const encrypted = safeStorage.encryptString(this.syncSecret).toString('base64')
+        await settingsRepo.set('sync_secret', `${SAFE_PREFIX}${encrypted}`)
+      } else {
+        await settingsRepo.set('sync_secret', this.syncSecret)
+      }
     }
 
     // Migration and initialization of multiple repositories
