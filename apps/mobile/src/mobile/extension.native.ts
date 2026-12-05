@@ -510,15 +510,10 @@ export class SafeURL {
 // ─── Mobile Extension Engine ────────────────────────────────────────────────
 
 export const MobileExtension = {
-  async loadKeiyoushiApk(apkUrl: string, className: string, pkg: string): Promise<IpcResult<any>> {
-    if (Platform.OS !== 'android' || !KeiyoushiBridge) {
-      return { ok: false, error: 'Keiyoushi native DEX loading is only supported on Android' }
-    }
-    try {
-      const res = await KeiyoushiBridge.loadKeiyoushiApk(apkUrl, className, pkg)
-      return { ok: true, value: res }
-    } catch (e: any) {
-      return { ok: false, error: e.message || String(e) }
+  async loadKeiyoushiApk(_apkUrl: string, _className: string, _pkg: string): Promise<IpcResult<any>> {
+    return {
+      ok: false,
+      error: 'Keiyoushi native DEX loading is disabled for security reasons'
     }
   },
 
