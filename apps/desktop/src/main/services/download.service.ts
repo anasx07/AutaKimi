@@ -22,6 +22,20 @@ export interface DownloadTask {
   chapterTitle?: string
 }
 
+/**
+ * Resolves a legacy unhashed download path strictly inside `downloadsRoot`.
+ * Returns `null` if any segment escapes `downloadsRoot` or resolves to `downloadsRoot` itself.
+ */
+export function resolveSafeLegacyPath(downloadsRoot: string, ...segments: string[]): string | null {
+  const root = path.resolve(downloadsRoot)
+  const target = path.resolve(root, ...segments)
+  const rel = path.relative(root, target)
+  if (!rel || rel === '.' || rel.startsWith('..') || path.isAbsolute(rel)) {
+    return null
+  }
+  return target
+}
+
 export function safeDirKey(id: string): string {
   return crypto.createHash('sha256').update(id).digest('hex').slice(0, 24)
 }
@@ -121,12 +135,13 @@ export class DownloadManager implements AppService {
 
       // Legacy unhashed path cleanup fallback
       try {
-        const legacyDir = path.join(app.getPath('userData'), 'downloads', mangaId, chapterId)
-        if (fs.existsSync(legacyDir)) {
+        const downloadsRoot = path.join(app.getPath('userData'), 'downloads')
+        const legacyDir = resolveSafeLegacyPath(downloadsRoot, mangaId, chapterId)
+        if (legacyDir && fs.existsSync(legacyDir)) {
           await fs.promises.rm(legacyDir, { recursive: true, force: true }).catch(() => {})
         }
-        const legacyCbz = path.join(app.getPath('userData'), 'downloads', mangaId, `${chapterId}.cbz`)
-        if (fs.existsSync(legacyCbz)) {
+        const legacyCbz = resolveSafeLegacyPath(downloadsRoot, mangaId, `${chapterId}.cbz`)
+        if (legacyCbz && fs.existsSync(legacyCbz)) {
           await fs.promises.rm(legacyCbz, { force: true }).catch(() => {})
         }
       } catch {}
@@ -176,8 +191,12 @@ export class DownloadManager implements AppService {
 
         // Check CBZ first (standard format)
         if (!fs.existsSync(cbzPath)) {
-          const legacyCbz = path.join(app.getPath('userData'), 'downloads', mangaId, `${chapterId}.cbz`)
-          if (fs.existsSync(legacyCbz)) {
+          const legacyCbz = resolveSafeLegacyPath(
+            path.join(app.getPath('userData'), 'downloads'),
+            mangaId,
+            `${chapterId}.cbz`
+          )
+          if (legacyCbz && fs.existsSync(legacyCbz)) {
             cbzPath = legacyCbz
           }
         }
@@ -195,8 +214,12 @@ export class DownloadManager implements AppService {
           let downloadsDir = path.join(mangaDir, safeChapter)
           if (!fs.existsSync(downloadsDir)) {
             try {
-              const legacyDir = path.join(app.getPath('userData'), 'downloads', mangaId, chapterId)
-              if (fs.existsSync(legacyDir)) {
+              const legacyDir = resolveSafeLegacyPath(
+                path.join(app.getPath('userData'), 'downloads'),
+                mangaId,
+                chapterId
+              )
+              if (legacyDir && fs.existsSync(legacyDir)) {
                 downloadsDir = legacyDir
               }
             } catch {}
@@ -260,8 +283,8 @@ export class DownloadManager implements AppService {
 
             // Legacy directory cleanup
             try {
-              const legacyDir = path.join(downloadsBaseDir, mangaId)
-              if (fs.existsSync(legacyDir)) {
+              const legacyDir = resolveSafeLegacyPath(downloadsBaseDir, mangaId)
+              if (legacyDir && fs.existsSync(legacyDir)) {
                 await fs.promises.rm(legacyDir, { recursive: true, force: true }).catch(() => {})
               }
             } catch {}
