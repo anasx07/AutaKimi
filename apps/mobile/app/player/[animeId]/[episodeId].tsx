@@ -536,13 +536,7 @@ function EmbedVideoPlayer({
   const onShouldStartLoadWithRequest = useCallback((request: any) => {
     const reqUrl = (request.url || "").toLowerCase();
     if (reqUrl === "about:blank" || reqUrl.startsWith("about:")) return true;
-    if (
-      reqUrl.startsWith("intent:") ||
-      reqUrl.startsWith("market:") ||
-      reqUrl.startsWith("itms-app:") ||
-      reqUrl.startsWith("itms-apps:") ||
-      reqUrl.startsWith("vnd.youtube:")
-    ) {
+    if (!reqUrl.startsWith("http://") && !reqUrl.startsWith("https://")) {
       return false;
     }
     if (isAdStreamUrl(reqUrl)) {
@@ -560,6 +554,9 @@ function EmbedVideoPlayer({
           headers,
         }}
         userAgent={DEFAULT_MOBILE_USER_AGENT}
+        originWhitelist={["https://*", "http://*", "about:*"]}
+        allowFileAccess={false}
+        allowUniversalAccessFromFileURLs={false}
         allowsFullscreenVideo={true}
         allowsInlineMediaPlayback={true}
         mediaPlaybackRequiresUserAction={false}
@@ -597,9 +594,18 @@ function EmbedVideoPlayer({
         onMessage={(event: any) => {
           try {
             const data = JSON.parse(event.nativeEvent.data);
-            if (data.type === "timeupdate") {
-              onProgress(data.currentTime, data.duration);
-            } else if (data.type === "ended") {
+            if (
+              data?.type === "timeupdate" &&
+              typeof data.currentTime === "number" &&
+              Number.isFinite(data.currentTime) &&
+              data.currentTime >= 0
+            ) {
+              const dur =
+                typeof data.duration === "number" && Number.isFinite(data.duration) && data.duration >= 0
+                  ? data.duration
+                  : 0;
+              onProgress(data.currentTime, dur);
+            } else if (data?.type === "ended") {
               onEnd();
             }
           } catch {}

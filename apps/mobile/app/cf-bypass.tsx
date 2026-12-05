@@ -205,6 +205,17 @@ export default function CfBypassScreen() {
             ref={webViewRef}
             source={{ uri: url }}
             className="flex-1"
+            originWhitelist={['https://*', 'http://*', 'about:*']}
+            allowFileAccess={false}
+            allowUniversalAccessFromFileURLs={false}
+            onShouldStartLoadWithRequest={(req) => {
+              const reqUrl = (req.url || '').toLowerCase()
+              return (
+                reqUrl.startsWith('https://') ||
+                reqUrl.startsWith('http://') ||
+                reqUrl.startsWith('about:')
+              )
+            }}
             javaScriptEnabled={true}
             domStorageEnabled={true}
             onMessage={handleMessage}

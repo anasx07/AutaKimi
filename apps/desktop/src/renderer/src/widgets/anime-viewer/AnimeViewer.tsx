@@ -452,6 +452,8 @@ export default function AnimeViewer({
   // Auto-next countdown timer listener for iframe postMessage
   useEffect(() => {
     const handleMessage = (e: MessageEvent) => {
+      const iframe = document.querySelector('iframe')
+      if (!iframe || e.source !== iframe.contentWindow) return
       if (e.data?.type === 'videoEnded' || e.data?.event === 'ended') {
         if (autoNextAnime && nextEpisode) {
           setAutoNextCountdown(5)
