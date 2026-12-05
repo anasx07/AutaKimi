@@ -176,14 +176,29 @@ export class TrackingService implements AppService {
         title: 'Sign in with AniList',
         webPreferences: {
           nodeIntegration: false,
-          contextIsolation: true
+          contextIsolation: true,
+          sandbox: true
         }
       })
 
+      authWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }))
+
       let isDone = false
 
+      const isAllowedAuthUrl = (url: string): boolean => {
+        try {
+          const parsed = new URL(url)
+          return (
+            parsed.protocol === 'https:' &&
+            (parsed.hostname === 'anilist.co' || parsed.hostname.endsWith('.anilist.co'))
+          )
+        } catch {
+          return false
+        }
+      }
+
       const extractToken = (url: string) => {
-        if (!url) return
+        if (!url || isDone) return
         const match = url.match(/[#?&]access_token=([^&]+)/)
         if (match && match[1]) {
           isDone = true
@@ -205,12 +220,18 @@ export class TrackingService implements AppService {
         }
       }
 
-      authWindow.webContents.on('will-navigate', (_event, url) => {
+      authWindow.webContents.on('will-navigate', (event, url) => {
         extractToken(url)
+        if (!isDone && !isAllowedAuthUrl(url)) {
+          event.preventDefault()
+        }
       })
 
-      authWindow.webContents.on('will-redirect', (_event, url) => {
+      authWindow.webContents.on('will-redirect', (event, url) => {
         extractToken(url)
+        if (!isDone && !isAllowedAuthUrl(url)) {
+          event.preventDefault()
+        }
       })
 
       authWindow.webContents.on('did-navigate', (_event, url) => {
