@@ -37,12 +37,16 @@ describe('SSRF and Private Network Host Protection', () => {
     expect(isPrivateOrLoopbackHost('100.128.0.1')).toBe(false) // Public
   })
 
-  it('blocks IPv6 private and ULA addresses', () => {
+  it('blocks IPv6 private and ULA addresses (including bracketed URL.hostname)', () => {
     expect(isPrivateOrLoopbackHost('fc00::1')).toBe(true)
     expect(isPrivateOrLoopbackHost('fd12:3456:789a::1')).toBe(true)
     expect(isPrivateOrLoopbackHost('fe80::1')).toBe(true)
     expect(isPrivateOrLoopbackHost('::ffff:127.0.0.1')).toBe(true)
     expect(isPrivateOrLoopbackHost('::ffff:192.168.1.1')).toBe(true)
+    expect(isPrivateOrLoopbackHost('[::1]')).toBe(true)
+    expect(isPrivateOrLoopbackHost('[::ffff:127.0.0.1]')).toBe(true)
+    expect(isPrivateOrLoopbackHost('[fe80::1]')).toBe(true)
+    expect(isPrivateOrLoopbackHost('[fc00::1]')).toBe(true)
     expect(isPrivateOrLoopbackHost('::ffff:8.8.8.8')).toBe(false)
   })
 

@@ -1,5 +1,7 @@
 import { compareSemver, type ReleasePlatform } from './releaseNotes'
 
+import { isPrivateIpOrHost } from '../services/repository.service'
+
 export type AnnouncementKind = 'announcement' | 'feature' | 'alert'
 export type AnnouncementActionRoute = 'settings' | 'about' | 'extensions' | 'repositories'
 
@@ -56,7 +58,7 @@ export function isSafeHttpsUrl(raw: unknown): raw is string {
     if (parsed.protocol !== 'https:') return false
     if (parsed.username || parsed.password) return false
     const host = parsed.hostname.toLowerCase()
-    if (!host || host === 'localhost' || host === '127.0.0.1' || host === '0.0.0.0') {
+    if (!host || isPrivateIpOrHost(host)) {
       return false
     }
     return true

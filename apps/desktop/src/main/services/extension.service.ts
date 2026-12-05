@@ -9,6 +9,7 @@ import { extractBasePkg } from '@common/services/repoIdentity'
 import * as crypto from 'crypto'
 import { AppService, ServicePriority } from './service.registry'
 import { cloudflareService } from './cloudflare.service'
+import { isPrivateOrLoopbackHost } from '../utils/cacheProtocol'
 
 class WorkerPool {
   private workers: {
@@ -62,6 +63,11 @@ class WorkerPool {
             if (parsedUrl.protocol !== 'http:' && parsedUrl.protocol !== 'https:') {
               throw new Error(
                 `Security Exception: WORKER_FETCH only permits http/https protocols: "${msg.url}"`
+              )
+            }
+            if (isPrivateOrLoopbackHost(parsedUrl.hostname)) {
+              throw new Error(
+                `Security Exception: WORKER_FETCH blocked private/loopback host "${parsedUrl.hostname}"`
               )
             }
 

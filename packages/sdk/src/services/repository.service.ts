@@ -23,14 +23,20 @@ export interface RepositoryManifest {
 }
 
 export function isPrivateIpOrHost(hostname: string): boolean {
-  const host = hostname.toLowerCase().trim();
+  const host = hostname.trim().replace(/^\[|\]$/g, '').toLowerCase();
+  if (!host) return true;
   if (
     host === "localhost" ||
     host === "127.0.0.1" ||
     host === "::1" ||
+    host === "::" ||
     host === "0.0.0.0"
   ) {
     return true;
+  }
+
+  if (host.startsWith("::ffff:")) {
+    return isPrivateIpOrHost(host.slice(7));
   }
 
   // IPv4 regex checks for private / link-local / loopback ranges:
