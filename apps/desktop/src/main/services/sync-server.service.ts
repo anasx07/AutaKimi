@@ -25,10 +25,14 @@ export class SyncServer implements AppService {
       let currentPort = startPort
 
       const tryNext = () => {
-        let options: any = { port: currentPort }
+        const baseOptions = {
+          maxPayload: 5 * 1024 * 1024,
+          verifyClient: (info: { origin?: string }) => !info.origin
+        }
+        let options: any = { ...baseOptions, port: currentPort }
         if (currentPort > endPort) {
           console.warn(`[SyncServer] Ports ${startPort}-${endPort} in use, falling back to OS-assigned port...`)
-          options = { port: 0 }
+          options = { ...baseOptions, port: 0 }
         }
 
         const server = new WebSocketServer(options)
@@ -236,26 +240,9 @@ export class SyncServer implements AppService {
 
       case 'auth': {
         delete (ws as any).challenge
-        const expectedSecret = identityService.getSyncSecret() || ''
-        const providedSecret = typeof message.secret === 'string' ? message.secret : ''
-        const expectedBuf = Buffer.from(expectedSecret, 'utf-8')
-        const providedBuf = Buffer.from(providedSecret, 'utf-8')
-
-        const isMatch =
-          expectedBuf.length > 0 &&
-          expectedBuf.length === providedBuf.length &&
-          crypto.timingSafeEqual(expectedBuf, providedBuf)
-
-        if (isMatch) {
-          (ws as any).authenticated = true
-          this.recordSuccessfulAuth(ip)
-          ws.send(JSON.stringify({ type: 'auth_success', deviceId: identityService.getDeviceId() }))
-          console.log('[SyncServer] Client authenticated:', message.id)
-        } else {
-          this.recordFailedAttempt(ip)
-          ws.send(JSON.stringify({ type: 'auth_error', message: 'Invalid secret' }))
-          ws.close()
-        }
+        this.recordFailedAttempt(ip)
+        ws.send(JSON.stringify({ type: 'auth_error', message: 'Plaintext auth is disabled; use HMAC challenge-response' }))
+        ws.close()
         break
       }
       
