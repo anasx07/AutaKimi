@@ -704,6 +704,14 @@ export const MobileExtension = {
   var btoa = __btoa;
   var URL = __URL;
   var URLSearchParams = __URLSearchParams;
+  var globalThis = undefined;
+  var window = undefined;
+  var self = undefined;
+  var XMLHttpRequest = undefined;
+  var WebSocket = undefined;
+  var NativeModules = undefined;
+  var eval = undefined;
+  var Function = undefined;
 
   var require = function(m) {
     if (m === 'cheerio') return __cheerio;
