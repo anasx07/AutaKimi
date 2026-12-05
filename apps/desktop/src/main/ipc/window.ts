@@ -1,7 +1,7 @@
 import { BrowserWindow, shell, session } from 'electron'
 import { join } from 'path'
 import { IpcChannel } from '../types/ipc'
-import { registerHandler, wrapIpc, isValidUrl } from './utils'
+import { registerHandler, wrapIpc, isSafeExternalUrl } from './utils'
 import { cloudflareService } from '../services/cloudflare.service'
 import { resolveDesktopAppIconPath } from '../utils/appIcon'
 
@@ -88,7 +88,7 @@ export function registerWindowHandlers() {
   registerHandler(
     IpcChannel.OPEN_EXTERNAL,
     wrapIpc(async (_, url: string) => {
-      if (typeof url !== 'string' || !isValidUrl(url))
+      if (typeof url !== 'string' || !isSafeExternalUrl(url))
         throw new Error('Invalid URL: only http/https is allowed')
       await shell.openExternal(url)
     })
@@ -97,7 +97,7 @@ export function registerWindowHandlers() {
   registerHandler(
     IpcChannel.OPEN_INTERNAL_BROWSER,
     wrapIpc(async (_, url: string) => {
-      if (typeof url !== 'string' || !isValidUrl(url)) throw new Error('Invalid URL')
+      if (typeof url !== 'string' || !isSafeExternalUrl(url)) throw new Error('Invalid URL')
 
       const allowedHost = new URL(url).hostname
 
@@ -115,7 +115,7 @@ export function registerWindowHandlers() {
 
       // Block navigations that leave the original host (prevents phishing redirects)
       win.webContents.on('will-navigate', (event, navUrl) => {
-        if (!isValidUrl(navUrl)) {
+        if (!isSafeExternalUrl(navUrl)) {
           event.preventDefault()
           return
         }
@@ -129,7 +129,7 @@ export function registerWindowHandlers() {
 
       // Block new windows entirely — open them externally only if safe http/https URL
       win.webContents.setWindowOpenHandler(({ url: newUrl }) => {
-        if (isValidUrl(newUrl)) {
+        if (isSafeExternalUrl(newUrl)) {
           shell
             .openExternal(newUrl)
             .catch((e) => console.error('[Window] Failed to open external URL:', e))
@@ -144,7 +144,7 @@ export function registerWindowHandlers() {
   registerHandler(
     IpcChannel.CF_BYPASS,
     wrapIpc(async (_, url: string, silent: boolean = false) => {
-      if (typeof url !== 'string' || !isValidUrl(url)) throw new Error('Invalid URL')
+      if (typeof url !== 'string' || !isSafeExternalUrl(url)) throw new Error('Invalid URL')
       if (typeof silent !== 'boolean') throw new Error('Invalid silent flag')
       // For backward compat: just fetch HTML to trigger bypass, return success boolean
       const html = await cloudflareService.fetchHtmlViaBrowser(url, silent)
@@ -155,7 +155,7 @@ export function registerWindowHandlers() {
   registerHandler(
     IpcChannel.CF_FETCH_HTML,
     wrapIpc(async (_, url: string, silent: boolean = false) => {
-      if (typeof url !== 'string' || !isValidUrl(url)) throw new Error('Invalid URL')
+      if (typeof url !== 'string' || !isSafeExternalUrl(url)) throw new Error('Invalid URL')
       if (typeof silent !== 'boolean') throw new Error('Invalid silent flag')
       return cloudflareService.fetchHtmlViaBrowser(url, silent)
     })
