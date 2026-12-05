@@ -203,7 +203,8 @@ export function detectImageMimeType(buffer: Buffer | Uint8Array, url?: string): 
 
 export function isPrivateOrLoopbackHost(hostname: string): boolean {
   if (!hostname) return true
-  const lc = hostname.toLowerCase()
+  const lc = hostname.trim().replace(/^\[|\]$/g, '').toLowerCase()
+  if (!lc) return true
 
   if (lc === 'localhost' || lc === 'ip6-localhost' || lc === 'ip6-loopback') return true
 

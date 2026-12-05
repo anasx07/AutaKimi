@@ -520,6 +520,7 @@ function createRawFetch(params: Record<string, any>, taskSignal: AbortSignal) {
     try {
       const res = await networkClient.fetch(url, {
         ...init,
+        redirect: 'error',
         signal,
         headers: extraHeaders,
         attempts: 1,
