@@ -487,11 +487,12 @@ export class TemplateService {
             throw new Error('Invalid template generator format: must return a backtick string.')
           }
           let content = match[1]
+          const safeLiteral = (s: string) => JSON.stringify(s).slice(1, -1).replace(/'/g, "\\'")
 
-          content = content.replace(/\${JSON\.stringify\(baseUrl\)}/g, JSON.stringify(baseUrl))
-          content = content.replace(/\${JSON\.stringify\(ua\)}/g, JSON.stringify(ua))
-          content = content.replace(/\${baseUrl}/g, baseUrl)
-          content = content.replace(/\${ua}/g, ua)
+          content = content.replace(/\${JSON\.stringify\(baseUrl\)}/g, () => JSON.stringify(baseUrl))
+          content = content.replace(/\${JSON\.stringify\(ua\)}/g, () => JSON.stringify(ua))
+          content = content.replace(/\${baseUrl}/g, () => safeLiteral(baseUrl))
+          content = content.replace(/\${ua}/g, () => safeLiteral(ua))
           content = content.replace(/\\`/g, '`')
 
           return content
