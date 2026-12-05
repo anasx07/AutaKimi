@@ -36,6 +36,17 @@ export function registerExtensionHandlers() {
         if (ext && ext.code) {
           code = ext.code
         }
+      } else {
+        // Only allow raw inline code over IPC when Developer Mode is explicitly enabled
+        const devMode = await settingsRepo.get('devMode')
+        if (devMode !== 'true') {
+          const ext = await extensionRepo.getByPkg(pkg)
+          if (ext && ext.code) {
+            code = ext.code
+          } else {
+            throw new Error('Inline extension code execution requires Developer Mode')
+          }
+        }
       }
       if (typeof code !== 'string') {
         throw new Error('Invalid code parameter')

@@ -228,7 +228,7 @@ async function executePlugin(msg: ExecuteMessage): Promise<void> {
 
     let vmContext: vm.Context
     try {
-      vmContext = vm.createContext(sandbox)
+      vmContext = vm.createContext(sandbox, { codeGeneration: { strings: false, wasm: false } })
     } catch (err) {
       const m = err instanceof Error ? err.message : String(err)
       send({ type: 'EXECUTE_ERROR', requestId, error: `vm.createContext failed: ${m}` })

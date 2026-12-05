@@ -298,7 +298,7 @@ function getOrCreateContext(pkg: string): vm.Context {
       __rawStringToUtf8Bytes: rawStringToUtf8Bytes,
       __rawUtf8BytesToString: rawUtf8BytesToString
     }
-    const context = vm.createContext(sandbox)
+    const context = vm.createContext(sandbox, { codeGeneration: { strings: false, wasm: false } })
     BOOTSTRAP_SCRIPT.runInContext(context)
     return context
   }
@@ -320,7 +320,7 @@ function getOrCreateContext(pkg: string): vm.Context {
     __rawStringToUtf8Bytes: rawStringToUtf8Bytes,
     __rawUtf8BytesToString: rawUtf8BytesToString
   }
-  const context = vm.createContext(sandbox)
+  const context = vm.createContext(sandbox, { codeGeneration: { strings: false, wasm: false } })
   BOOTSTRAP_SCRIPT.runInContext(context)
 
   if (contextCache.size >= MAX_CONTEXTS) {
