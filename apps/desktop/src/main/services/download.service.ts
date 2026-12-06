@@ -74,21 +74,30 @@ export class DownloadManager implements AppService {
 
     this.activeDownloads.set(key, true)
 
-    // Add to ReactiveQueue with processing logic in the runner
-    this.queue.add(key, async () => {
-      await this.processTask(task)
-    })
+    try {
+      await downloadRepo.upsert({
+        mangaId: task.mangaId,
+        chapterId: task.chapterId,
+        status: 'downloading',
+        totalPages: task.pageUrls.length,
+        cachedPages: 0,
+        pageUrls: JSON.stringify(task.pageUrls),
+        mediaType: task.type,
+        updatedAt: new Date().toISOString()
+      })
+    } catch (err) {
+      this.activeDownloads.delete(key)
+      throw err
+    }
 
-    await downloadRepo.upsert({
-      mangaId: task.mangaId,
-      chapterId: task.chapterId,
-      status: 'downloading',
-      totalPages: task.pageUrls.length,
-      cachedPages: 0,
-      updatedAt: new Date().toISOString(),
-      mediaType: task.type,
-      pageUrls: JSON.stringify(task.pageUrls)
-    })
+    // Add to ReactiveQueue with processing logic in the runner
+    this.queue
+      .add(key, async () => {
+        await this.processTask(task)
+      })
+      .catch((err) => {
+        console.warn(`[Download] Queue task rejected for ${key}:`, err?.message || err)
+      })
 
     this.notifyStatus(task, 'start')
   }
