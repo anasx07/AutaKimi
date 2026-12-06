@@ -98,8 +98,18 @@ export class SyncServer implements AppService {
     if (this.service && 'stop' in this.service) {
       (this.service as any).stop()
     }
+    this.service = null
     this.bonjour?.destroy()
-    this.wss?.close()
+    this.bonjour = null
+    if (this.wss) {
+      for (const client of this.wss.clients) {
+        try {
+          client.terminate()
+        } catch {}
+      }
+      this.wss.close()
+      this.wss = null
+    }
     
     this.isRunning = false
     console.log('[SyncServer] Stopped')
