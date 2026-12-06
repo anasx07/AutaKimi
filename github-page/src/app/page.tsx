@@ -116,7 +116,7 @@ export default function Home() {
           <div className="pt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-mono text-zinc-500">
             <span>Windows 10 / 11 (.exe)</span>
             <span className="hidden sm:inline text-zinc-700">/</span>
-            <span>Android 5.0+ (arm64-v8a)</span>
+            <span>Android 7.0+ (arm64-v8a)</span>
             <span className="hidden sm:inline text-zinc-700">/</span>
             <span>Arabic (RTL) &amp; English</span>
             <span className="hidden sm:inline text-zinc-700">/</span>

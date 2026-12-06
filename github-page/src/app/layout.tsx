@@ -178,7 +178,7 @@ const jsonLd = {
           name: "Can I track my anime and manga with AniList?",
           acceptedAnswer: {
             "@type": "Answer",
-            text: "Yes. AutaKimi integrates natively with AniList for real-time progress updates, automatic completion marking upon finishing the final chapter or episode, and offline SQLite retry queuing.",
+            text: "Yes. AutaKimi integrates natively with AniList for real-time progress updates, automatic completion marking upon finishing the final chapter or episode.",
           },
         },
         {
