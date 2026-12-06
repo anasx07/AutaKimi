@@ -34,8 +34,8 @@ const LazyRoute = ({ children }: { children: React.ReactNode }): React.JSX.Eleme
 )
 
 function App(): React.JSX.Element {
-  const { invalidateGroup } = useBrowseCacheStore()
-  const { setIsCfBypassing } = useUIStore()
+  const invalidateGroup = useBrowseCacheStore((s) => s.invalidateGroup)
+  const setIsCfBypassing = useUIStore((s) => s.setIsCfBypassing)
   const location = useLocation()
 
   useEffect(() => {
