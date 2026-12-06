@@ -399,31 +399,45 @@ app.whenReady().then(async () => {
   protocol.handle('autakimi-local', async (request) => handleLocalProtocol(request))
 
   // === Cache Protocol Handler ===
+  let cachedAllowlistData: { allowlist: ReturnType<typeof buildOriginAllowlist>; repos: unknown } | null = null
+  let cachedAllowlistExpiresAt = 0
+  const ALLOWLIST_CACHE_TTL_MS = 5000
+
   protocol.handle('autakimi-cache', async (request) => {
     try {
       const rawUrl = request.url
 
-      // Build the registered-repository and installed extensions allowlist once per request.
-      const [reposJson, installedExts, allSettings] = await Promise.all([
-        settingsRepo.get('source_repositories'),
-        extensionRepo.getAll().catch(() => []),
-        settingsRepo.getAll().catch(() => [])
-      ])
-      const repos: unknown = reposJson ? JSON.parse(reposJson) : []
-      const overrideUrls = Array.isArray(allSettings)
-        ? allSettings
-            .filter(
-              (row) =>
-                typeof row?.key === 'string' &&
-                row.key.startsWith('domain_override_') &&
-                typeof row.value === 'string' &&
-                row.value.trim()
-            )
-            .map((row) => row.value)
-        : Object.entries(allSettings || {})
-            .filter(([k, v]) => k.startsWith('domain_override_') && typeof v === 'string' && v.trim())
-            .map(([, v]) => v as string)
-      const allowlist = buildOriginAllowlist(repos, [...installedExts, ...overrideUrls])
+      // Cache the origin allowlist in memory for 5s to avoid 3 SQLite queries per image
+      const now = Date.now()
+      let allowlist: ReturnType<typeof buildOriginAllowlist>
+      let repos: unknown
+      if (cachedAllowlistData && now < cachedAllowlistExpiresAt) {
+        allowlist = cachedAllowlistData.allowlist
+        repos = cachedAllowlistData.repos
+      } else {
+        const [reposJson, installedExts, allSettings] = await Promise.all([
+          settingsRepo.get('source_repositories'),
+          extensionRepo.getAll().catch(() => []),
+          settingsRepo.getAll().catch(() => [])
+        ])
+        repos = reposJson ? JSON.parse(reposJson) : []
+        const overrideUrls = Array.isArray(allSettings)
+          ? allSettings
+              .filter(
+                (row) =>
+                  typeof row?.key === 'string' &&
+                  row.key.startsWith('domain_override_') &&
+                  typeof row.value === 'string' &&
+                  row.value.trim()
+              )
+              .map((row) => row.value)
+          : Object.entries(allSettings || {})
+              .filter(([k, v]) => k.startsWith('domain_override_') && typeof v === 'string' && v.trim())
+              .map(([, v]) => v as string)
+        allowlist = buildOriginAllowlist(repos, [...installedExts, ...overrideUrls])
+        cachedAllowlistData = { allowlist, repos }
+        cachedAllowlistExpiresAt = now + ALLOWLIST_CACHE_TTL_MS
+      }
 
       // Prioritize local extension icons (match /icon/, /icons/, or /local-icon/)
       if (isIconUrl(rawUrl.replace(/^autakimi-cache:\/\//i, 'https://'))) {
