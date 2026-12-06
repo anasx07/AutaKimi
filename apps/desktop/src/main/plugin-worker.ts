@@ -70,6 +70,7 @@ interface PluginState {
 
 const pluginStates = new Map<string, PluginState>()
 const pendingWinActionReplies = new Map<string, (reply: WinActionReply) => void>()
+const MAX_DESTROYED_WINDOWS = 500
 const destroyedWindows = new Set<string>()
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -347,7 +348,13 @@ port.on('message', (msg: unknown) => {
 
     case 'WINDOW_DESTROYED': {
       const { winId } = m as { winId: string }
-      if (typeof winId === 'string') destroyedWindows.add(winId)
+      if (typeof winId === 'string') {
+        if (!destroyedWindows.has(winId) && destroyedWindows.size >= MAX_DESTROYED_WINDOWS) {
+          const oldest = destroyedWindows.values().next().value
+          if (oldest !== undefined) destroyedWindows.delete(oldest)
+        }
+        destroyedWindows.add(winId)
+      }
       return
     }
 

@@ -32,8 +32,19 @@ export function getRegistrableDomain(hostname: string): string | null {
 
 export class StreamProxyService implements AppService {
   public priority = ServicePriority.NETWORK
+  private static readonly MAX_RULES = 100
   private rules = new Map<string, StreamHeaderRule>()
   private domainRules = new Map<string, StreamHeaderRule>()
+
+  private setBoundedRule(map: Map<string, StreamHeaderRule>, key: string, rule: StreamHeaderRule): void {
+    if (map.has(key)) {
+      map.delete(key)
+    } else if (map.size >= StreamProxyService.MAX_RULES) {
+      const oldestKey = map.keys().next().value
+      if (oldestKey !== undefined) map.delete(oldestKey)
+    }
+    map.set(key, rule)
+  }
 
   async initialize(): Promise<void> {
     // WebRequest hooks are dispatched centrally from main/index.ts
@@ -57,9 +68,9 @@ export class StreamProxyService implements AppService {
         headers: { ...headers },
         expiresAt: Date.now() + 6 * 3600 * 1000 // 6 hours expiration
       }
-      this.rules.set(origin, rule)
+      this.setBoundedRule(this.rules, origin, rule)
       if (rootDomain) {
-        this.domainRules.set(rootDomain, rule)
+        this.setBoundedRule(this.domainRules, rootDomain, rule)
       }
       console.log(
         `[StreamProxy] Registered stream headers for origin: ${origin}${
