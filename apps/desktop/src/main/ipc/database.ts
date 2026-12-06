@@ -268,7 +268,7 @@ export function registerDatabaseHandlers() {
     wrapIpc(async (_, manga) => {
       if (!manga || typeof manga !== 'object') throw new Error('Invalid manga cache data')
       const expiresAt = cacheManager.getExpiryDate(CacheGroup.MANGA_METADATA)
-      await mangaCacheRepo.upsert({ ...manga, expiresAt })
+      await mangaCacheRepo.upsert(manga, expiresAt)
       return { success: true }
     })
   )
