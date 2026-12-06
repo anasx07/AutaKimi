@@ -90,25 +90,25 @@ export function useHlsPlayer({
 
     clearWatchdog()
 
-    // Active Watchdog: 4500ms for direct streams, 6500ms for embeds
-    const timeoutDuration = videoType === 'embed' ? 6500 : 4500
-    watchdogRef.current = setTimeout(() => {
-      if (!isMounted) return
-      const video = videoRef.current
-      if (videoType !== 'embed' && video && video.readyState < 2 && video.currentTime === 0) {
-        console.warn(
-          `[AnimeViewer] Watchdog triggered on server ${activeServerIdx + 1} (${timeoutDuration}ms)`
-        )
-        failoverToNextServer('Server stream stalled or timed out.')
-      }
-    }, timeoutDuration)
-
+    // Active Watchdog: 4500ms for direct/HLS streams
     if (videoType === 'embed') {
       return () => {
         isMounted = false
         clearWatchdog()
       }
     }
+
+    const timeoutDuration = 4500
+    watchdogRef.current = setTimeout(() => {
+      if (!isMounted) return
+      const video = videoRef.current
+      if (video && video.readyState < 2 && video.currentTime === 0) {
+        console.warn(
+          `[AnimeViewer] Watchdog triggered on server ${activeServerIdx + 1} (${timeoutDuration}ms)`
+        )
+        failoverToNextServer('Server stream stalled or timed out.')
+      }
+    }, timeoutDuration)
 
     const setupPlayer = async () => {
       const headers = serverHeadersRef.current
@@ -211,6 +211,8 @@ export function useHlsPlayer({
             }
           })
 
+          let networkRecoveries = 0
+          let mediaRecoveries = 0
           hls.on(Hls.Events.ERROR, (_event, data) => {
             console.warn('[AnimeViewer] HLS Error:', data)
             if (data.fatal) {
@@ -220,15 +222,24 @@ export function useHlsPlayer({
                     data.details === 'manifestLoadError' ||
                     data.details === 'manifestLoadTimeOut' ||
                     data.details === 'levelLoadError' ||
-                    data.details === 'levelLoadTimeOut'
+                    data.details === 'levelLoadTimeOut' ||
+                    networkRecoveries >= 2
                   ) {
+                    hls.destroy()
                     failoverToNextServer(`HLS stream unreachable (${data.details})`)
                   } else {
+                    networkRecoveries++
                     hls.startLoad()
                   }
                   break
                 case Hls.ErrorTypes.MEDIA_ERROR:
-                  hls.recoverMediaError()
+                  if (mediaRecoveries >= 2) {
+                    hls.destroy()
+                    failoverToNextServer(`HLS media error (${data.details || 'fatal'})`)
+                  } else {
+                    mediaRecoveries++
+                    hls.recoverMediaError()
+                  }
                   break
                 default:
                   hls.destroy()
