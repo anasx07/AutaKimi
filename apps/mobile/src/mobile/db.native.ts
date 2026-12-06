@@ -646,6 +646,36 @@ export const MobileDB = {
     return { ok: true, value: res || null };
   },
 
+  async getUnreadCounts(mangaIds: string[]): Promise<Record<string, number>> {
+    if (!mangaIds || mangaIds.length === 0) return {};
+    const db = await getDb();
+    const placeholders = mangaIds.map(() => "?").join(", ");
+    const rows = await db.getAllAsync<{ manga_id: string; unread: number }>(
+      `SELECT c.manga_id, COUNT(*) as unread
+       FROM chapters c
+       LEFT JOIN reading_progress p
+         ON p.manga_id = c.manga_id AND p.chapter_id = c.id
+       WHERE c.manga_id IN (${placeholders})
+         AND (p.is_read IS NULL OR p.is_read = 0)
+       GROUP BY c.manga_id`,
+      mangaIds,
+    );
+    const counts: Record<string, number> = {};
+    for (const row of rows) {
+      if (row.unread > 0) counts[row.manga_id] = row.unread;
+    }
+    return counts;
+  },
+
+  async runInTransaction<T>(fn: () => Promise<T>): Promise<T> {
+    const db = await getDb();
+    let result!: T;
+    await db.withTransactionAsync(async () => {
+      result = await fn();
+    });
+    return result;
+  },
+
   async saveMangaCache(manga: any): Promise<SuccessResult> {
     await this.ensureReady();
     await db!.runAsync(
