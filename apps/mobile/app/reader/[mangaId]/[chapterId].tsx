@@ -10,6 +10,7 @@ import {
   Animated,
   Modal,
   ScrollView,
+  BackHandler,
 } from "react-native";
 
 import { useLocalSearchParams, router, Stack } from "expo-router";
@@ -511,6 +512,21 @@ export default function ReaderScreen() {
     DEFAULT_EYE_CARE_CONFIG.dimming,
   );
   const [smartDownloadsEnabled, setSmartDownloadsEnabled] = useState(false);
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (showChaptersSheet) {
+        setShowChaptersSheet(false);
+        return true;
+      }
+      if (showEyeCarePanel) {
+        setShowEyeCarePanel(false);
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [showChaptersSheet, showEyeCarePanel]);
 
   const listRef = useRef<FlatList>(null);
   const startLocationXRef = useRef(0);

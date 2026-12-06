@@ -12,6 +12,7 @@ import {
   Modal,
   ScrollView,
   useWindowDimensions,
+  BackHandler,
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useLocalSearchParams, router, Stack } from "expo-router";
@@ -688,6 +689,22 @@ export default function PlayerScreen() {
   const [duration, setDuration] = useState(0);
   const [skipTimes, setSkipTimes] = useState<EpisodeSkipTimes | null>(null);
   const [outroDismissed, setOutroDismissed] = useState(false);
+
+  useEffect(() => {
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (isLocked) return true;
+      if (showServerModal) {
+        setShowServerModal(false);
+        return true;
+      }
+      if (showEpisodesModal) {
+        setShowEpisodesModal(false);
+        return true;
+      }
+      return false;
+    });
+    return () => sub.remove();
+  }, [isLocked, showServerModal, showEpisodesModal]);
   const [playbackSpeed, setPlaybackSpeed] = useState<1 | 1.5 | 2>(1);
   const [autoNextEnabled, setAutoNextEnabled] = useState(false);
   const [autoNextCountdown, setAutoNextCountdown] = useState<number | null>(
