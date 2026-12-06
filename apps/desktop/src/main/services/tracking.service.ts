@@ -13,7 +13,18 @@ const ANILIST_GRAPHQL_ENDPOINT = 'https://graphql.anilist.co'
 
 export class TrackingService implements AppService {
   public priority = ServicePriority.FEATURE
+  private static readonly MAX_MEDIA_CACHE = 200
   private mediaCache = new Map<number, AniListMedia>()
+
+  private setMediaCache(id: number, media: AniListMedia): void {
+    if (this.mediaCache.has(id)) {
+      this.mediaCache.delete(id)
+    } else if (this.mediaCache.size >= TrackingService.MAX_MEDIA_CACHE) {
+      const oldestKey = this.mediaCache.keys().next().value
+      if (oldestKey !== undefined) this.mediaCache.delete(oldestKey)
+    }
+    this.mediaCache.set(id, media)
+  }
   private isProcessingQueue = false
   private queueInterval: NodeJS.Timeout | null = null
 
@@ -348,7 +359,7 @@ export class TrackingService implements AppService {
     const list = data?.Page?.media || []
     for (const item of list) {
       if (item && item.id) {
-        this.mediaCache.set(item.id, item)
+        this.setMediaCache(item.id, item)
       }
     }
     return list
@@ -393,7 +404,7 @@ export class TrackingService implements AppService {
       token || undefined
     )
     if (data?.Media) {
-      this.mediaCache.set(mediaId, data.Media)
+      this.setMediaCache(mediaId, data.Media)
     }
     return data?.Media || null
   }
@@ -424,7 +435,7 @@ export class TrackingService implements AppService {
         const remote = await this.getAniListMedia(mediaId)
         if (remote) {
           media = remote
-          this.mediaCache.set(mediaId, remote)
+          this.setMediaCache(mediaId, remote)
         }
       }
 

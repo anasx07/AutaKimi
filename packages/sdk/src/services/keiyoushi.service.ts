@@ -21,7 +21,6 @@ export interface KeiyoushiExtensionItem {
 
 export class KeiyoushiService {
   private static instance: KeiyoushiService;
-  private keiyoushiCache = new Map<string, any[]>();
 
   public static getInstance(): KeiyoushiService {
     if (!KeiyoushiService.instance) {
@@ -168,7 +167,6 @@ export class KeiyoushiService {
         } as any;
       });
 
-      this.keiyoushiCache.set(url, extensions as any);
       return { success: true, extensions };
     } catch (e: any) {
       console.error(

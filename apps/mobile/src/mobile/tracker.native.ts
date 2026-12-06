@@ -5,7 +5,18 @@ export const ANILIST_CLIENT_ID = "16329";
 export const ANILIST_GRAPHQL_ENDPOINT = "https://graphql.anilist.co";
 export const ANILIST_OAUTH_URL = `https://anilist.co/api/v2/oauth/authorize?client_id=${ANILIST_CLIENT_ID}&response_type=token`;
 
+const MAX_MEDIA_CACHE = 200;
 const mediaCache = new Map<number, AniListMedia>();
+
+function setMediaCache(id: number, media: AniListMedia): void {
+  if (mediaCache.has(id)) {
+    mediaCache.delete(id);
+  } else if (mediaCache.size >= MAX_MEDIA_CACHE) {
+    const oldestKey = mediaCache.keys().next().value;
+    if (oldestKey !== undefined) mediaCache.delete(oldestKey);
+  }
+  mediaCache.set(id, media);
+}
 
 export function normalizeTrackerRow(row: any): Tracker {
   return {
@@ -176,7 +187,7 @@ export const MobileTracker = {
       );
       const list = data?.Page?.media || [];
       for (const item of list) {
-        if (item?.id) mediaCache.set(item.id, item);
+        if (item?.id) setMediaCache(item.id, item);
       }
       return { ok: true, value: list };
     } catch (err: any) {
@@ -226,7 +237,7 @@ export const MobileTracker = {
         token,
       );
       if (data?.Media) {
-        mediaCache.set(mediaId, data.Media);
+        setMediaCache(mediaId, data.Media);
       }
       return { ok: true, value: data?.Media || null };
     } catch (err: any) {

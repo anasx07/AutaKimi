@@ -90,6 +90,7 @@ export function validateRepositoryUrl(urlStr: string): void {
 
 export class RepositoryService {
   private static instance: RepositoryService;
+  private static readonly MAX_MANIFEST_CACHE = 50;
   private manifestCache = new Map<string, Promise<RepositoryManifest>>();
 
   public static getInstance(): RepositoryService {
@@ -144,6 +145,10 @@ export class RepositoryService {
     }
 
     const fetchPromise = this.fetchManifest(baseUrl);
+    if (this.manifestCache.size >= RepositoryService.MAX_MANIFEST_CACHE) {
+      const oldestKey = this.manifestCache.keys().next().value;
+      if (oldestKey !== undefined) this.manifestCache.delete(oldestKey);
+    }
     this.manifestCache.set(baseUrl, fetchPromise);
 
     try {

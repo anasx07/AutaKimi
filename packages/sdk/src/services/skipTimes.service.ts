@@ -230,7 +230,18 @@ export function evaluateSkipUIState(params: {
 export class SkipTimesService {
   private malIdByAnilistCache = new Map<number, number | null>();
   private malIdByTitleCache = new Map<string, number | null>();
+  private static readonly MAX_SKIP_TIMES_CACHE = 200;
   private skipTimesCache = new Map<string, EpisodeSkipTimes | null>();
+
+  private setSkipTimesCache(key: string, value: EpisodeSkipTimes | null): void {
+    if (this.skipTimesCache.has(key)) {
+      this.skipTimesCache.delete(key);
+    } else if (this.skipTimesCache.size >= SkipTimesService.MAX_SKIP_TIMES_CACHE) {
+      const oldestKey = this.skipTimesCache.keys().next().value;
+      if (oldestKey !== undefined) this.skipTimesCache.delete(oldestKey);
+    }
+    this.skipTimesCache.set(key, value);
+  }
   private inFlightRequests = new Map<
     string,
     Promise<EpisodeSkipTimes | null>
@@ -421,7 +432,7 @@ export class SkipTimesService {
           !Array.isArray(data.results) ||
           data.results.length === 0
         ) {
-          this.skipTimesCache.set(cacheKey, null);
+          this.setSkipTimesCache(cacheKey, null);
           return null;
         }
 
@@ -439,7 +450,7 @@ export class SkipTimesService {
         );
 
         if (!op && !ed) {
-          this.skipTimesCache.set(cacheKey, null);
+          this.setSkipTimesCache(cacheKey, null);
           return null;
         }
 
@@ -448,7 +459,7 @@ export class SkipTimesService {
           ...(ed ? { ed } : {}),
           malId,
         };
-        this.skipTimesCache.set(cacheKey, result);
+        this.setSkipTimesCache(cacheKey, result);
         return result;
       } catch {
         return null;
