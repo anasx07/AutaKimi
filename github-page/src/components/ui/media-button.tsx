@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { motion } from "motion/react";
 
 type MediaButtonProps = {
@@ -20,6 +20,7 @@ export const MediaButton = ({
   variant = "primary",
   className = "",
 }: MediaButtonProps) => {
+  const [hasHovered, setHasHovered] = useState(false);
   const isVideo = /\.(mp4|webm)$/i.test(mediaUrl);
   const Component = href ? motion.a : motion.button;
   const props = href
@@ -35,19 +36,23 @@ export const MediaButton = ({
     <Component
       {...(props as any)}
       className={`relative inline-flex h-11 items-center justify-center gap-2.5 overflow-hidden rounded-xl px-5 font-semibold text-sm border group transition-colors outline-none whitespace-nowrap ${baseStyles} ${className}`}
+      onMouseEnter={() => setHasHovered(true)}
+      onFocus={() => setHasHovered(true)}
       whileHover="hover"
       initial="rest"
       animate="rest"
     >
       {isVideo ? (
-        <motion.video
-          className="absolute inset-0 w-full h-full object-cover z-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-          src={mediaUrl}
-          muted
-          loop
-          playsInline
-          autoPlay
-        />
+        hasHovered ? (
+          <motion.video
+            className="absolute inset-0 w-full h-full object-cover z-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+            src={mediaUrl}
+            muted
+            loop
+            playsInline
+            autoPlay
+          />
+        ) : null
       ) : (
         <motion.img
           className="absolute inset-0 w-full h-full object-cover z-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
