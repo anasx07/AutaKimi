@@ -151,7 +151,9 @@ export class PluginManager implements AppService {
             console.warn('[PluginManager] Failed to get installed languages:', e)
           }
 
-          await extensionRegistryOrchestrator.syncRepositories(repos, installedLangs)
+          extensionRegistryOrchestrator
+            .syncRepositories(repos, installedLangs)
+            .catch((e) => console.warn('[PluginManager] Background repo sync failed:', e))
         }
       }
     } catch (e) {
