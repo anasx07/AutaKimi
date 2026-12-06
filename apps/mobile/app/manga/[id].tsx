@@ -19,7 +19,7 @@ import { sortSequencesByNumber } from '@common/utils/chapterSort'
 import { Chapter } from '@common/types'
 import { TrackingModal } from '../../src/native/components/TrackingModal'
 import { MobileTracker } from '../../src/mobile/tracker.native'
-import { buildImageSource } from '../../src/mobile/cf-cookies'
+import { buildImageSource, CfBypassFlow } from '../../src/mobile/cf-cookies'
 
 const { width: SCREEN_WIDTH } = Dimensions.get('window')
 const HERO_HEIGHT = Math.min(Math.round(SCREEN_WIDTH * 0.75), 300)
@@ -936,7 +936,18 @@ export default function MangaDetailsScreen() {
                   <Button
                     title="Bypass Cloudflare"
                     variant="outline"
-                    onPress={() => router.push('/cf-bypass' as any)}
+                    onPress={() => {
+                      const targetUrl =
+                        manga?.url || (typeof id === 'string' && id.startsWith('http') ? id : '')
+                      if (targetUrl) {
+                        CfBypassFlow.start(targetUrl)
+                          .then((solved) => {
+                            if (solved) refetchChapters()
+                          })
+                          .catch(() => {})
+                        router.push('/cf-bypass' as any)
+                      }
+                    }}
                   />
                 )}
               </View>
