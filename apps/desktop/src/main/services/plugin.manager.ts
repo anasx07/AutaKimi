@@ -215,6 +215,12 @@ export class PluginManager implements AppService {
         })
 
         worker.once('exit', (code) => {
+          for (const [, pending] of this.pendingRequests) {
+            pending.reject(new Error(`Plugin worker exited unexpectedly with code ${code}`))
+          }
+          this.pendingRequests.clear()
+          this.activePlugins.clear()
+
           if (code !== 0 && !this.isShuttingDown) {
             console.warn(`[PluginManager] Plugin worker exited with code ${code}; respawning in 1s`)
             this.worker = null
@@ -387,9 +393,26 @@ export class PluginManager implements AppService {
     }
     this.postToWorker({ type: 'EXECUTE', ...msg })
 
+    const executePromiseWithTimeout = new Promise<boolean>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.pendingRequests.delete(requestId)
+        reject(new Error(`Plugin ${plugin.id} execution timed out after 30000ms`))
+      }, 30000)
+      executePromise.then(
+        (val) => {
+          clearTimeout(timer)
+          resolve(val)
+        },
+        (err) => {
+          clearTimeout(timer)
+          reject(err)
+        }
+      )
+    })
+
     let hasDisposer = false
     try {
-      hasDisposer = await executePromise
+      hasDisposer = await executePromiseWithTimeout
     } catch (err) {
       this.activePlugins.delete(plugin.id)
       console.error(`[PluginManager] Plugin ${plugin.id} execution failed:`, err)
