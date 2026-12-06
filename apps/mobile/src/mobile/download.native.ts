@@ -10,6 +10,55 @@ import {
 } from './cf-cookies'
 
 export type DownloadEventCallback = (data: any) => void
+const DOWNLOAD_CONCURRENCY = 4
+const DOWNLOAD_MAX_RETRIES = 2
+
+async function downloadFileWithRetry(
+  url: string,
+  destUri: string,
+  headers: Record<string, string>,
+  shouldContinue: () => boolean,
+  maxRetries: number = DOWNLOAD_MAX_RETRIES
+): Promise<FileSystem.FileSystemDownloadResult> {
+  let lastError: unknown
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    if (!shouldContinue()) {
+      throw new Error('Download cancelled')
+    }
+    try {
+      const res = await FileSystem.downloadAsync(url, destUri, { headers })
+      if (res.status >= 200 && res.status < 300) {
+        return res
+      }
+      lastError = new Error(`HTTP ${res.status} downloading ${url}`)
+    } catch (err) {
+      lastError = err
+    }
+    if (attempt < maxRetries && shouldContinue()) {
+      await new Promise((r) => setTimeout(r, 400 * (attempt + 1)))
+    }
+  }
+  throw lastError instanceof Error ? lastError : new Error(String(lastError))
+}
+
+async function runConcurrentPool<T>(
+  items: T[],
+  concurrency: number,
+  shouldContinue: () => boolean,
+  worker: (item: T, index: number) => Promise<void>
+): Promise<void> {
+  let nextIndex = 0
+  const workerCount = Math.min(concurrency, items.length)
+  const workers = Array.from({ length: workerCount }, async () => {
+    while (shouldContinue()) {
+      const idx = nextIndex++
+      if (idx >= items.length) return
+      await worker(items[idx], idx)
+    }
+  })
+  await Promise.all(workers)
+}
+
 const downloadCallbacks = new Set<DownloadEventCallback>()
 
 const DOWNLOADS_DIR = `${FileSystem.documentDirectory}Downloads/`
@@ -308,36 +357,43 @@ export const MobileDownload = {
       await MobileDB.updateDownloadProgress(args.mangaId, args.chapterId, 0, totalCount)
 
       let completed = 0
-      for (const item of downloadQueue) {
+      const isStillActive = () => {
         const current = this.activeDownloads.get(key)
-        if (!current || !current.active) {
-          return { total: totalCount, cached: completed }
-        }
+        return Boolean(current && current.active)
+      }
 
-        const segHeaders = buildAnimeHeaders(item.remoteUrl, referer, args.headers)
-        const res = await FileSystem.downloadAsync(
-          item.remoteUrl,
-          `${targetDirUri}${item.localFilename}`,
-          { headers: segHeaders }
-        )
+      await runConcurrentPool(
+        downloadQueue,
+        DOWNLOAD_CONCURRENCY,
+        isStillActive,
+        async (item) => {
+          const segHeaders = buildAnimeHeaders(item.remoteUrl, referer, args.headers)
+          await downloadFileWithRetry(
+            item.remoteUrl,
+            `${targetDirUri}${item.localFilename}`,
+            segHeaders,
+            isStillActive
+          )
 
-        if (res.status < 200 || res.status >= 300) {
-          throw new Error(`HTTP ${res.status} downloading video segment`)
+          completed++
+          const current = this.activeDownloads.get(key)
+          if (current) current.cached = completed
+          if (completed === totalCount || completed % 4 === 0) {
+            await MobileDB.updateDownloadProgress(args.mangaId, args.chapterId, completed, totalCount)
+          }
+          this.emit({
+            type: 'progress',
+            mangaId: args.mangaId,
+            chapterId: args.chapterId,
+            cached: completed,
+            total: totalCount,
+            mediaType: 'anime'
+          })
         }
+      )
 
-        completed++
-        current.cached = completed
-        if (completed === totalCount || completed % 4 === 0) {
-          await MobileDB.updateDownloadProgress(args.mangaId, args.chapterId, completed, totalCount)
-        }
-        this.emit({
-          type: 'progress',
-          mangaId: args.mangaId,
-          chapterId: args.chapterId,
-          cached: completed,
-          total: totalCount,
-          mediaType: 'anime'
-        })
+      if (!isStillActive()) {
+        return { total: totalCount, cached: completed }
       }
 
       await FileSystem.writeAsStringAsync(
@@ -447,42 +503,45 @@ export const MobileDownload = {
           totalFinal = animeOutcome.total
           cachedFinal = animeOutcome.cached
         } else {
-          for (let i = 0; i < args.pageUrls.length; i++) {
-            const task = this.activeDownloads.get(key)
-            if (!task || !task.active) break
-
-            const url = sanitizeUrlForHttp(args.pageUrls[i])
-            const filename = `${String(i + 1).padStart(3, '0')}.jpg`
-            const fileUri = `${targetDirUri}${filename}`
-
-            const referer = buildEpisodeReferer(args.mangaId, args.chapterId)
-            const downloadHeaders = getImageHeaders(url, referer)
-
-            const downloadRes = await FileSystem.downloadAsync(url, fileUri, {
-              headers: downloadHeaders
-            })
-
-            if (downloadRes.status < 200 || downloadRes.status >= 300) {
-              throw new Error(`Failed to download page ${i + 1}: HTTP ${downloadRes.status}`)
-            }
-
-            cachedFinal++
-            task.cached = cachedFinal
-            await MobileDB.updateDownloadProgress(
-              args.mangaId,
-              args.chapterId,
-              cachedFinal,
-              args.pageUrls.length
-            )
-            this.emit({
-              type: 'progress',
-              mangaId: args.mangaId,
-              chapterId: args.chapterId,
-              cached: cachedFinal,
-              total: args.pageUrls.length,
-              mediaType: 'manga'
-            })
+          const referer = buildEpisodeReferer(args.mangaId, args.chapterId)
+          const isStillActive = () => {
+            const current = this.activeDownloads.get(key)
+            return Boolean(current && current.active)
           }
+
+          await runConcurrentPool(
+            args.pageUrls,
+            DOWNLOAD_CONCURRENCY,
+            isStillActive,
+            async (rawUrl, i) => {
+              const url = sanitizeUrlForHttp(rawUrl)
+              const filename = `${String(i + 1).padStart(3, '0')}.jpg`
+              const fileUri = `${targetDirUri}${filename}`
+              const downloadHeaders = getImageHeaders(url, referer)
+
+              await downloadFileWithRetry(url, fileUri, downloadHeaders, isStillActive)
+
+              cachedFinal++
+              const task = this.activeDownloads.get(key)
+              if (task) task.cached = cachedFinal
+              if (cachedFinal === args.pageUrls.length || cachedFinal % 4 === 0) {
+                await MobileDB.updateDownloadProgress(
+                  args.mangaId,
+                  args.chapterId,
+                  cachedFinal,
+                  args.pageUrls.length
+                )
+              }
+              this.emit({
+                type: 'progress',
+                mangaId: args.mangaId,
+                chapterId: args.chapterId,
+                cached: cachedFinal,
+                total: args.pageUrls.length,
+                mediaType: 'manga'
+              })
+            }
+          )
           totalFinal = args.pageUrls.length
         }
 
