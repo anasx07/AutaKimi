@@ -157,12 +157,19 @@ export function registerNetworkHandlers() {
               redirect: 'follow'
             })
           } catch {
-            response = await fetch(url, {
-              method: 'GET',
-              headers: reqHeaders,
-              signal: controller.signal,
-              redirect: 'follow'
-            })
+            clearTimeout(timer)
+            const retryController = new AbortController()
+            const retryTimer = setTimeout(() => retryController.abort(), timeoutMs)
+            try {
+              response = await fetch(url, {
+                method: 'GET',
+                headers: reqHeaders,
+                signal: retryController.signal,
+                redirect: 'follow'
+              })
+            } finally {
+              clearTimeout(retryTimer)
+            }
           } finally {
             clearTimeout(timer)
           }
