@@ -6,7 +6,7 @@ import { NetworkUtils } from '../../utils/network'
 export class MadaraSource implements ISourceAdapter {
   public theme: string = 'madara'
   public mediaType: 'manga' | 'anime' = 'manga'
-  private workingUrlPatterns: string[] = []
+  private workingUrlPatterns: Record<'popular' | 'latest', string[]> = { popular: [], latest: [] }
 
   constructor(
     public id: string,
@@ -48,13 +48,13 @@ export class MadaraSource implements ISourceAdapter {
 
     const urls = [
       ...new Set([
-        ...this.workingUrlPatterns.map((p) => p.replace('{page}', String(page))),
+        ...this.workingUrlPatterns.popular.map((p) => p.replace('{page}', String(page))),
         ...defaultUrls
       ])
     ]
 
-    if (this.workingUrlPatterns.length > 0) {
-      const url = this.workingUrlPatterns[0].replace('{page}', String(page))
+    if (this.workingUrlPatterns.popular.length > 0) {
+      const url = this.workingUrlPatterns.popular[0].replace('{page}', String(page))
       try {
         const res = await this.parseMangaList(url, { page, silent: true })
         if (res.manga && res.manga.length > 0) return res
@@ -70,14 +70,14 @@ export class MadaraSource implements ISourceAdapter {
     try {
       const { res, url } = await (Promise as any).any(promises)
       const pattern = url.replace(`/page/${page}/`, '/page/{page}/').replace(`page=${page}`, 'page={page}')
-      if (!this.workingUrlPatterns.includes(pattern)) this.workingUrlPatterns.unshift(pattern)
+      if (!this.workingUrlPatterns.popular.includes(pattern)) this.workingUrlPatterns.popular.unshift(pattern)
       return res
     } catch {
       const fallbackUrl = urls[0]
       const fallbackRes = await this.parseMangaList(fallbackUrl, { page, silent: false })
       if (fallbackRes.manga && fallbackRes.manga.length > 0) {
         const pattern = fallbackUrl.replace(`/page/${page}/`, '/page/{page}/').replace(`page=${page}`, 'page={page}')
-        if (!this.workingUrlPatterns.includes(pattern)) this.workingUrlPatterns.unshift(pattern)
+        if (!this.workingUrlPatterns.popular.includes(pattern)) this.workingUrlPatterns.popular.unshift(pattern)
         return fallbackRes
       }
       throw new Error('No items found.')
@@ -95,13 +95,13 @@ export class MadaraSource implements ISourceAdapter {
 
     const urls = [
       ...new Set([
-        ...this.workingUrlPatterns.map((p) => p.replace('{page}', String(page))),
+        ...this.workingUrlPatterns.latest.map((p) => p.replace('{page}', String(page))),
         ...defaultUrls
       ])
     ]
 
-    if (this.workingUrlPatterns.length > 0) {
-      const url = this.workingUrlPatterns[0].replace('{page}', String(page))
+    if (this.workingUrlPatterns.latest.length > 0) {
+      const url = this.workingUrlPatterns.latest[0].replace('{page}', String(page))
       try {
         const res = await this.parseMangaList(url, { page, silent: true })
         if (res.manga && res.manga.length > 0) return res
@@ -117,14 +117,14 @@ export class MadaraSource implements ISourceAdapter {
     try {
       const { res, url } = await (Promise as any).any(promises)
       const pattern = url.replace(`/page/${page}/`, '/page/{page}/').replace(`page=${page}`, 'page={page}')
-      if (!this.workingUrlPatterns.includes(pattern)) this.workingUrlPatterns.unshift(pattern)
+      if (!this.workingUrlPatterns.latest.includes(pattern)) this.workingUrlPatterns.latest.unshift(pattern)
       return res
     } catch {
       const fallbackUrl = urls[0]
       const fallbackRes = await this.parseMangaList(fallbackUrl, { page, silent: false })
       if (fallbackRes.manga && fallbackRes.manga.length > 0) {
         const pattern = fallbackUrl.replace(`/page/${page}/`, '/page/{page}/').replace(`page=${page}`, 'page={page}')
-        if (!this.workingUrlPatterns.includes(pattern)) this.workingUrlPatterns.unshift(pattern)
+        if (!this.workingUrlPatterns.latest.includes(pattern)) this.workingUrlPatterns.latest.unshift(pattern)
         return fallbackRes
       }
       throw new Error('No items found.')
