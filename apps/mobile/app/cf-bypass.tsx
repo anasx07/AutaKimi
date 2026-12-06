@@ -175,7 +175,14 @@ export default function CfBypassScreen() {
           <View className="flex-1 ml-3">
             <Typography className="font-semibold text-base">Cloudflare Bypass</Typography>
             <Typography className="text-xs text-muted-foreground" numberOfLines={1}>
-              {url ? new URL(url).hostname : ''}
+              {(() => {
+                if (!url) return ''
+                try {
+                  return new URL(url).hostname
+                } catch {
+                  return url
+                }
+              })()}
             </Typography>
           </View>
         </View>
