@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, lazy, Suspense } from 'react'
 import {
   Palette,
   Monitor,
@@ -27,7 +27,9 @@ import {
 } from '@renderer/shared/ui'
 import { DEFAULT_THEMES, PREMIUM_THEMES, ThemeOption } from '@renderer/shared/config/themes'
 import { ThemeCard } from '../components/ThemeCard'
-import { CustomThemeStudio } from '../components/CustomThemeStudio'
+const CustomThemeStudio = lazy(() =>
+  import('../components/CustomThemeStudio').then((m) => ({ default: m.CustomThemeStudio }))
+)
 
 interface GeneralSettingsProps {
   onThemeSelect: (opt: ThemeOption) => void
@@ -149,8 +151,12 @@ export function GeneralSettings({ onThemeSelect }: GeneralSettingsProps): React.
           </div>
         )}
 
-        {/* Modal Studio Dialog (Only opens on click) */}
-        <CustomThemeStudio isOpen={isStudioOpen} onClose={() => setIsStudioOpen(false)} />
+        {/* Modal Studio Dialog (Only loads & opens on click) */}
+        {isStudioOpen && (
+          <Suspense fallback={null}>
+            <CustomThemeStudio isOpen={isStudioOpen} onClose={() => setIsStudioOpen(false)} />
+          </Suspense>
+        )}
 
         <div className="space-y-4 pt-4">
           <h3 className="text-xs font-black flex items-center gap-2 uppercase tracking-[0.2em] text-amber-500 pl-1">
