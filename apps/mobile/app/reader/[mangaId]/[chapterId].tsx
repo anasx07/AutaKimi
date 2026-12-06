@@ -458,6 +458,7 @@ const ReaderImage = ({
           }}
           contentFit="contain"
           cachePolicy="memory-disk"
+          recyclingKey={url}
           priority={index < 5 ? "high" : "normal"}
           onLoad={(e) => {
             const { width, height } = e.source;
@@ -512,6 +513,12 @@ export default function ReaderScreen() {
     DEFAULT_EYE_CARE_CONFIG.dimming,
   );
   const [smartDownloadsEnabled, setSmartDownloadsEnabled] = useState(false);
+
+  useEffect(() => {
+    return () => {
+      ExpoImage.clearMemoryCache().catch(() => {});
+    };
+  }, [chapterId]);
 
   useEffect(() => {
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {
