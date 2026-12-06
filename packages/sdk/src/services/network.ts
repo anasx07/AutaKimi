@@ -54,7 +54,15 @@ export class NetworkClient {
         Object.assign(merged, existingHeaders)
       }
     }
-    Object.assign(merged, additional)
+    for (const [key, val] of Object.entries(additional)) {
+      const lowerKey = key.toLowerCase()
+      for (const existingKey of Object.keys(merged)) {
+        if (existingKey.toLowerCase() === lowerKey) {
+          delete merged[existingKey]
+        }
+      }
+      merged[key] = val
+    }
     return merged
   }
 
@@ -107,10 +115,12 @@ export class NetworkClient {
           // 1. Get existing credentials if provider is available
           if (this.provider) {
             const { userAgent, cookies } = await this.provider.getCredentials(url)
-            init.headers = NetworkClient.mergeHeaders(init.headers, {
-              'User-Agent': userAgent,
-              'Cookie': cookies
-            })
+            const credHeaders: Record<string, string> = {}
+            if (userAgent) credHeaders['User-Agent'] = userAgent
+            if (cookies) credHeaders['Cookie'] = cookies
+            if (Object.keys(credHeaders).length > 0) {
+              init.headers = NetworkClient.mergeHeaders(init.headers, credHeaders)
+            }
           }
 
           // 2. Perform initial request
