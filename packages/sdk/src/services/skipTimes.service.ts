@@ -293,6 +293,7 @@ export class SkipTimesService {
       body: JSON.stringify({ query, variables: { mediaId: anilistId } }),
     });
 
+    if (!json) return null;
     const idMal = json?.data?.Media?.idMal;
     const resolved = typeof idMal === "number" && idMal > 0 ? idMal : null;
     this.malIdByAnilistCache.set(anilistId, resolved);
@@ -351,6 +352,7 @@ export class SkipTimesService {
       body: JSON.stringify({ query, variables: { search: cleanedTitle } }),
     });
 
+    if (!json) return null;
     const candidates = json?.data?.Page?.media || [];
     const match = candidates.find(
       (m) => typeof m?.idMal === "number" && m.idMal > 0,
@@ -411,8 +413,11 @@ export class SkipTimesService {
       try {
         const url = `${ANISKIP_API_BASE}/${malId}/${epParam}?types=op&types=ed&types=mixed-op&types=mixed-ed&episodeLength=${lengthParam}`;
         const data = await this.fetchJsonWithTimeout<AniSkipApiResponse>(url);
+        if (!data) {
+          return null;
+        }
         if (
-          !data?.found ||
+          !data.found ||
           !Array.isArray(data.results) ||
           data.results.length === 0
         ) {
