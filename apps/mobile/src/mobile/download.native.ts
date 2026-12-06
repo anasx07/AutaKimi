@@ -420,14 +420,6 @@ export const MobileDownload = {
       }
       this.activeDownloads.set(key, currentTask)
 
-      if (args.type !== 'anime') {
-        await MobileDB.updateProgress({
-          mangaId: args.mangaId,
-          chapterId: args.chapterId,
-          isRead: false
-        })
-      }
-
       await MobileDB.updateDownloadStatus(args.mangaId, args.chapterId, 'downloading')
 
       this.emit({
@@ -470,24 +462,26 @@ export const MobileDownload = {
               headers: downloadHeaders
             })
 
-            if (downloadRes.status >= 200 && downloadRes.status < 300) {
-              cachedFinal++
-              task.cached = cachedFinal
-              await MobileDB.updateDownloadProgress(
-                args.mangaId,
-                args.chapterId,
-                cachedFinal,
-                args.pageUrls.length
-              )
-              this.emit({
-                type: 'progress',
-                mangaId: args.mangaId,
-                chapterId: args.chapterId,
-                cached: cachedFinal,
-                total: args.pageUrls.length,
-                mediaType: 'manga'
-              })
+            if (downloadRes.status < 200 || downloadRes.status >= 300) {
+              throw new Error(`Failed to download page ${i + 1}: HTTP ${downloadRes.status}`)
             }
+
+            cachedFinal++
+            task.cached = cachedFinal
+            await MobileDB.updateDownloadProgress(
+              args.mangaId,
+              args.chapterId,
+              cachedFinal,
+              args.pageUrls.length
+            )
+            this.emit({
+              type: 'progress',
+              mangaId: args.mangaId,
+              chapterId: args.chapterId,
+              cached: cachedFinal,
+              total: args.pageUrls.length,
+              mediaType: 'manga'
+            })
           }
           totalFinal = args.pageUrls.length
         }
@@ -551,6 +545,14 @@ export const MobileDownload = {
       resumable.cancelAsync().catch(() => {})
     }
     this.queue = this.queue.filter((q) => taskKey(q.mangaId, q.chapterId) !== key)
+    const safeMangaId = sanitizePathSegment(args.mangaId)
+    const safeChapterId = sanitizePathSegment(args.chapterId)
+    for (const mediaType of ['manga', 'anime']) {
+      await FileSystem.deleteAsync(
+        `${DOWNLOADS_DIR}${mediaType}/${safeMangaId}/${safeChapterId}/`,
+        { idempotent: true }
+      ).catch(() => {})
+    }
     await MobileDB.updateDownloadStatus(args.mangaId, args.chapterId, 'canceled')
     this.emit({
       type: 'canceled',
