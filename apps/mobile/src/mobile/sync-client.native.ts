@@ -457,21 +457,25 @@ export class SyncClient {
 
   private async syncProgress(data: any[]) {
     if (!data || !Array.isArray(data)) return
-    for (const entry of data) {
-      await MobileDB.updateProgress({
-        mangaId: entry.mangaId || entry.manga_id,
-        chapterId: entry.chapterId || entry.chapter_id,
-        isRead: Boolean(entry.isRead ?? entry.is_read),
-        lastPage: Number(entry.lastPage ?? entry.last_page ?? 0)
-      })
-    }
+    await MobileDB.runInTransaction(async () => {
+      for (const entry of data) {
+        await MobileDB.updateProgress({
+          mangaId: entry.mangaId || entry.manga_id,
+          chapterId: entry.chapterId || entry.chapter_id,
+          isRead: Boolean(entry.isRead ?? entry.is_read),
+          lastPage: Number(entry.lastPage ?? entry.last_page ?? 0)
+        })
+      }
+    })
   }
 
   private async syncHistory(data: any[]) {
     if (!data || !Array.isArray(data)) return
-    for (const entry of data) {
-      await MobileDB.addHistory(entry)
-    }
+    await MobileDB.runInTransaction(async () => {
+      for (const entry of data) {
+        await MobileDB.addHistory(entry)
+      }
+    })
   }
 
   private async syncLibrary(data: any[]) {
@@ -480,11 +484,13 @@ export class SyncClient {
     if (!libResult.ok) return
 
     const existingIds = new Set(libResult.value.map((m) => m.id))
-    for (const manga of data) {
-      if (!existingIds.has(manga.id)) {
-        await MobileDB.toggleLibrary(manga)
+    await MobileDB.runInTransaction(async () => {
+      for (const manga of data) {
+        if (!existingIds.has(manga.id)) {
+          await MobileDB.toggleLibrary(manga)
+        }
       }
-    }
+    })
   }
 
   disconnect() {

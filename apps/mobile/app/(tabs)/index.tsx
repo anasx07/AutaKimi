@@ -15,6 +15,7 @@ import { normalizeManga } from "@common/utils/mangaNormalizer";
 import { isAnimeExtension } from "@common/utils/mediaType";
 import { resolveExtensionBadge } from "@common/services/repoIdentity";
 import { DataService } from "@renderer/shared/api";
+import { MobileDB } from "../../src/mobile/db.native";
 import { buildImageSource } from "../../src/mobile/cf-cookies";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, useFocusEffect } from "expo-router";
@@ -115,31 +116,8 @@ export default function LibraryTab() {
   const { data: unreadMap = {} } = useQuery({
     queryKey: ["library-unread", activeTab, itemIdsKey],
     queryFn: async () => {
-      const counts: Record<string, number> = {};
-      await Promise.all(
-        rawItems.map(async (item: any) => {
-          try {
-            const [chapters, progress] = await Promise.all([
-              DataService.db.getChapters(item.id).catch(() => []),
-              DataService.db.getProgress(item.id).catch(() => []),
-            ]);
-            const chList = Array.isArray(chapters) ? chapters : [];
-            if (chList.length === 0) return;
-            const readSet = new Set(
-              (Array.isArray(progress) ? progress : [])
-                .filter((p: any) => Boolean(p.is_read ?? p.isRead))
-                .map((p: any) => String(p.chapter_id ?? p.chapterId)),
-            );
-            const unread = chList.filter(
-              (ch: any) => !readSet.has(String(ch.id)),
-            ).length;
-            if (unread > 0) {
-              counts[item.id] = unread;
-            }
-          } catch {}
-        }),
-      );
-      return counts;
+      const ids = rawItems.map((item: any) => String(item.id)).filter(Boolean);
+      return await MobileDB.getUnreadCounts(ids);
     },
     enabled: rawItems.length > 0,
   });
