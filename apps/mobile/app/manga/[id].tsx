@@ -46,6 +46,7 @@ export default function MangaDetailsScreen() {
   const [activeProgress, setActiveProgress] = useState<Record<string, { cached: number; total: number; status: string }>>({})
   const [sortAsc, setSortAsc] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
+  const [visibleChapterCount, setVisibleChapterCount] = useState(100)
   const [filterMode, setFilterMode] = useState<'all' | 'unread'>('all')
   const [batchDownloading, setBatchDownloading] = useState(false)
   const [showTrackingModal, setShowTrackingModal] = useState(false)
@@ -980,7 +981,10 @@ export default function MangaDetailsScreen() {
             </View>
           ) : (
             <View className="bg-card rounded-xl border border-border overflow-hidden">
-              {filteredChapters.map((chapter, idx) => {
+              {(searchQuery.trim()
+                ? filteredChapters
+                : filteredChapters.slice(0, visibleChapterCount)
+              ).map((chapter, idx) => {
                 const chapterKey = String(chapter.id || `ch-${idx}`)
                 const dlStatus = downloadStatuses[chapterKey]
                 const isDownloading = downloadingChapters.has(chapterKey)

@@ -84,6 +84,7 @@ export default function AnimeDetailsScreen() {
   const [seasons, setSeasons] = useState<any[]>([]);
   const [activeSeasonUrl, setActiveSeasonUrl] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
+  const [visibleEpisodeCount, setVisibleEpisodeCount] = useState(100);
   const [sortAsc, setSortAsc] = useState(true);
   const [filterMode, setFilterMode] = useState<"all" | "unwatched">("all");
 
@@ -1153,7 +1154,10 @@ export default function AnimeDetailsScreen() {
             </View>
           ) : (
             <View className="bg-card rounded-xl border border-border overflow-hidden">
-              {filteredEpisodes.map((episode: any, idx: number) => {
+              {(searchQuery.trim()
+                ? filteredEpisodes
+                : filteredEpisodes.slice(0, visibleEpisodeCount)
+              ).map((episode: any, idx: number) => {
                 const epKey = String(episode.id);
                 const prog = progressMap.get(epKey);
                 const isWatched = Boolean(prog?.isRead);
