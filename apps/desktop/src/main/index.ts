@@ -407,12 +407,22 @@ app.whenReady().then(async () => {
       const [reposJson, installedExts, allSettings] = await Promise.all([
         settingsRepo.get('source_repositories'),
         extensionRepo.getAll().catch(() => []),
-        settingsRepo.getAll().catch(() => ({}) as Record<string, string>)
+        settingsRepo.getAll().catch(() => [])
       ])
       const repos: unknown = reposJson ? JSON.parse(reposJson) : []
-      const overrideUrls = Object.entries(allSettings || {})
-        .filter(([k, v]) => k.startsWith('domain_override_') && typeof v === 'string' && v.trim())
-        .map(([, v]) => v as string)
+      const overrideUrls = Array.isArray(allSettings)
+        ? allSettings
+            .filter(
+              (row) =>
+                typeof row?.key === 'string' &&
+                row.key.startsWith('domain_override_') &&
+                typeof row.value === 'string' &&
+                row.value.trim()
+            )
+            .map((row) => row.value)
+        : Object.entries(allSettings || {})
+            .filter(([k, v]) => k.startsWith('domain_override_') && typeof v === 'string' && v.trim())
+            .map(([, v]) => v as string)
       const allowlist = buildOriginAllowlist(repos, [...installedExts, ...overrideUrls])
 
       // Prioritize local extension icons (match /icon/, /icons/, or /local-icon/)
