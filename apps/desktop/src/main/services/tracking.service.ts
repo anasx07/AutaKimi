@@ -653,7 +653,8 @@ export class TrackingService implements AppService {
       `[TrackingService] Processing AniList retry queue (${queue.length} pending items)...`
     )
 
-    for (const item of queue) {
+    try {
+      for (const item of queue) {
       try {
         // Resolve smart status (e.g. check if progress reached total chapters)
         let targetStatus = item.status || 'CURRENT'
@@ -720,8 +721,9 @@ export class TrackingService implements AppService {
         }
       }
     }
-
-    this.isProcessingQueue = false
+    } finally {
+      this.isProcessingQueue = false
+    }
     return { processed: queue.length, succeeded, failed }
   }
 
