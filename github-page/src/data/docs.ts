@@ -670,7 +670,7 @@ export const DOC_PAGES: DocPage[] = [
         id: "supported-platforms",
         title: "Which operating systems are supported?",
         paragraphs: [
-          "AutaKimi targets Windows 10/11 (64-bit .exe) and Android 5.0+ (arm64-v8a APK).",
+          "AutaKimi targets Windows 10/11 (64-bit .exe) and Android 7.0+ (arm64-v8a APK).",
         ],
       },
     ],
