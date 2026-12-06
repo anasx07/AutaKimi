@@ -11,7 +11,11 @@ export class DiskCache {
     }
   }
 
+  private static readonly EVICTION_WRITE_THRESHOLD = 25
+  private static readonly EVICTION_COOLDOWN_MS = 30_000
   private isEvicting = false
+  private writesSinceEviction = 0
+  private lastEvictionAt = 0
 
   async getCachePath(key: string): Promise<string> {
     return path.join(this.cacheDir, key)
@@ -49,6 +53,16 @@ export class DiskCache {
 
   private fireAndForgetEviction(): void {
     if (this.isEvicting) return
+    this.writesSinceEviction++
+    const now = Date.now()
+    if (
+      this.writesSinceEviction < DiskCache.EVICTION_WRITE_THRESHOLD &&
+      now - this.lastEvictionAt < DiskCache.EVICTION_COOLDOWN_MS
+    ) {
+      return
+    }
+    this.writesSinceEviction = 0
+    this.lastEvictionAt = now
     this.evict().catch(() => {
       this.isEvicting = false
     })
