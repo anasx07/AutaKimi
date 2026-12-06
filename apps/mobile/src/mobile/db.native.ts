@@ -664,7 +664,9 @@ export const MobileDB = {
         manga.url || null,
         new Date().toISOString(),
         manga.mediaType || manga.type || "manga",
-        null,
+        manga.expiresAt ||
+          manga.expires_at ||
+          new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
       ],
     );
     return { ok: true, value: { success: true } };
