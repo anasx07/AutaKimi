@@ -110,6 +110,7 @@ export function useImagePreloader(
         const next = queueRef.current.shift()
         if (!next || loadedUrlsRef.current.has(next.url)) continue
 
+        loadedUrlsRef.current.add(next.url)
         activeCountRef.current++
         const img = new Image()
         img.referrerPolicy = 'no-referrer'
@@ -119,13 +120,19 @@ export function useImagePreloader(
           ;(img as any).fetchPriority = next.priority <= 2 ? 'high' : 'low'
         }
 
-        const handleComplete = () => {
-          loadedUrlsRef.current.add(next.url)
+        const handleComplete = (succeeded: boolean) => {
+          if (!succeeded) {
+            loadedUrlsRef.current.delete(next.url)
+          }
           activeCountRef.current = Math.max(0, activeCountRef.current - 1)
           processQueue()
         }
 
         img.onload = () => {
+          if (isCancelledRef.current) {
+            activeCountRef.current = Math.max(0, activeCountRef.current - 1)
+            return
+          }
           if (img.naturalWidth > 0 && img.naturalHeight > 0) {
             const dims: PageDimensions = {
               width: img.naturalWidth,
@@ -134,9 +141,9 @@ export function useImagePreloader(
             dimensionsByUrlRef.current.set(next.url, dims)
             onImageDimensionsRef.current?.(next.index + 1, dims)
           }
-          handleComplete()
+          handleComplete(true)
         }
-        img.onerror = handleComplete
+        img.onerror = () => handleComplete(false)
         img.src = next.url
       }
     }
