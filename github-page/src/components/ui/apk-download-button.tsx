@@ -76,14 +76,19 @@ export const ApkDownloadButton: React.FC<ApkDownloadButtonProps> = ({
     };
   }, [isOpen]);
 
+  const [hasHovered, setHasHovered] = useState(false);
   const primaryBuild = APK_OPTIONS[0]; // ARM64 51MB default
 
   return (
     <div ref={containerRef} className={`relative inline-flex ${className}`}>
       {/* Split Button Main Shell */}
-      <div className="relative inline-flex h-11 w-full sm:w-auto items-stretch overflow-hidden rounded-xl bg-zinc-900/90 border border-white/[0.12] group hover:border-white/25 transition-colors outline-none">
+      <div
+        className="relative inline-flex h-11 w-full sm:w-auto items-stretch overflow-hidden rounded-xl bg-zinc-900/90 border border-white/[0.12] group hover:border-white/25 transition-colors outline-none"
+        onMouseEnter={() => setHasHovered(true)}
+        onFocus={() => setHasHovered(true)}
+      >
         {/* Background Video Preview on hover */}
-        {mediaUrl && (
+        {mediaUrl && hasHovered && (
           <video
             className="absolute inset-0 w-full h-full object-cover z-0 opacity-0 group-hover:opacity-100 transition-opacity duration-300 pointer-events-none"
             src={mediaUrl}
