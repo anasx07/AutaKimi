@@ -49,7 +49,7 @@ import {
 } from './utils/cacheProtocol'
 
 // Register Services
-import db, { runCleanupRoutine, settingsRepo, mangaCacheRepo, extensionRepo } from './db'
+import db, { runCleanupRoutine, settingsRepo, mangaCacheRepo, extensionRepo, sqliteDb } from './db'
 import { extensionOrchestrator } from './services/extension.service'
 import { identityService } from './services/identity.service'
 import { syncServer } from './services/sync-server.service'
@@ -733,6 +733,11 @@ app.on('before-quit', async (event) => {
     console.error('Error during ServiceRegistry shutdown:', err)
   } finally {
     trackingService.destroy()
+    try {
+      sqliteDb.close()
+    } catch (e) {
+      console.error('Error closing sqliteDb:', e)
+    }
   }
 
   app.quit()
