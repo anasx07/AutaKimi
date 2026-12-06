@@ -101,15 +101,20 @@ export class SourceService {
         repoColor: manifest.repoColor || repoMeta.repoColor,
       };
 
+      const repoMangaFiles: CatalogFileRef[] = [];
+      const repoAnimeFiles: CatalogFileRef[] = [];
+
       if (mcRes.ok && mcRes.value.ok) {
         const mcData = await mcRes.value.json();
         if (mcData.catalogs && Array.isArray(mcData.catalogs)) {
           for (const catalogFile of mcData.catalogs) {
-            this.catalogFiles.manga.push({
+            const ref: CatalogFileRef = {
               baseUrl,
               file: catalogFile,
               ...refMeta,
-            });
+            };
+            repoMangaFiles.push(ref);
+            this.catalogFiles.manga.push(ref);
           }
         }
       }
@@ -118,22 +123,24 @@ export class SourceService {
         const acData = await acRes.value.json();
         if (acData.catalogs && Array.isArray(acData.catalogs)) {
           for (const catalogFile of acData.catalogs) {
-            this.catalogFiles.anime.push({
+            const ref: CatalogFileRef = {
               baseUrl,
               file: catalogFile,
               ...refMeta,
-            });
+            };
+            repoAnimeFiles.push(ref);
+            this.catalogFiles.anime.push(ref);
           }
         }
       }
 
-      // Fetch installed languages or all if none specified concurrently
+      // Fetch installed languages or all if none specified concurrently (scoped to this repo only)
       const langsToFetch = installedLangs.length > 0 ? installedLangs : ["all"];
       const langResults = await Promise.all(
         langsToFetch.map(async (lang) => {
           const [mRes, aRes] = await Promise.all([
-            this.fetchCatalogByLang(lang, "manga"),
-            this.fetchCatalogByLang(lang, "anime"),
+            this.fetchCatalogByLang(lang, "manga", repoMangaFiles),
+            this.fetchCatalogByLang(lang, "anime", repoAnimeFiles),
           ]);
           return (mRes.count || 0) + (aRes.count || 0);
         }),
@@ -177,6 +184,7 @@ export class SourceService {
   async fetchCatalogByLang(
     lang: string = "all",
     type: "manga" | "anime" = "manga",
+    targetsOverride?: CatalogFileRef[],
   ): Promise<{ success: boolean; count: number }> {
     let total = 0;
     const targetLang = (lang || "all").toLowerCase();
@@ -221,7 +229,8 @@ export class SourceService {
       );
     };
 
-    const targets = this.catalogFiles[type].filter((c) => matchesLang(c.file));
+    const sourceFiles = targetsOverride ?? this.catalogFiles[type];
+    const targets = sourceFiles.filter((c) => matchesLang(c.file));
 
     const results = await Promise.all(
       targets.map(async (target) => {
