@@ -183,12 +183,15 @@ export const runCleanupRoutine = () => {
     const now = Date.now()
 
     if (!lastVacuumAt || now - lastVacuumAt >= ONE_WEEK_MS) {
-      console.log('[DB] Running weekly VACUUM to reclaim disk space...')
-      sqlite.exec('VACUUM;')
+      console.log('[DB] Running weekly incremental cleanup...')
+      try {
+        sqlite.pragma('wal_checkpoint(PASSIVE)')
+        sqlite.pragma('incremental_vacuum(200)')
+      } catch {}
       sqlite
         .prepare('INSERT OR REPLACE INTO settings (key, value) VALUES (?, ?)')
         .run('last_vacuum_at', String(now))
-      console.log('[DB] Weekly VACUUM completed.')
+      console.log('[DB] Weekly incremental cleanup completed.')
     } else {
       // Incremental vacuum to reclaim pages freed by the DELETE queries without blocking the main thread
       try {
