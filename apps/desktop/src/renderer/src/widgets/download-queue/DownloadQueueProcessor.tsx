@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { useDownloadStore } from '@renderer/shared/model'
 import { ExtensionResolver } from '@renderer/shared/api/sources/resolver'
 import { DataService } from '@renderer/shared/api'
@@ -14,8 +14,16 @@ export default function DownloadQueueProcessor(): null {
     }
   }, [downloadQueue.length, setIsFetchingPages])
 
+  const mountedRef = useRef(true)
+
   useEffect((): (() => void) => {
-    let mounted = true
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+    }
+  }, [])
+
+  useEffect((): void => {
 
     const processQueue = async (): Promise<void> => {
       if (downloadQueue.length === 0 || isFetchingPages) return
@@ -34,7 +42,7 @@ export default function DownloadQueueProcessor(): null {
 
         const pageUrls = pages.map((p: any) => (typeof p === 'object' ? p.url : p))
 
-        if (mounted) {
+        if (mountedRef.current) {
           // Send to main process
           await DataService.download.start({
             mangaId: nextItem.mangaId,
@@ -63,10 +71,6 @@ export default function DownloadQueueProcessor(): null {
     }
 
     processQueue()
-
-    return () => {
-      mounted = false
-    }
   }, [downloadQueue, isFetchingPages, removeFromDownloadQueue, setIsFetchingPages])
 
   return null // Invisible utility component
