@@ -1,16 +1,28 @@
 import { resolve } from 'path'
+import { createRequire } from 'module'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from 'tailwindcss'
 import autoprefixer from 'autoprefixer'
 
+const require = createRequire(import.meta.url)
 const desktopRoot = resolve(__dirname, '../desktop')
+const desktopTailwind = require(resolve(desktopRoot, 'tailwind.config.js'))
 
 export default defineConfig({
   root: resolve(desktopRoot, 'src/renderer'),
   css: {
     postcss: {
-      plugins: [tailwindcss(resolve(desktopRoot, 'tailwind.config.js')), autoprefixer()]
+      plugins: [
+        tailwindcss({
+          ...desktopTailwind,
+          content: [
+            resolve(desktopRoot, 'src/renderer/index.html'),
+            resolve(desktopRoot, 'src/renderer/src/**/*.{js,ts,jsx,tsx}')
+          ]
+        }),
+        autoprefixer()
+      ]
     }
   },
   resolve: {
