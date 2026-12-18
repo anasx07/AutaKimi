@@ -2,6 +2,7 @@
 
 mod commands;
 mod migration;
+mod window_state;
 
 use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
@@ -259,8 +260,10 @@ fn main() {
                     imported_from.display()
                 );
             }
-            let core = AutaKimiCore::new(data_dir, cache_dir)
-                .expect("failed to initialize AutaKimiCore");
+            let core = Arc::new(
+                AutaKimiCore::new(data_dir.clone(), cache_dir)
+                    .expect("failed to initialize AutaKimiCore"),
+            );
             let downloads_root = core.data_dir.join("downloads");
             std::fs::create_dir_all(&downloads_root).ok();
             let proxy_server = tauri::async_runtime::block_on(LocalProxyServer::start(
@@ -278,7 +281,7 @@ fn main() {
             let tracker = TrackerClient::new(http.clone());
             let discord = commands::discord::new_discord_state();
             app.manage(AppState {
-                core: Arc::new(core),
+                core: core.clone(),
                 http,
                 catalog_cache: Arc::new(RwLock::new(Vec::new())),
                 proxy_base_url,
@@ -287,7 +290,17 @@ fn main() {
                 tracker,
                 discord,
             });
+            if let Some(main_win) = app.get_webview_window("main") {
+                window_state::restore_window(&main_win, &data_dir);
+            }
             Ok(())
+        })
+        .on_window_event(|window, event| {
+            if matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
+                if let Some(state) = window.try_state::<AppState>() {
+                    window_state::persist_window(window, &state.core.data_dir);
+                }
+            }
         })
         .invoke_handler(tauri::generate_handler![
             core_init,
