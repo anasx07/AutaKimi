@@ -6,6 +6,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import App from './App'
 
 import { HashRouter } from 'react-router-dom'
+import { initTauriBridgeIfNeeded } from '../shared/platform/tauri-bridge'
+
+initTauriBridgeIfNeeded()
 
 const queryClient = new QueryClient({
   defaultOptions: {
