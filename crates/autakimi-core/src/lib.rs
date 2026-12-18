@@ -5,6 +5,8 @@ pub mod download;
 pub mod error;
 pub mod models;
 pub mod proxy;
+pub mod repos;
+pub mod runtime;
 pub mod security;
 
 use std::path::{Path, PathBuf};
@@ -19,6 +21,8 @@ pub use download::{
 pub use error::{CoreError, CoreResult};
 pub use models::*;
 pub use proxy::{LocalProxyServer, ProxyState};
+pub use repos::{compare_versions, fetch_manifest, CatalogIndex, RepositoryManifest};
+pub use runtime::{execute_extension_js, RuntimeOptions};
 pub use security::ssrf::{is_private_or_loopback_host, validate_public_url};
 
 const DEFAULT_DISK_CACHE_MAX_BYTES: u64 = 512 * 1024 * 1024; // 512 MB

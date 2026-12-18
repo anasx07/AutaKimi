@@ -24,3 +24,5 @@ zip = { version = "2", default-features = false, features = ["deflate"] }
 sha2 = "0.10"
 hex = "0.4"
 uuid = { version = "1", features = ["v4"] }
+rquickjs = { version = "0.9", features = ["classes"] }
+scraper = "0.22"
