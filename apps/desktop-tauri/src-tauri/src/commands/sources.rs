@@ -262,6 +262,49 @@ pub async fn sources_get_catalog_extensions(
     Ok(cached)
 }
 
+/// Resolves an extension icon (`<repo>/icons/<pkg>.png`) for the
+/// `autakimi-cache://local-icon/<pkg>.png` custom protocol. Icons are fetched
+/// from the configured repositories (SSRF-guarded) and cached on disk.
+pub async fn load_extension_icon(state: &AppState, pkg: &str) -> Option<Vec<u8>> {
+    const MAX_ICON_BYTES: usize = 2 * 1024 * 1024;
+    if pkg.is_empty()
+        || !pkg
+            .chars()
+            .all(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+    {
+        return None;
+    }
+
+    let dir = state.core.cache_dir.join("icons");
+    let path = dir.join(format!("{pkg}.png"));
+    if let Ok(bytes) = std::fs::read(&path) {
+        return Some(bytes);
+    }
+
+    for repo in read_repo_urls(state) {
+        let url = format!("{}icons/{pkg}.png", derive_base_url(&repo, None));
+        let Ok(validated) = validate_public_url(&url) else {
+            continue;
+        };
+        let Ok(resp) = state.http.get(validated).send().await else {
+            continue;
+        };
+        if !resp.status().is_success() {
+            continue;
+        }
+        let Ok(bytes) = resp.bytes().await else {
+            continue;
+        };
+        if bytes.is_empty() || bytes.len() > MAX_ICON_BYTES {
+            continue;
+        }
+        let _ = std::fs::create_dir_all(&dir);
+        let _ = std::fs::write(&path, &bytes);
+        return Some(bytes.to_vec());
+    }
+    None
+}
+
 #[tauri::command]
 pub async fn extension_install(
     state: State<'_, AppState>,
