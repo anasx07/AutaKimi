@@ -1,0 +1,398 @@
+use std::collections::HashMap;
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::sync::{Arc, RwLock};
+use std::time::{Duration, Instant};
+
+use axum::body::Body;
+use axum::extract::{Path as AxumPath, Query, State};
+use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
+use axum::response::{IntoResponse, Response};
+use axum::routing::get;
+use axum::Router;
+use reqwest::header::{HeaderName, HeaderValue as ReqHeaderValue};
+use serde::Deserialize;
+use tokio::net::TcpListener;
+use tokio::task::JoinHandle;
+use url::Url;
+
+use crate::cache::DiskCache;
+use crate::error::{CoreError, CoreResult};
+use crate::security::ssrf::validate_public_url;
+
+const RULE_TTL: Duration = Duration::from_secs(6 * 3600);
+const MAX_STREAM_RULES: usize = 100;
+
+#[derive(Debug, Clone)]
+struct StreamHeaderRule {
+    headers: HashMap<String, String>,
+    expires_at: Instant,
+}
+
+#[derive(Clone)]
+pub struct ProxyState {
+    session_token: String,
+    client: reqwest::Client,
+    cache: DiskCache,
+    allowed_local_root: PathBuf,
+    stream_rules: Arc<RwLock<HashMap<String, StreamHeaderRule>>>,
+}
+
+impl ProxyState {
+    pub fn register_stream_headers(&self, raw_url: &str, headers: HashMap<String, String>) {
+        let Ok(parsed) = Url::parse(raw_url) else {
+            return;
+        };
+        let origin = parsed.origin().ascii_serialization().to_ascii_lowercase();
+        let mut guard = self
+            .stream_rules
+            .write()
+            .unwrap_or_else(|p| p.into_inner());
+        let now = Instant::now();
+        guard.retain(|_, rule| rule.expires_at > now);
+        if guard.len() >= MAX_STREAM_RULES && !guard.contains_key(&origin) {
+            if let Some(first_key) = guard.keys().next().cloned() {
+                guard.remove(&first_key);
+            }
+        }
+        guard.insert(
+            origin,
+            StreamHeaderRule {
+                headers,
+                expires_at: now + RULE_TTL,
+            },
+        );
+    }
+
+    fn get_stream_headers(&self, parsed: &Url) -> Option<HashMap<String, String>> {
+        let origin = parsed.origin().ascii_serialization().to_ascii_lowercase();
+        let guard = self
+            .stream_rules
+            .read()
+            .unwrap_or_else(|p| p.into_inner());
+        let rule = guard.get(&origin)?;
+        if rule.expires_at <= Instant::now() {
+            return None;
+        }
+        Some(rule.headers.clone())
+    }
+}
+
+/// Ephemeral local HTTP proxy bound strictly to `127.0.0.1:0` with a random
+/// per-session token prefix so external websites cannot probe it.
+pub struct LocalProxyServer {
+    addr: SocketAddr,
+    token: String,
+    state: ProxyState,
+    task: JoinHandle<()>,
+}
+
+impl LocalProxyServer {
+    pub async fn start(cache: DiskCache, allowed_local_root: PathBuf) -> CoreResult<Self> {
+        let token = uuid::Uuid::new_v4().simple().to_string();
+        let client = reqwest::Client::builder()
+            .redirect(reqwest::redirect::Policy::none())
+            .timeout(Duration::from_secs(30))
+            .build()
+            .map_err(|e| CoreError::InvalidInput(format!("Failed building HTTP client: {e}")))?;
+
+        let state = ProxyState {
+            session_token: token.clone(),
+            client,
+            cache,
+            allowed_local_root,
+            stream_rules: Arc::new(RwLock::new(HashMap::new())),
+        };
+
+        let app = Router::new()
+            .route("/{token}/health", get(health_handler))
+            .route("/{token}/img", get(image_proxy_handler))
+            .route("/{token}/stream", get(stream_proxy_handler))
+            .route("/{token}/local", get(local_file_handler))
+            .with_state(state.clone());
+
+        let listener = TcpListener::bind("127.0.0.1:0").await?;
+        let addr = listener.local_addr()?;
+
+        let task = tokio::spawn(async move {
+            let _ = axum::serve(listener, app).await;
+        });
+
+        Ok(Self {
+            addr,
+            token,
+            state,
+            task,
+        })
+    }
+
+    pub fn base_url(&self) -> String {
+        format!("http://{}/{}", self.addr, self.token)
+    }
+
+    pub fn state(&self) -> &ProxyState {
+        &self.state
+    }
+
+    pub fn stop(self) {
+        self.task.abort();
+    }
+}
+
+#[derive(Deserialize)]
+struct UrlQuery {
+    url: String,
+    referer: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct LocalPathQuery {
+    path: String,
+}
+
+fn check_token(provided: &str, expected: &str) -> bool {
+    provided == expected
+}
+
+async fn health_handler(
+    AxumPath(token): AxumPath<String>,
+    State(state): State<ProxyState>,
+) -> Response {
+    if !check_token(&token, &state.session_token) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+    (StatusCode::OK, "ok").into_response()
+}
+
+async fn image_proxy_handler(
+    AxumPath(token): AxumPath<String>,
+    Query(q): Query<UrlQuery>,
+    State(state): State<ProxyState>,
+) -> Response {
+    if !check_token(&token, &state.session_token) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+
+    let parsed = match validate_public_url(&q.url) {
+        Ok(u) => u,
+        Err(e) => return (StatusCode::BAD_REQUEST, e.to_string()).into_response(),
+    };
+
+    let cache_key = DiskCache::hash_key(&q.url);
+    if let Some(cached) = state.cache.get(&cache_key).await {
+        let mut resp = Response::new(Body::from(cached));
+        resp.headers_mut()
+            .insert(header::CONTENT_TYPE, HeaderValue::from_static("image/jpeg"));
+        resp.headers_mut()
+            .insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, HeaderValue::from_static("*"));
+        return resp;
+    }
+
+    let mut req = state.client.get(parsed.clone());
+    if let Some(referer) = q.referer.as_deref() {
+        if let Ok(val) = ReqHeaderValue::from_str(referer) {
+            req = req.header(reqwest::header::REFERER, val);
+        }
+    }
+
+    match req.send().await {
+        Ok(upstream) if upstream.status().is_success() => {
+            let content_type = upstream
+                .headers()
+                .get(reqwest::header::CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok())
+                .unwrap_or("image/jpeg")
+                .to_string();
+
+            let Ok(bytes) = upstream.bytes().await else {
+                return (StatusCode::BAD_GATEWAY, "Failed reading upstream image").into_response();
+            };
+
+            let _ = state.cache.set(&cache_key, &bytes).await;
+
+            let mut resp = Response::new(Body::from(bytes));
+            if let Ok(ct) = HeaderValue::from_str(&content_type) {
+                resp.headers_mut().insert(header::CONTENT_TYPE, ct);
+            }
+            resp.headers_mut()
+                .insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, HeaderValue::from_static("*"));
+            resp
+        }
+        Ok(upstream) => (
+            StatusCode::from_u16(upstream.status().as_u16()).unwrap_or(StatusCode::BAD_GATEWAY),
+            "Upstream image error",
+        )
+            .into_response(),
+        Err(e) => (StatusCode::BAD_GATEWAY, e.to_string()).into_response(),
+    }
+}
+
+async fn stream_proxy_handler(
+    AxumPath(token): AxumPath<String>,
+    Query(q): Query<UrlQuery>,
+    req_headers: HeaderMap,
+    State(state): State<ProxyState>,
+) -> Response {
+    if !check_token(&token, &state.session_token) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+
+    let parsed = match validate_public_url(&q.url) {
+        Ok(u) => u,
+        Err(e) => return (StatusCode::BAD_REQUEST, e.to_string()).into_response(),
+    };
+
+    let mut req = state.client.get(parsed.clone());
+
+    if let Some(range) = req_headers.get(header::RANGE) {
+        if let Ok(s) = range.to_str() {
+            if let Ok(val) = ReqHeaderValue::from_str(s) {
+                req = req.header(reqwest::header::RANGE, val);
+            }
+        }
+    }
+
+    if let Some(custom) = state.get_stream_headers(&parsed) {
+        for (k, v) in custom {
+            if let (Ok(name), Ok(val)) = (
+                HeaderName::from_bytes(k.as_bytes()),
+                ReqHeaderValue::from_str(&v),
+            ) {
+                req = req.header(name, val);
+            }
+        }
+    } else if let Some(referer) = q.referer.as_deref() {
+        if let Ok(val) = ReqHeaderValue::from_str(referer) {
+            req = req.header(reqwest::header::REFERER, val);
+        }
+    }
+
+    match req.send().await {
+        Ok(upstream) => {
+            let status = StatusCode::from_u16(upstream.status().as_u16())
+                .unwrap_or(StatusCode::BAD_GATEWAY);
+            let content_type = upstream
+                .headers()
+                .get(reqwest::header::CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok())
+                .map(|s| s.to_string());
+            let content_range = upstream
+                .headers()
+                .get(reqwest::header::CONTENT_RANGE)
+                .and_then(|v| v.to_str().ok())
+                .map(|s| s.to_string());
+
+            let stream = upstream.bytes_stream();
+            let mut resp = Response::new(Body::from_stream(stream));
+            *resp.status_mut() = status;
+
+            if let Some(ct) = content_type.and_then(|s| HeaderValue::from_str(&s).ok()) {
+                resp.headers_mut().insert(header::CONTENT_TYPE, ct);
+            }
+            if let Some(cr) = content_range.and_then(|s| HeaderValue::from_str(&s).ok()) {
+                resp.headers_mut().insert(header::CONTENT_RANGE, cr);
+            }
+            resp.headers_mut()
+                .insert(header::ACCESS_CONTROL_ALLOW_ORIGIN, HeaderValue::from_static("*"));
+            resp
+        }
+        Err(e) => (StatusCode::BAD_GATEWAY, e.to_string()).into_response(),
+    }
+}
+
+async fn local_file_handler(
+    AxumPath(token): AxumPath<String>,
+    Query(q): Query<LocalPathQuery>,
+    State(state): State<ProxyState>,
+) -> Response {
+    if !check_token(&token, &state.session_token) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+
+    let root = match std::fs::canonicalize(&state.allowed_local_root) {
+        Ok(r) => r,
+        Err(_) => return StatusCode::FORBIDDEN.into_response(),
+    };
+
+    let candidate = root.join(q.path.trim_start_matches(['/', '\\']));
+    let canonical = match std::fs::canonicalize(&candidate) {
+        Ok(c) => c,
+        Err(_) => return StatusCode::NOT_FOUND.into_response(),
+    };
+
+    // Strict canonical path traversal / symlink escape guard
+    if !canonical.starts_with(&root) {
+        return StatusCode::FORBIDDEN.into_response();
+    }
+
+    match tokio::fs::read(&canonical).await {
+        Ok(bytes) => Response::new(Body::from(bytes)),
+        Err(_) => StatusCode::NOT_FOUND.into_response(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn proxy_enforces_token_ssrf_and_local_path_traversal() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = DiskCache::new(dir.path().join("cache"), 1024 * 1024).unwrap();
+        let local_root = dir.path().join("downloads");
+        std::fs::create_dir_all(&local_root).unwrap();
+        std::fs::write(local_root.join("page.jpg"), b"JPEGDATA").unwrap();
+
+        let server = LocalProxyServer::start(cache, local_root).await.unwrap();
+        let client = reqwest::Client::new();
+
+        // Wrong token rejected
+        let bad = client
+            .get(format!("http://{}/wrong/health", server.addr))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(bad.status(), StatusCode::FORBIDDEN);
+
+        // Correct token succeeds
+        let ok = client
+            .get(format!("{}/health", server.base_url()))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(ok.status(), StatusCode::OK);
+
+        // SSRF blocked on /img
+        let ssrf = client
+            .get(format!("{}/img?url=http://[::1]:8080/secret", server.base_url()))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(ssrf.status(), StatusCode::BAD_REQUEST);
+
+        // Valid local file allowed
+        let local_ok = client
+            .get(format!("{}/local?path=page.jpg", server.base_url()))
+            .send()
+            .await
+            .unwrap();
+        assert_eq!(local_ok.status(), StatusCode::OK);
+        assert_eq!(local_ok.bytes().await.unwrap().as_ref(), b"JPEGDATA");
+
+        // Path traversal blocked
+        let traversal = client
+            .get(format!(
+                "{}/local?path=../../windows/win.ini",
+                server.base_url()
+            ))
+            .send()
+            .await
+            .unwrap();
+        assert!(
+            traversal.status() == StatusCode::FORBIDDEN
+                || traversal.status() == StatusCode::NOT_FOUND
+        );
+
+        server.stop();
+    }
+}
