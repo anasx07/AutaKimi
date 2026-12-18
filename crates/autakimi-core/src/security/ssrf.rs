@@ -39,11 +39,7 @@ pub fn is_private_or_loopback_host(hostname: &str) -> bool {
         return is_private_ip(ip);
     }
 
-    if BLOCKED_SUFFIXES.iter().any(|suffix| lc.ends_with(suffix)) {
-        return true;
-    }
-
-    false
+    BLOCKED_SUFFIXES.iter().any(|suffix| lc.ends_with(suffix))
 }
 
 fn is_private_ip(ip: IpAddr) -> bool {
