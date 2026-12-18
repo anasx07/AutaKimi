@@ -1,14 +1,27 @@
+pub mod cache;
+pub mod cbz;
 pub mod db;
+pub mod download;
 pub mod error;
 pub mod models;
+pub mod proxy;
 pub mod security;
 
 use std::path::{Path, PathBuf};
 
+pub use cache::DiskCache;
+pub use cbz::{list_cbz_pages, read_cbz_page, MAX_CBZ_ENTRY_BYTES};
 pub use db::Database;
+pub use download::{
+    download_batch, DownloadBatchResult, DownloadTaskItem, DEFAULT_DOWNLOAD_CONCURRENCY,
+    DEFAULT_MAX_RETRIES,
+};
 pub use error::{CoreError, CoreResult};
 pub use models::*;
+pub use proxy::{LocalProxyServer, ProxyState};
 pub use security::ssrf::{is_private_or_loopback_host, validate_public_url};
+
+const DEFAULT_DISK_CACHE_MAX_BYTES: u64 = 512 * 1024 * 1024; // 512 MB
 
 /// Central shared engine facade for AutaKimi v3.
 ///
@@ -18,6 +31,7 @@ pub struct AutaKimiCore {
     pub data_dir: PathBuf,
     pub cache_dir: PathBuf,
     pub db: Database,
+    pub cache: DiskCache,
 }
 
 impl AutaKimiCore {
@@ -32,21 +46,26 @@ impl AutaKimiCore {
 
         let db_path = data_dir.join("autakimi.db");
         let db = Database::open(&db_path)?;
+        let cache = DiskCache::new(&cache_dir, DEFAULT_DISK_CACHE_MAX_BYTES)?;
 
         Ok(Self {
             data_dir,
             cache_dir,
             db,
+            cache,
         })
     }
 
     /// Initialize an in-memory instance for testing.
     pub fn in_memory() -> CoreResult<Self> {
         let db = Database::open_in_memory()?;
+        let temp_cache = std::env::temp_dir().join(format!("autakimi-test-{}", uuid::Uuid::new_v4()));
+        let cache = DiskCache::new(&temp_cache, DEFAULT_DISK_CACHE_MAX_BYTES)?;
         Ok(Self {
             data_dir: PathBuf::from(":memory:"),
-            cache_dir: PathBuf::from(":memory:"),
+            cache_dir: temp_cache,
             db,
+            cache,
         })
     }
 }
