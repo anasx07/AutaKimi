@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use autakimi_core::{
     AutaKimiCore, Chapter, Extension, HistoryEntry, LibraryEntry, ListQueryArgs, LocalProxyServer,
-    ProxyState, ReadingProgress, ToggleLibraryResult, Tracker,
+    ProxyState, ReadingProgress, ToggleLibraryResult, Tracker, TrackerClient,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -22,6 +22,7 @@ pub struct AppState {
     pub proxy_base_url: String,
     pub proxy_state: ProxyState,
     pub download_cancels: Arc<RwLock<HashMap<String, Arc<AtomicBool>>>>,
+    pub tracker: TrackerClient,
 }
 
 #[derive(Deserialize)]
@@ -266,6 +267,7 @@ fn main() {
                 .timeout(Duration::from_secs(30))
                 .build()
                 .expect("failed to initialize HTTP client");
+            let tracker = TrackerClient::new(http.clone());
             app.manage(AppState {
                 core: Arc::new(core),
                 http,
@@ -273,6 +275,7 @@ fn main() {
                 proxy_base_url,
                 proxy_state,
                 download_cancels: Arc::new(RwLock::new(HashMap::new())),
+                tracker,
             });
             Ok(())
         })
@@ -321,6 +324,13 @@ fn main() {
             commands::downloads::download_cancel,
             commands::downloads::download_remove,
             commands::downloads::download_clear_all,
+            commands::trackers::tracker_set_token_anilist,
+            commands::trackers::tracker_logout_anilist,
+            commands::trackers::tracker_get_user_anilist,
+            commands::trackers::tracker_search_anilist,
+            commands::trackers::tracker_get_media_anilist,
+            commands::trackers::tracker_update_anilist,
+            commands::trackers::tracker_get_skip_times,
         ])
         .run(tauri::generate_context!())
         .expect("error while running AutaKimi Tauri v2 application");
