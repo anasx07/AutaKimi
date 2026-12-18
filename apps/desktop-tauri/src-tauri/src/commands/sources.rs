@@ -96,11 +96,27 @@ pub fn sources_remove_repo(state: State<'_, AppState>, url: String) -> Result<Va
     Ok(json!({ "success": true, "repos": repos }))
 }
 
+/// Catalog files may be a JSON array (`[{...}]`) or an object keyed by id
+/// (`{ "pkg": {...} }`, the AutaKimi ecosystem format). Normalise both.
+fn catalog_items(value: Value) -> Vec<Value> {
+    match value {
+        Value::Array(items) => items,
+        Value::Object(map) => map.into_iter().map(|(_, v)| v).collect(),
+        _ => Vec::new(),
+    }
+}
+
 #[tauri::command]
 pub async fn sources_refresh_all(state: State<'_, AppState>) -> Result<Value, String> {
-    let repos = read_repo_urls(&state);
+    let count = refresh_catalog(&state).await;
+    Ok(json!({ "success": true, "count": count }))
+}
+
+pub async fn refresh_catalog(state: &AppState) -> usize {
+    let repos = read_repo_urls(state);
     let client = state.http.clone();
     let mut catalog: Vec<Value> = Vec::new();
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
 
     for repo_url in repos {
         let manifest = match fetch_manifest(&client, &repo_url).await {
@@ -153,9 +169,18 @@ pub async fn sources_refresh_all(state: State<'_, AppState>) -> Result<Value, St
                 if !file_resp.status().is_success() {
                     continue;
                 }
-                let Ok(mut items) = file_resp.json::<Vec<Value>>().await else {
+                let Ok(raw) = file_resp.json::<Value>().await else {
                     continue;
                 };
+                let mut items = catalog_items(raw);
+                items.retain(|item| {
+                    let id = item
+                        .get("id")
+                        .or_else(|| item.get("pkg"))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or_default();
+                    id.is_empty() || seen.insert(format!("{media_type}:{repo_url}:{id}"))
+                });
 
                 for item in &mut items {
                     if let Some(obj) = item.as_object_mut() {
@@ -183,12 +208,23 @@ pub async fn sources_refresh_all(state: State<'_, AppState>) -> Result<Value, St
         .catalog_cache
         .write()
         .unwrap_or_else(|p| p.into_inner()) = catalog;
+    count
+}
 
-    Ok(json!({ "success": true, "count": count }))
+async fn ensure_catalog_loaded(state: &AppState) {
+    let empty = state
+        .catalog_cache
+        .read()
+        .unwrap_or_else(|p| p.into_inner())
+        .is_empty();
+    if empty && !read_repo_urls(state).is_empty() {
+        refresh_catalog(state).await;
+    }
 }
 
 #[tauri::command]
 pub async fn sources_get_all(state: State<'_, AppState>) -> Result<Vec<Value>, String> {
+    ensure_catalog_loaded(&state).await;
     let cached = state
         .catalog_cache
         .read()
@@ -202,6 +238,7 @@ pub async fn sources_get_catalog_extensions(
     state: State<'_, AppState>,
     lang: Option<String>,
 ) -> Result<Vec<Value>, String> {
+    ensure_catalog_loaded(&state).await;
     let cached = state
         .catalog_cache
         .read()
@@ -371,5 +408,24 @@ pub async fn net_probe_stream(
             ping_ms: start.elapsed().as_millis() as u64,
             error: Some(e.to_string()),
         }),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn catalog_items_accepts_arrays_and_id_keyed_objects() {
+        let arr = catalog_items(json!([{ "id": "a" }, { "id": "b" }]));
+        assert_eq!(arr.len(), 2);
+
+        let obj = catalog_items(json!({
+            "ma.x.en.a": { "id": "ma.x.en.a", "lang": "en" },
+            "ma.x.en.b": { "id": "ma.x.en.b", "lang": "en" }
+        }));
+        assert_eq!(obj.len(), 2);
+
+        assert!(catalog_items(json!("nope")).is_empty());
     }
 }
