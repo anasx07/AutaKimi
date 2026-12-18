@@ -13,7 +13,7 @@ import {
   Download, CheckCircle, Loader2, Bookmark, AlertTriangle,
   ArrowUpDown, Search, X, Check, Link2
 } from 'lucide-react-native'
-import { DataService } from '@renderer/shared/api'
+import { DataService } from '@autakimi/sdk'
 import { resolveExtensionBadge } from '@common/services/repoIdentity'
 import { sortSequencesByNumber } from '@common/utils/chapterSort'
 import { Chapter } from '@common/types'

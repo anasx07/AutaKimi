@@ -4,7 +4,7 @@ import {
   RefreshControl, Alert
 } from 'react-native'
 import { router, useFocusEffect } from 'expo-router'
-import { DataService } from '@renderer/shared/api'
+import { DataService } from '@autakimi/sdk'
 import { Typography, Button } from '@mobile/native/ui'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { Download, Trash2, CheckCircle, AlertCircle, Loader2, ChevronRight } from 'lucide-react-native'

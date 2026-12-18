@@ -18,7 +18,7 @@ import { Image as ExpoImage } from "expo-image";
 import * as FileSystem from "expo-file-system/legacy";
 import { useQuery } from "@tanstack/react-query";
 import { Typography, Button } from "@mobile/native/ui";
-import { DataService } from "@renderer/shared/api";
+import { DataService } from "@autakimi/sdk";
 import { sortSequencesByNumber } from "@common/utils/chapterSort";
 import {
   ArrowLeft,

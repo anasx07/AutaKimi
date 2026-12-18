@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { Typography, Button, Card } from "@mobile/native/ui";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { DataService } from "@renderer/shared/api";
+import { DataService } from "@autakimi/sdk";
 import { getAllReleaseNotesForPlatform } from "@common/config/releaseNotes";
 import { APP_ICON_VARIANTS, DEFAULT_APP_ICON_ID } from "@common/config/appIcons";
 import {

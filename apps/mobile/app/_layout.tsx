@@ -7,7 +7,7 @@ import { cssInterop } from 'nativewind';
 import { StatusBar } from 'expo-status-bar';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { DataService } from '@renderer/shared/api';
+import { DataService, setPlatformApi } from '@autakimi/sdk';
 import {
   getWhatsNewNotes,
   getAllReleaseNotesForPlatform,
@@ -45,9 +45,8 @@ export default function RootLayout() {
   const { isDark, setColorScheme, themeVars, themeClassName, palette } = useAppTheme();
 
   useEffect(() => {
-    // Register MobileApi as the platform bridge so shared DataService
-    // (used by hooks like useInfiniteLibraryItems) works via window.api
-    ;(window as any).api = MobileApi
+    // Register MobileApi as the platform bridge for the shared SDK DataService
+    setPlatformApi(MobileApi);
 
     // Initialize Database and Services
     MobileApi.init().then(async () => {

@@ -6,7 +6,7 @@ import {
 import { Image } from 'expo-image'
 import { LinearGradient } from 'expo-linear-gradient'
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router'
-import { DataService } from '@renderer/shared/api'
+import { DataService } from '@autakimi/sdk'
 import { normalizeManga, isValidMediaCatalogItem } from '@common/utils/mangaNormalizer'
 import { isAnimeExtension } from '@common/utils/mediaType'
 import { resolveExtensionBadge } from '@common/services/repoIdentity'

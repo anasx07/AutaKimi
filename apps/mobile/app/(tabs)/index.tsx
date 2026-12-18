@@ -14,7 +14,7 @@ import { BookOpen, Play, Search, LayoutGrid, List, X, ArrowUpDown } from "lucide
 import { normalizeManga } from "@common/utils/mangaNormalizer";
 import { isAnimeExtension } from "@common/utils/mediaType";
 import { resolveExtensionBadge } from "@common/services/repoIdentity";
-import { DataService } from "@renderer/shared/api";
+import { DataService } from "@autakimi/sdk";
 import { MobileDB } from "../../src/mobile/db.native";
 import { buildImageSource } from "../../src/mobile/cf-cookies";
 import { useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";

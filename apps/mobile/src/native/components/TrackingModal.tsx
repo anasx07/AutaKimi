@@ -12,7 +12,7 @@ import { Image } from "expo-image";
 import { WebView } from "react-native-webview";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Typography, Button } from "../ui";
-import { DataService } from "@renderer/shared/api";
+import { DataService } from "@autakimi/sdk";
 import { ANILIST_OAUTH_URL } from "../../mobile/tracker.native";
 import { useAppTheme } from "../../mobile/theme";
 import type { AniListMedia, AniListUser, Tracker } from "@common/types";

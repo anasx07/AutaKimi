@@ -19,7 +19,7 @@ import {
   AlertCircle,
 } from "lucide-react-native";
 import { Typography, Button, Card, CardContent } from "../src/native/ui";
-import { DataService } from "@renderer/shared/api";
+import { DataService } from "@autakimi/sdk";
 import { keiyoushiService } from "@common";
 import { useColorScheme } from "nativewind";
 import { getRepoMeta } from "@common/services/repoIdentity";
