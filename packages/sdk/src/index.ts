@@ -26,6 +26,7 @@ export * from "./config/releaseNotes";
 export * from "./config/appIcons";
 export * from "./config/announcements";
 export * from "./utils/chapterSort";
+export * from "./utils/urlSecurity";
 export * from "./utils/extensionUpdates";
 export { setPlatformApi, getApi, callIpc } from "./client";
 export {

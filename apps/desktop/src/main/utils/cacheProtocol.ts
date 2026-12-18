@@ -1,4 +1,3 @@
-import net from 'net'
 import path from 'path'
 
 /**
@@ -201,53 +200,8 @@ export function detectImageMimeType(buffer: Buffer | Uint8Array, url?: string): 
   return 'image/jpeg'
 }
 
-export function isPrivateOrLoopbackHost(hostname: string): boolean {
-  if (!hostname) return true
-  const lc = hostname.trim().replace(/^\[|\]$/g, '').toLowerCase()
-  if (!lc) return true
-
-  if (lc === 'localhost' || lc === 'ip6-localhost' || lc === 'ip6-loopback') return true
-
-  if (net.isIP(lc)) {
-    if (net.isIPv4(lc)) {
-      const parts = lc.split('.').map(Number)
-      if (parts.length !== 4 || parts.some((p) => Number.isNaN(p))) return true
-      if (parts[0] === 0) return true
-      if (parts[0] === 10) return true
-      if (parts[0] === 127) return true
-      if (parts[0] === 169 && parts[1] === 254) return true
-      if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true
-      if (parts[0] === 192 && parts[1] === 168) return true
-      if (parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127) return true
-      if (parts[0] === 198 && (parts[1] === 18 || parts[1] === 19)) return true
-      if (parts[0] === 255) return true
-      return false
-    }
-    if (lc === '::' || lc === '::1') return true
-    if (lc.length >= 2 && lc[0] === 'f' && (lc[1] === 'c' || lc[1] === 'd')) return true
-    if (lc.length >= 4) {
-      const prefix4 = lc.slice(0, 4)
-      if (prefix4 >= 'fe80' && prefix4 <= 'febf') return true
-    }
-    if (lc.startsWith('::ffff:')) {
-      return isPrivateOrLoopbackHost(lc.slice(7))
-    }
-    return false
-  }
-
-  if (
-    lc.endsWith('.local') ||
-    lc.endsWith('.internal') ||
-    lc.endsWith('.lan') ||
-    lc.endsWith('.localhost') ||
-    lc.endsWith('.nip.io') ||
-    lc.endsWith('.sslip.io') ||
-    lc.endsWith('.localtest.me')
-  ) {
-    return true
-  }
-  return false
-}
+import { isPrivateOrLoopbackHost } from '@common/utils/urlSecurity'
+export { isPrivateOrLoopbackHost }
 
 export const MULTI_PART_SECOND_LEVEL_TLDS = new Set([
   'co', 'com', 'org', 'net', 'edu', 'gov', 'ac', 'ne', 'or', 'mil'
