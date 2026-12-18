@@ -228,15 +228,15 @@ export function initTauriBridgeIfNeeded(): boolean {
       getByManga: (mangaId: string) => tauriCall<Tracker[]>('db_get_trackers', { mangaId }),
       save: (tracker: Tracker) => tauriCall<void>('db_save_tracker', { tracker }),
       delete: () => Promise.resolve({ ok: true, value: undefined }),
-      authAniList: () => Promise.resolve({ ok: false, error: 'Not yet wired in Tauri shell' }),
-      getUserAniList: () => Promise.resolve({ ok: true, value: null }),
-      setTokenAniList: () => Promise.resolve({ ok: true, value: undefined }),
-      logoutAniList: () => Promise.resolve({ ok: true, value: undefined }),
-      searchAniList: () => Promise.resolve({ ok: true, value: [] }),
-      getMediaAniList: () => Promise.resolve({ ok: true, value: null }),
-      updateAniList: () => Promise.resolve({ ok: false, error: 'Not yet wired in Tauri shell' }),
+      authAniList: () => Promise.resolve({ ok: false, error: 'Use token login in Tauri shell' }),
+      getUserAniList: () => tauriCall('tracker_get_user_anilist'),
+      setTokenAniList: (token: string) => tauriCall<void>('tracker_set_token_anilist', { token }),
+      logoutAniList: () => tauriCall<void>('tracker_logout_anilist'),
+      searchAniList: (args) => tauriCall('tracker_search_anilist', { args }),
+      getMediaAniList: (mediaId: number) => tauriCall('tracker_get_media_anilist', { mediaId }),
+      updateAniList: (args) => tauriCall('tracker_update_anilist', { args }),
       processQueue: () => Promise.resolve({ ok: true, value: undefined }),
-      getSkipTimes: () => Promise.resolve({ ok: true, value: null })
+      getSkipTimes: (args) => tauriCall('tracker_get_skip_times', { args })
     },
     backup: {
       export: () => Promise.resolve({ ok: false, error: 'Not yet wired in Tauri shell' }),
