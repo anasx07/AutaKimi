@@ -15,6 +15,7 @@ tmp
 .expo/
 .idea/
 *.tsbuildinfo
+target/
 critical_info.txt
 autakimi-extensions/
 # AI Agent Guides & Local Instructions
