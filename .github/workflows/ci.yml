@@ -26,8 +26,39 @@ jobs:
       - name: Lint Codebase
         run: npm run lint
 
+      - name: Run Unit Tests (Vitest)
+        run: npm test
+
       - name: Typecheck Desktop & App Packages
         run: npm run typecheck -w apps/desktop
 
       - name: Build Electron Desktop
         run: npm run build -w apps/desktop
+
+  rust:
+    runs-on: ubuntu-22.04
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - name: Cache Cargo Dependencies
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Install Tauri Linux Dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
+
+      - name: Run Rust Tests
+        run: cargo test --workspace
+
+      - name: Run Rust Clippy
+        run: cargo clippy --workspace -- -D warnings
