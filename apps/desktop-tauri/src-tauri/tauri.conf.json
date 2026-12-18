@@ -4,6 +4,7 @@
   "version": "3.0.0-alpha.1",
   "identifier": "ma.autakimi.desktop",
   "build": {
+    "beforeDevCommand": "npm run dev:web",
     "devUrl": "http://localhost:5173",
     "frontendDist": "../../desktop/out/renderer"
   },

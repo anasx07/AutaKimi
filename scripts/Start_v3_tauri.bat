@@ -5,7 +5,7 @@ cd /d "%~dp0\..\apps\desktop-tauri"
 echo ========================================
 echo   AutaKimi v3: Launching Tauri v2 Dev
 echo ========================================
-if not exist node_modules (
+if not exist "..\..\node_modules\@tauri-apps\cli" (
   echo [INFO] Installing Tauri CLI dependencies...
   call npm install
 )

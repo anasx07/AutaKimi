@@ -13,7 +13,7 @@ if errorlevel 1 (
 )
 
 cd /d "%~dp0\..\apps\desktop-tauri"
-if not exist node_modules (
+if not exist "..\..\node_modules\@tauri-apps\cli" (
   echo [INFO] Installing Tauri CLI dependencies...
   call npm install
 )

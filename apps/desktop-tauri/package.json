@@ -5,6 +5,7 @@
   "description": "AutaKimi v3 Desktop Shell powered by Tauri v2 + shared Rust autakimi-core",
   "scripts": {
     "tauri": "tauri",
+    "dev:web": "vite",
     "dev": "tauri dev",
     "build": "tauri build"
   },
