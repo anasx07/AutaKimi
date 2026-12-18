@@ -3,6 +3,7 @@
 mod commands;
 
 use std::collections::HashMap;
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
@@ -20,6 +21,7 @@ pub struct AppState {
     pub catalog_cache: Arc<RwLock<Vec<Value>>>,
     pub proxy_base_url: String,
     pub proxy_state: ProxyState,
+    pub download_cancels: Arc<RwLock<HashMap<String, Arc<AtomicBool>>>>,
 }
 
 #[derive(Deserialize)]
@@ -270,6 +272,7 @@ fn main() {
                 catalog_cache: Arc::new(RwLock::new(Vec::new())),
                 proxy_base_url,
                 proxy_state,
+                download_cancels: Arc::new(RwLock::new(HashMap::new())),
             });
             Ok(())
         })
@@ -314,6 +317,10 @@ fn main() {
             commands::sources::net_probe_stream,
             commands::proxy::proxy_get_base_url,
             commands::proxy::proxy_set_stream_headers,
+            commands::downloads::download_start,
+            commands::downloads::download_cancel,
+            commands::downloads::download_remove,
+            commands::downloads::download_clear_all,
         ])
         .run(tauri::generate_context!())
         .expect("error while running AutaKimi Tauri v2 application");

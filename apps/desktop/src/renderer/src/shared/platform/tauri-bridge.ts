@@ -11,6 +11,7 @@ import type {
 
 interface TauriInternals {
   invoke?: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>
+  transformCallback?: (cb: (event: { payload: unknown }) => void, once?: boolean) => number
 }
 
 function getTauriInternals(): TauriInternals | null {
@@ -33,6 +34,44 @@ async function tauriCall<T>(cmd: string, args?: Record<string, unknown>): Promis
 }
 
 const noopUnsub = (): (() => void) => () => {}
+
+function subscribeTauriEvent<T>(eventName: string, callback: (payload: T) => void): () => void {
+  const internals = getTauriInternals()
+  if (!internals?.invoke || typeof internals.transformCallback !== 'function') {
+    return () => {}
+  }
+
+  let unlistenId: number | null = null
+  let cancelled = false
+  const handlerId = internals.transformCallback((event) => {
+    callback(event.payload as T)
+  })
+
+  void internals
+    .invoke<number>('plugin:event|listen', {
+      event: eventName,
+      target: { kind: 'Any' },
+      handler: handlerId
+    })
+    .then((id) => {
+      if (cancelled) {
+        void internals.invoke?.('plugin:event|unlisten', { event: eventName, eventId: id })
+      } else {
+        unlistenId = id
+      }
+    })
+    .catch(() => {})
+
+  return () => {
+    cancelled = true
+    if (unlistenId !== null) {
+      void internals.invoke?.('plugin:event|unlisten', {
+        event: eventName,
+        eventId: unlistenId
+      })
+    }
+  }
+}
 
 let cachedProxyBaseUrl: string | null = null
 
@@ -141,8 +180,8 @@ export function initTauriBridgeIfNeeded(): boolean {
     },
     openInternalBrowser: () => Promise.resolve({ ok: true, value: undefined }),
     download: {
-      start: () => Promise.resolve({ ok: false, error: 'Not yet wired in Tauri shell' }),
-      cancel: () => Promise.resolve({ ok: true, value: undefined }),
+      start: (args) => tauriCall('download_start', { args }),
+      cancel: (args) => tauriCall<void>('download_cancel', { args }),
       getStatus: () =>
         Promise.resolve({
           ok: true,
@@ -150,8 +189,8 @@ export function initTauriBridgeIfNeeded(): boolean {
         }),
       getMangaDownloads: () => Promise.resolve({ ok: true, value: [] }),
       getAllMangaDownloads: () => Promise.resolve({ ok: true, value: [] }),
-      remove: () => Promise.resolve({ ok: true, value: undefined }),
-      clearAll: () => Promise.resolve({ ok: true, value: undefined })
+      remove: (args) => tauriCall<void>('download_remove', { args }),
+      clearAll: () => tauriCall<void>('download_clear_all')
     },
     window: {
       minimize: () => tauriCall<void>('window_minimize'),
@@ -173,7 +212,7 @@ export function initTauriBridgeIfNeeded(): boolean {
       openInternalBrowser: () => Promise.resolve({ ok: true, value: undefined })
     },
     onAppUpdate: noopUnsub,
-    onDownloadEvent: noopUnsub,
+    onDownloadEvent: (cb) => subscribeTauriEvent('download-event', cb),
     onCfStatus: noopUnsub,
     onCacheInvalidate: noopUnsub,
     installUpdate: () => Promise.resolve({ ok: true, value: undefined }),
