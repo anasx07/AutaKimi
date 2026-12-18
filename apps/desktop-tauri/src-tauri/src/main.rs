@@ -1,17 +1,23 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod commands;
+
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::{Arc, RwLock};
+use std::time::Duration;
 
 use autakimi_core::{
     AutaKimiCore, Chapter, Extension, HistoryEntry, LibraryEntry, ListQueryArgs, ReadingProgress,
     ToggleLibraryResult, Tracker,
 };
 use serde::Deserialize;
+use serde_json::Value;
 use tauri::{Manager, State};
 
-struct AppState {
-    core: Arc<AutaKimiCore>,
+pub struct AppState {
+    pub core: Arc<AutaKimiCore>,
+    pub http: reqwest::Client,
+    pub catalog_cache: Arc<RwLock<Vec<Value>>>,
 }
 
 #[derive(Deserialize)]
@@ -242,8 +248,15 @@ fn main() {
                 .expect("failed to resolve app_cache_dir");
             let core = AutaKimiCore::new(data_dir, cache_dir)
                 .expect("failed to initialize AutaKimiCore");
+            let http = reqwest::Client::builder()
+                .redirect(reqwest::redirect::Policy::none())
+                .timeout(Duration::from_secs(30))
+                .build()
+                .expect("failed to initialize HTTP client");
             app.manage(AppState {
                 core: Arc::new(core),
+                http,
+                catalog_cache: Arc::new(RwLock::new(Vec::new())),
             });
             Ok(())
         })
@@ -275,6 +288,17 @@ fn main() {
             window_restore,
             window_is_maximized,
             window_close,
+            commands::sources::sources_get_repos,
+            commands::sources::sources_add_repo,
+            commands::sources::sources_remove_repo,
+            commands::sources::sources_refresh_all,
+            commands::sources::sources_get_all,
+            commands::sources::sources_get_catalog_extensions,
+            commands::sources::extension_install,
+            commands::sources::extension_execute,
+            commands::sources::net_fetch_text,
+            commands::sources::net_fetch_repo,
+            commands::sources::net_probe_stream,
         ])
         .run(tauri::generate_context!())
         .expect("error while running AutaKimi Tauri v2 application");

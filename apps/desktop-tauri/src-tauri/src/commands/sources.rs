@@ -1,0 +1,375 @@
+use std::time::{Duration, Instant};
+
+use autakimi_core::{
+    execute_extension_js, fetch_manifest, validate_public_url, CatalogIndex, Extension,
+    RuntimeOptions,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use tauri::State;
+use url::Url;
+
+use crate::AppState;
+
+const REPOS_SETTING_KEY: &str = "source_repositories";
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ExecuteExtensionArgs {
+    pub pkg: String,
+    pub code: Option<String>,
+    pub context_args: Option<Value>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProbeStreamArgs {
+    pub url: String,
+    pub headers: Option<std::collections::HashMap<String, String>>,
+    pub timeout_ms: Option<u64>,
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProbeStreamResult {
+    pub alive: bool,
+    pub status: u16,
+    pub ping_ms: u64,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
+}
+
+fn read_repo_urls(state: &AppState) -> Vec<String> {
+    let raw = match state.core.db.get_setting(REPOS_SETTING_KEY) {
+        Ok(Some(v)) => v,
+        _ => return Vec::new(),
+    };
+    serde_json::from_str::<Vec<String>>(&raw).unwrap_or_default()
+}
+
+fn save_repo_urls(state: &AppState, urls: &[String]) -> Result<(), String> {
+    let json_str = serde_json::to_string(urls).map_err(|e| e.to_string())?;
+    state
+        .core
+        .db
+        .set_setting(REPOS_SETTING_KEY, &json_str)
+        .map_err(|e| e.to_string())
+}
+
+fn derive_base_url(manifest_url: &str, manifest_base: Option<&str>) -> String {
+    if let Some(base) = manifest_base.filter(|b| !b.trim().is_empty()) {
+        if base.ends_with('/') {
+            return base.to_string();
+        }
+        return format!("{base}/");
+    }
+    if let Ok(parsed) = Url::parse(manifest_url) {
+        if let Ok(joined) = parsed.join("./") {
+            return joined.to_string();
+        }
+    }
+    manifest_url.to_string()
+}
+
+#[tauri::command]
+pub fn sources_get_repos(state: State<'_, AppState>) -> Result<Vec<String>, String> {
+    Ok(read_repo_urls(&state))
+}
+
+#[tauri::command]
+pub fn sources_add_repo(state: State<'_, AppState>, url: String) -> Result<Value, String> {
+    let validated = validate_public_url(&url).map_err(|e| e.to_string())?;
+    let clean = validated.to_string();
+    let mut repos = read_repo_urls(&state);
+    if !repos.iter().any(|r| r == &clean) {
+        repos.push(clean);
+        save_repo_urls(&state, &repos)?;
+    }
+    Ok(json!({ "success": true, "repos": repos }))
+}
+
+#[tauri::command]
+pub fn sources_remove_repo(state: State<'_, AppState>, url: String) -> Result<Value, String> {
+    let mut repos = read_repo_urls(&state);
+    repos.retain(|r| r != &url);
+    save_repo_urls(&state, &repos)?;
+    Ok(json!({ "success": true, "repos": repos }))
+}
+
+#[tauri::command]
+pub async fn sources_refresh_all(state: State<'_, AppState>) -> Result<Value, String> {
+    let repos = read_repo_urls(&state);
+    let client = state.http.clone();
+    let mut catalog: Vec<Value> = Vec::new();
+
+    for repo_url in repos {
+        let manifest = match fetch_manifest(&client, &repo_url).await {
+            Ok(m) => m,
+            Err(_) => continue,
+        };
+        let base_url = derive_base_url(&repo_url, manifest.base_url.as_deref());
+        let repo_name = manifest.name.clone().unwrap_or_default();
+        let repo_color = manifest.repo_color.clone();
+
+        let Some(catalogs) = manifest.catalogs else {
+            continue;
+        };
+
+        for (media_type, maybe_index_path) in [
+            ("manga", catalogs.manga),
+            ("anime", catalogs.anime),
+        ] {
+            let Some(index_path) = maybe_index_path else {
+                continue;
+            };
+            let index_url = format!("{base_url}{index_path}");
+            let Ok(validated_idx) = validate_public_url(&index_url) else {
+                continue;
+            };
+            let Ok(resp) = client.get(validated_idx).send().await else {
+                continue;
+            };
+            if !resp.status().is_success() {
+                continue;
+            }
+            let Ok(idx_data) = resp.json::<CatalogIndex>().await else {
+                continue;
+            };
+
+            let folder = if media_type == "manga" {
+                "MangaCatalogs"
+            } else {
+                "AnimeCatalogs"
+            };
+
+            for file in idx_data.catalogs {
+                let file_url = format!("{base_url}{folder}/{file}");
+                let Ok(validated_file) = validate_public_url(&file_url) else {
+                    continue;
+                };
+                let Ok(file_resp) = client.get(validated_file).send().await else {
+                    continue;
+                };
+                if !file_resp.status().is_success() {
+                    continue;
+                }
+                let Ok(mut items) = file_resp.json::<Vec<Value>>().await else {
+                    continue;
+                };
+
+                for item in &mut items {
+                    if let Some(obj) = item.as_object_mut() {
+                        obj.entry("type".to_string())
+                            .or_insert_with(|| json!(media_type));
+                        obj.entry("repoUrl".to_string())
+                            .or_insert_with(|| json!(repo_url));
+                        if !repo_name.is_empty() {
+                            obj.entry("repoName".to_string())
+                                .or_insert_with(|| json!(repo_name));
+                        }
+                        if let Some(ref color) = repo_color {
+                            obj.entry("repoColor".to_string())
+                                .or_insert_with(|| json!(color));
+                        }
+                    }
+                }
+                catalog.extend(items);
+            }
+        }
+    }
+
+    let count = catalog.len();
+    *state
+        .catalog_cache
+        .write()
+        .unwrap_or_else(|p| p.into_inner()) = catalog;
+
+    Ok(json!({ "success": true, "count": count }))
+}
+
+#[tauri::command]
+pub async fn sources_get_all(state: State<'_, AppState>) -> Result<Vec<Value>, String> {
+    let cached = state
+        .catalog_cache
+        .read()
+        .unwrap_or_else(|p| p.into_inner())
+        .clone();
+    Ok(cached)
+}
+
+#[tauri::command]
+pub async fn sources_get_catalog_extensions(
+    state: State<'_, AppState>,
+    lang: Option<String>,
+) -> Result<Vec<Value>, String> {
+    let cached = state
+        .catalog_cache
+        .read()
+        .unwrap_or_else(|p| p.into_inner())
+        .clone();
+
+    if let Some(target_lang) = lang.filter(|l| !l.trim().is_empty() && l != "all") {
+        let lc = target_lang.to_ascii_lowercase();
+        let filtered = cached
+            .into_iter()
+            .filter(|item| {
+                item.get("lang")
+                    .and_then(|v| v.as_str())
+                    .map(|l| l.to_ascii_lowercase() == lc)
+                    .unwrap_or(false)
+            })
+            .collect();
+        return Ok(filtered);
+    }
+
+    Ok(cached)
+}
+
+#[tauri::command]
+pub async fn extension_install(
+    state: State<'_, AppState>,
+    ext: Extension,
+    repo_url: Option<String>,
+) -> Result<Value, String> {
+    let mut to_save = ext;
+    if to_save.repo_url.is_none() {
+        to_save.repo_url = repo_url;
+    }
+
+    // If code wasn't embedded in the payload, try fetching from `base_url` or repo js URL
+    if to_save.code.as_deref().unwrap_or("").trim().is_empty() {
+        if let Some(ref repo) = to_save.repo_url {
+            if let Ok(manifest) = fetch_manifest(&state.http, repo).await {
+                let base_url = derive_base_url(repo, manifest.base_url.as_deref());
+                let candidate = format!("{base_url}js/{}.js", to_save.pkg);
+                if let Ok(validated) = validate_public_url(&candidate) {
+                    if let Ok(resp) = state.http.get(validated).send().await {
+                        if resp.status().is_success() {
+                            if let Ok(js) = resp.text().await {
+                                to_save.code = Some(js);
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    state
+        .core
+        .db
+        .add_extension(&to_save)
+        .map_err(|e| e.to_string())?;
+
+    Ok(json!({ "success": true, "extension": to_save }))
+}
+
+#[tauri::command]
+pub async fn extension_execute(
+    state: State<'_, AppState>,
+    args: ExecuteExtensionArgs,
+) -> Result<Value, String> {
+    let stored = state
+        .core
+        .db
+        .get_extension(&args.pkg)
+        .map_err(|e| e.to_string())?;
+
+    let code = args
+        .code
+        .filter(|c| !c.trim().is_empty())
+        .or_else(|| stored.as_ref().and_then(|e| e.code.clone()))
+        .ok_or_else(|| format!("Extension code not found for {}", args.pkg))?;
+
+    let mut allowed_hosts = Vec::new();
+    if let Some(base_url) = stored.as_ref().and_then(|e| e.base_url.as_deref()) {
+        if let Ok(parsed) = Url::parse(base_url) {
+            if let Some(host) = parsed.host_str() {
+                allowed_hosts.push(host.to_string());
+            }
+        }
+    }
+
+    let options = RuntimeOptions {
+        allowed_hosts,
+        ..RuntimeOptions::default()
+    };
+
+    execute_extension_js(code, args.context_args.unwrap_or_else(|| json!({})), options)
+        .await
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn net_fetch_text(state: State<'_, AppState>, url: String) -> Result<String, String> {
+    let validated = validate_public_url(&url).map_err(|e| e.to_string())?;
+    let resp = state
+        .http
+        .get(validated)
+        .send()
+        .await
+        .map_err(|e| e.to_string())?;
+    if !resp.status().is_success() {
+        return Err(format!("HTTP {} fetching {url}", resp.status()));
+    }
+    resp.text().await.map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn net_fetch_repo(state: State<'_, AppState>, url: String) -> Result<Value, String> {
+    let manifest = fetch_manifest(&state.http, &url)
+        .await
+        .map_err(|e| e.to_string())?;
+    serde_json::to_value(manifest).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub async fn net_probe_stream(
+    state: State<'_, AppState>,
+    args: ProbeStreamArgs,
+) -> Result<ProbeStreamResult, String> {
+    let validated = match validate_public_url(&args.url) {
+        Ok(u) => u,
+        Err(e) => {
+            return Ok(ProbeStreamResult {
+                alive: false,
+                status: 0,
+                ping_ms: 0,
+                error: Some(e.to_string()),
+            });
+        }
+    };
+
+    let timeout = Duration::from_millis(args.timeout_ms.unwrap_or(3000).clamp(500, 15_000));
+    let start = Instant::now();
+    let mut req = state.http.head(validated).timeout(timeout);
+
+    if let Some(headers) = args.headers {
+        for (k, v) in headers {
+            if let (Ok(name), Ok(val)) = (
+                reqwest::header::HeaderName::from_bytes(k.as_bytes()),
+                reqwest::header::HeaderValue::from_str(&v),
+            ) {
+                req = req.header(name, val);
+            }
+        }
+    }
+
+    match req.send().await {
+        Ok(resp) => {
+            let status = resp.status().as_u16();
+            Ok(ProbeStreamResult {
+                alive: resp.status().is_success() || status == 206 || status == 302 || status == 405,
+                status,
+                ping_ms: start.elapsed().as_millis() as u64,
+                error: None,
+            })
+        }
+        Err(e) => Ok(ProbeStreamResult {
+            alive: false,
+            status: 0,
+            ping_ms: start.elapsed().as_millis() as u64,
+            error: Some(e.to_string()),
+        }),
+    }
+}

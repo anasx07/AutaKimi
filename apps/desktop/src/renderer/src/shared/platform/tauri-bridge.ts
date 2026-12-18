@@ -45,8 +45,8 @@ export function initTauriBridgeIfNeeded(): boolean {
     version: '3.0.0-alpha.1',
     platform: 'win32',
     init: () => tauriCall<void>('core_init'),
-    fetchRepo: () => Promise.resolve({ ok: false, error: 'Scheduled for next Tauri IPC pass' }),
-    fetchText: () => Promise.resolve({ ok: false, error: 'Scheduled for next Tauri IPC pass' }),
+    fetchRepo: (url: string) => tauriCall('net_fetch_repo', { url }),
+    fetchText: (url: string) => tauriCall<string>('net_fetch_text', { url }),
     detectTheme: () => Promise.resolve({ ok: false, error: 'Scheduled for next Tauri IPC pass' }),
     sync: {
       startServer: () => Promise.resolve({ ok: false, error: 'Not yet wired in Tauri shell' }),
@@ -56,12 +56,13 @@ export function initTauriBridgeIfNeeded(): boolean {
       getPairingPayload: () => Promise.resolve({ ok: false, error: 'Not yet wired in Tauri shell' })
     },
     sources: {
-      getRepos: () => Promise.resolve({ ok: true, value: [] }),
-      addRepo: () => Promise.resolve({ ok: true, value: { success: true } }),
-      removeRepo: () => Promise.resolve({ ok: true, value: { success: true } }),
-      refreshAll: () => Promise.resolve({ ok: true, value: { success: true } }),
-      getAllSources: () => Promise.resolve({ ok: true, value: [] }),
-      getCatalogExtensions: () => Promise.resolve({ ok: true, value: [] }),
+      getRepos: () => tauriCall<string[]>('sources_get_repos'),
+      addRepo: (url: string) => tauriCall('sources_add_repo', { url }),
+      removeRepo: (url: string) => tauriCall('sources_remove_repo', { url }),
+      refreshAll: () => tauriCall('sources_refresh_all'),
+      getAllSources: () => tauriCall('sources_get_all'),
+      getCatalogExtensions: (lang?: string) =>
+        tauriCall('sources_get_catalog_extensions', { lang: lang ?? null }),
       selectDirectory: () => Promise.resolve({ ok: true, value: null })
     },
     plugins: {
@@ -102,10 +103,10 @@ export function initTauriBridgeIfNeeded(): boolean {
     },
     clearCache: () => Promise.resolve({ ok: true, value: { success: true } }),
     clearCookies: () => Promise.resolve({ ok: true, value: { success: true } }),
-    executeExtension: () =>
-      Promise.resolve({ ok: false, error: 'QuickJS bridge pending wiring' }),
+    executeExtension: (args) => tauriCall('extension_execute', { args }),
     cancelExtensionExecution: () => Promise.resolve({ ok: true, value: undefined }),
-    installExtension: () => Promise.resolve({ ok: false, error: 'Not yet wired in Tauri shell' }),
+    installExtension: (ext: Extension, repoUrl: string) =>
+      tauriCall('extension_install', { ext, repoUrl: repoUrl ?? null }),
     openExternal: (url: string) => {
       if (url && (url.startsWith('https://') || url.startsWith('http://'))) {
         window.open(url, '_blank', 'noopener,noreferrer')
@@ -154,7 +155,7 @@ export function initTauriBridgeIfNeeded(): boolean {
     cfBypass: () => Promise.resolve({ ok: false, error: 'Not yet wired in Tauri shell' }),
     cfFetchHtml: () => Promise.resolve({ ok: false, error: 'Not yet wired in Tauri shell' }),
     setStreamHeaders: () => Promise.resolve({ ok: true, value: undefined }),
-    probeStream: () => Promise.resolve({ ok: true, value: { alive: false, status: 0 } }),
+    probeStream: (args) => tauriCall('net_probe_stream', { args }),
     getSystemState: () =>
       Promise.resolve({ ok: true, value: { downloads: {}, sync: { status: 'idle' } } }),
     onSystemStateUpdate: noopUnsub,
