@@ -245,6 +245,35 @@ fn window_close(window: tauri::Window) -> Result<(), String> {
 
 fn main() {
     tauri::Builder::default()
+        .register_asynchronous_uri_scheme_protocol("autakimi-cache", |ctx, request, responder| {
+            let app = ctx.app_handle().clone();
+            let path = request.uri().path().to_string();
+            tauri::async_runtime::spawn(async move {
+                let pkg = path
+                    .strip_prefix("/local-icon/")
+                    .and_then(|p| p.strip_suffix(".png"))
+                    .map(str::to_string);
+                let bytes = match pkg {
+                    Some(pkg) => {
+                        let state = app.state::<AppState>();
+                        commands::sources::load_extension_icon(&state, &pkg).await
+                    }
+                    None => None,
+                };
+                let response = match bytes {
+                    Some(b) => tauri::http::Response::builder()
+                        .status(200)
+                        .header("Content-Type", "image/png")
+                        .header("Cache-Control", "public, max-age=86400")
+                        .header("Access-Control-Allow-Origin", "*")
+                        .body(b),
+                    None => tauri::http::Response::builder().status(404).body(Vec::new()),
+                };
+                if let Ok(resp) = response {
+                    responder.respond(resp);
+                }
+            });
+        })
         .setup(|app| {
             let data_dir = app
                 .path()

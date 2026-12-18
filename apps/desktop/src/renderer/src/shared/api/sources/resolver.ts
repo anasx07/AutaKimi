@@ -45,7 +45,7 @@ export class SandboxRunner implements ISourceAdapter {
     this.baseUrl = resExt?.baseUrl || ''
     this.lang = resExt?.lang || 'all'
     this.nsfw = !!resExt?.nsfw
-    this.icon = resExt?.icon || `autakimi-cache://local-icon/${pkg}.png`
+    this.icon = resExt?.icon || DataService.getExtensionIcon(pkg)
   }
 
   private async executeFeed(activeFeed: string, page: number, extraArgs: any = {}, debouncedSearch?: string): Promise<MangaPage> {
