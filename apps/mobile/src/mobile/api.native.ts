@@ -173,14 +173,6 @@ export const MobileApi: ElectronApi = {
     }
 
     const getTheme = async (extBaseUrl: string): Promise<string> => {
-      if (
-        pkg.includes("mangaswat") ||
-        extBaseUrl.includes("meshmanga") ||
-        extBaseUrl.includes("appswat")
-      ) {
-        return "mangaswat";
-      }
-
       // 1. Try checking catalog source first (fast, offline-capable, and completely reliable)
       const catalogSource = sourceService.getSource(pkg) as any;
       if (catalogSource) {
@@ -318,13 +310,6 @@ export const MobileApi: ElectronApi = {
     if (code && (code.includes("\\r\\n") || code.includes('\\\"'))) {
       console.warn(
         `[MobileApi] Detected corrupted legacy escape characters in extension code for ${pkg}. Forcing regeneration...`,
-      );
-      code = "";
-    }
-
-    if (pkg.includes("mangaswat") && code && !code.includes("appswat")) {
-      console.warn(
-        `[MobileApi] Detected outdated scraper for MangaSwat (${pkg}). Forcing regeneration...`,
       );
       code = "";
     }

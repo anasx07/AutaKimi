@@ -307,22 +307,7 @@ function createWindow(initialIconId?: string): void {
       requestHeaders['sec-ch-ua-platform'] = platformStr
     }
 
-    const url = details.url.toLowerCase()
-    if (
-      url.includes('vidmoly') ||
-      url.includes('lulustream') ||
-      url.includes('morencius') ||
-      url.includes('mp4upload') ||
-      url.includes('sendvid') ||
-      url.includes('uqload') ||
-      url.includes('voe.sx') ||
-      url.includes('mixdrop') ||
-      url.includes('streamtape') ||
-      url.includes('ok.ru') ||
-      url.includes('okcdn.ru') ||
-      url.includes('vkuser.net') ||
-      url.includes('vk.com')
-    ) {
+    if (details.resourceType === 'subFrame' || details.resourceType === 'media') {
       const currentRef = requestHeaders['Referer']
       if (!currentRef || currentRef.includes('localhost') || currentRef.startsWith('file:')) {
         try {

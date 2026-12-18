@@ -131,20 +131,10 @@ export function registerNetworkHandlers() {
           }
 
           if (!reqHeaders['Referer']) {
-            if (lowerUrl.includes('vidmoly') || lowerUrl.includes('staticmoly') || lowerUrl.includes('moly')) {
-              reqHeaders['Referer'] = 'https://vidmoly.to/'
-            } else if (lowerUrl.includes('uqload')) {
-              reqHeaders['Referer'] = 'https://uqload.vc/'
-            } else if (lowerUrl.includes('mp4upload')) {
-              reqHeaders['Referer'] = 'https://www.mp4upload.com/'
-            } else if (lowerUrl.includes('anime4up')) {
-              reqHeaders['Referer'] = 'https://anime4up.quest/'
-            } else {
-              try {
-                const parsed = new URL(url)
-                reqHeaders['Referer'] = `${parsed.protocol}//${parsed.host}/`
-              } catch {}
-            }
+            try {
+              const parsed = new URL(url)
+              reqHeaders['Referer'] = `${parsed.protocol}//${parsed.host}/`
+            } catch {}
           }
 
           let response: Response | null = null

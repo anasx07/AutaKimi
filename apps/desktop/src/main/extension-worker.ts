@@ -9,26 +9,6 @@ import {
   getDomainBaseName
 } from './utils/cacheProtocol'
 
-const ALLOWED_STREAMING_DOMAINS = [
-  'vidmoly.to', 'vidmoly.me', 'vidmoly.net', 'vidmoly.org',
-  'lulustream.com', 'morencius.net', 'morencius.com',
-  'voe.sx', 'voe.to', 'voe-network.net',
-  'streamruby.com', 'earnvids.com',
-  'vidara.org', 'firestream.net',
-  'mixdrop.co', 'mixdrop.to', 'mixdrop.sx', 'mixdrop.ch', 'mixdrop.bz', 'mixdrop.ag',
-  'mega.nz', 'uqload.com', 'uqload.to', 'uqload.io', 'uqload.vc',
-  'sibnet.ru', 'mp4upload.com', 'sendvid.com',
-  'google.com', 'ok.ru', 'vk.com', 'vkvideo.ru',
-  'videa.hu', 'videas.hu', 'yonaplay.net', '4shared.com', 'hgcloud.to',
-  'mediafire.com', 'workupload.com', 'gofile.io',
-  'dood.to', 'dood.watch', 'dood.so', 'dood.pm', 'dood.wf', 'dood.cx', 'dood.sh', 'doodstream.com',
-  'filelions.to', 'filelions.site', 'filelions.live',
-  'streamtape.com', 'streamtape.to', 'streamtape.net',
-  'upstream.to',
-  'streamwish.to', 'streamwish.com',
-  'wp.com', 'googleusercontent.com'
-]
-
 /**
  * Worker thread script for executing extension code in an isolated VM.
  * This worker is persistent and processes jobs via IPC messages.
@@ -447,13 +427,6 @@ function createRawFetch(params: Record<string, any>, taskSignal: AbortSignal) {
         ) {
           isMatch = true
         }
-      }
-
-      // Allow common media / streaming delivery and video host domains
-      if (!isMatch) {
-        isMatch = ALLOWED_STREAMING_DOMAINS.some(
-          (d) => reqHost === d || reqHost.endsWith('.' + d)
-        )
       }
 
       if (!isMatch) {

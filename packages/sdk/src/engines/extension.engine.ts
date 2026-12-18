@@ -50,15 +50,6 @@ export class ExtensionEngine {
         );
         const html = await response.text();
 
-        if (
-          testUrl.includes("meshmanga") ||
-          testUrl.includes("appswat") ||
-          html.includes("Swat Manga") ||
-          html.includes("swatmanga")
-        ) {
-          return "mangaswat";
-        }
-
         // Dynamic detection: Loop through loaded templates and check for their markers
         if (
           templateService.getTemplate("madara") &&
