@@ -16,3 +16,4 @@ tauri = { version = "2", features = [] }
 reqwest.workspace = true
 tokio.workspace = true
 url.workspace = true
+discord-rich-presence.workspace = true

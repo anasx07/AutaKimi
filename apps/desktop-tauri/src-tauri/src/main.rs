@@ -4,7 +4,7 @@ mod commands;
 
 use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
-use std::sync::{Arc, RwLock};
+use std::sync::{Arc, Mutex, RwLock};
 use std::time::Duration;
 
 use autakimi_core::{
@@ -23,6 +23,7 @@ pub struct AppState {
     pub proxy_state: ProxyState,
     pub download_cancels: Arc<RwLock<HashMap<String, Arc<AtomicBool>>>>,
     pub tracker: TrackerClient,
+    pub discord: Arc<Mutex<commands::discord::DiscordRpcState>>,
 }
 
 #[derive(Deserialize)]
@@ -268,6 +269,7 @@ fn main() {
                 .build()
                 .expect("failed to initialize HTTP client");
             let tracker = TrackerClient::new(http.clone());
+            let discord = commands::discord::new_discord_state();
             app.manage(AppState {
                 core: Arc::new(core),
                 http,
@@ -276,6 +278,7 @@ fn main() {
                 proxy_state,
                 download_cancels: Arc::new(RwLock::new(HashMap::new())),
                 tracker,
+                discord,
             });
             Ok(())
         })
@@ -331,6 +334,11 @@ fn main() {
             commands::trackers::tracker_get_media_anilist,
             commands::trackers::tracker_update_anilist,
             commands::trackers::tracker_get_skip_times,
+            commands::cf_bypass::cf_bypass,
+            commands::cf_bypass::cf_fetch_html,
+            commands::discord::discord_set_activity,
+            commands::discord::discord_clear,
+            commands::discord::discord_get_status,
         ])
         .run(tauri::generate_context!())
         .expect("error while running AutaKimi Tauri v2 application");

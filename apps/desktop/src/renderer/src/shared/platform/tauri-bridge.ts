@@ -217,8 +217,8 @@ export function initTauriBridgeIfNeeded(): boolean {
     onCacheInvalidate: noopUnsub,
     installUpdate: () => Promise.resolve({ ok: true, value: undefined }),
     checkForUpdates: () => Promise.resolve({ ok: true, value: { updateAvailable: false } }),
-    cfBypass: () => Promise.resolve({ ok: false, error: 'Not yet wired in Tauri shell' }),
-    cfFetchHtml: () => Promise.resolve({ ok: false, error: 'Not yet wired in Tauri shell' }),
+    cfBypass: (url: string, silent = false) => tauriCall('cf_bypass', { url, silent }),
+    cfFetchHtml: (url: string, silent = false) => tauriCall<string>('cf_fetch_html', { url, silent }),
     setStreamHeaders: (args) => tauriCall<void>('proxy_set_stream_headers', { args }),
     probeStream: (args) => tauriCall('net_probe_stream', { args }),
     getSystemState: () =>
@@ -243,9 +243,9 @@ export function initTauriBridgeIfNeeded(): boolean {
       import: () => Promise.resolve({ ok: false, error: 'Not yet wired in Tauri shell' })
     },
     discord: {
-      setActivity: () => Promise.resolve({ ok: true, value: { enabled: false, connected: false } }),
-      clear: () => Promise.resolve({ ok: true, value: { enabled: false, connected: false } }),
-      getStatus: () => Promise.resolve({ ok: true, value: { enabled: false, connected: false } })
+      setActivity: (input) => tauriCall('discord_set_activity', { input }),
+      clear: () => tauriCall('discord_clear'),
+      getStatus: () => tauriCall('discord_get_status')
     }
   } as unknown as ElectronApi
 
