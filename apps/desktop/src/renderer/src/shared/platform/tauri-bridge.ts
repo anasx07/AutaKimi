@@ -127,11 +127,11 @@ export function initTauriBridgeIfNeeded(): boolean {
       clearAll: () => Promise.resolve({ ok: true, value: undefined })
     },
     window: {
-      minimize: () => Promise.resolve({ ok: true, value: undefined }),
-      maximize: () => Promise.resolve({ ok: true, value: undefined }),
-      restore: () => Promise.resolve({ ok: true, value: undefined }),
-      close: () => Promise.resolve({ ok: true, value: undefined }),
-      isMaximized: () => Promise.resolve({ ok: true, value: false }),
+      minimize: () => tauriCall<void>('window_minimize'),
+      maximize: () => tauriCall<void>('window_maximize'),
+      restore: () => tauriCall<void>('window_restore'),
+      close: () => tauriCall<void>('window_close'),
+      isMaximized: () => tauriCall<boolean>('window_is_maximized'),
       setFullScreen: () => Promise.resolve({ ok: true, value: undefined }),
       isFullScreen: () => Promise.resolve({ ok: true, value: false }),
       onFullScreenChange: noopUnsub,
