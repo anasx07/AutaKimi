@@ -5,6 +5,10 @@ edition.workspace = true
 license.workspace = true
 description = "Shared Rust core engine for AutaKimi (Desktop Tauri v2 + Mobile Expo/UniFFI)"
 
+[features]
+default = ["js-runtime"]
+js-runtime = ["dep:rquickjs", "dep:scraper"]
+
 [dependencies]
 serde.workspace = true
 serde_json.workspace = true
@@ -19,8 +23,8 @@ zip.workspace = true
 sha2.workspace = true
 hex.workspace = true
 uuid.workspace = true
-rquickjs.workspace = true
-scraper.workspace = true
+rquickjs = { workspace = true, optional = true }
+scraper = { workspace = true, optional = true }
 hmac.workspace = true
 
 [dev-dependencies]
