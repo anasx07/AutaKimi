@@ -34,6 +34,23 @@ async function tauriCall<T>(cmd: string, args?: Record<string, unknown>): Promis
 
 const noopUnsub = (): (() => void) => () => {}
 
+let cachedProxyBaseUrl: string | null = null
+
+export function getTauriProxyBaseUrl(): string | null {
+  return cachedProxyBaseUrl
+}
+
+export function buildTauriProxyUrl(
+  kind: 'img' | 'stream',
+  targetUrl: string,
+  referer?: string
+): string | null {
+  if (!cachedProxyBaseUrl || !targetUrl) return null
+  const params = new URLSearchParams({ url: targetUrl })
+  if (referer) params.set('referer', referer)
+  return `${cachedProxyBaseUrl}/${kind}?${params.toString()}`
+}
+
 /**
  * Registers the Tauri v2 IPC bridge when the renderer runs inside the Tauri
  * WebView shell (`window.__TAURI_INTERNALS__`), leaving Electron untouched.
@@ -41,10 +58,19 @@ const noopUnsub = (): (() => void) => () => {}
 export function initTauriBridgeIfNeeded(): boolean {
   if (!getTauriInternals()) return false
 
+  // Warm cached local proxy base URL on startup
+  void tauriCall<string>('proxy_get_base_url').then((res) => {
+    if (res.ok && res.value) cachedProxyBaseUrl = res.value
+  })
+
   const api: ElectronApi = {
     version: '3.0.0-alpha.1',
     platform: 'win32',
-    init: () => tauriCall<void>('core_init'),
+    init: async () => {
+      const res = await tauriCall<string>('proxy_get_base_url')
+      if (res.ok && res.value) cachedProxyBaseUrl = res.value
+      return tauriCall<void>('core_init')
+    },
     fetchRepo: (url: string) => tauriCall('net_fetch_repo', { url }),
     fetchText: (url: string) => tauriCall<string>('net_fetch_text', { url }),
     detectTheme: () => Promise.resolve({ ok: false, error: 'Scheduled for next Tauri IPC pass' }),
@@ -154,7 +180,7 @@ export function initTauriBridgeIfNeeded(): boolean {
     checkForUpdates: () => Promise.resolve({ ok: true, value: { updateAvailable: false } }),
     cfBypass: () => Promise.resolve({ ok: false, error: 'Not yet wired in Tauri shell' }),
     cfFetchHtml: () => Promise.resolve({ ok: false, error: 'Not yet wired in Tauri shell' }),
-    setStreamHeaders: () => Promise.resolve({ ok: true, value: undefined }),
+    setStreamHeaders: (args) => tauriCall<void>('proxy_set_stream_headers', { args }),
     probeStream: (args) => tauriCall('net_probe_stream', { args }),
     getSystemState: () =>
       Promise.resolve({ ok: true, value: { downloads: {}, sync: { status: 'idle' } } }),

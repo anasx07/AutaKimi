@@ -7,8 +7,8 @@ use std::sync::{Arc, RwLock};
 use std::time::Duration;
 
 use autakimi_core::{
-    AutaKimiCore, Chapter, Extension, HistoryEntry, LibraryEntry, ListQueryArgs, ReadingProgress,
-    ToggleLibraryResult, Tracker,
+    AutaKimiCore, Chapter, Extension, HistoryEntry, LibraryEntry, ListQueryArgs, LocalProxyServer,
+    ProxyState, ReadingProgress, ToggleLibraryResult, Tracker,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -18,6 +18,8 @@ pub struct AppState {
     pub core: Arc<AutaKimiCore>,
     pub http: reqwest::Client,
     pub catalog_cache: Arc<RwLock<Vec<Value>>>,
+    pub proxy_base_url: String,
+    pub proxy_state: ProxyState,
 }
 
 #[derive(Deserialize)]
@@ -248,6 +250,15 @@ fn main() {
                 .expect("failed to resolve app_cache_dir");
             let core = AutaKimiCore::new(data_dir, cache_dir)
                 .expect("failed to initialize AutaKimiCore");
+            let downloads_root = core.data_dir.join("downloads");
+            std::fs::create_dir_all(&downloads_root).ok();
+            let proxy_server = tauri::async_runtime::block_on(LocalProxyServer::start(
+                core.cache.clone(),
+                downloads_root,
+            ))
+            .expect("failed to start LocalProxyServer");
+            let proxy_base_url = proxy_server.base_url();
+            let proxy_state = proxy_server.state().clone();
             let http = reqwest::Client::builder()
                 .redirect(reqwest::redirect::Policy::none())
                 .timeout(Duration::from_secs(30))
@@ -257,6 +268,8 @@ fn main() {
                 core: Arc::new(core),
                 http,
                 catalog_cache: Arc::new(RwLock::new(Vec::new())),
+                proxy_base_url,
+                proxy_state,
             });
             Ok(())
         })
@@ -299,6 +312,8 @@ fn main() {
             commands::sources::net_fetch_text,
             commands::sources::net_fetch_repo,
             commands::sources::net_probe_stream,
+            commands::proxy::proxy_get_base_url,
+            commands::proxy::proxy_set_stream_headers,
         ])
         .run(tauri::generate_context!())
         .expect("error while running AutaKimi Tauri v2 application");
