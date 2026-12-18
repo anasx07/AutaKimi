@@ -1,3 +1,4 @@
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use autakimi_core::{
@@ -93,6 +94,12 @@ pub fn sources_remove_repo(state: State<'_, AppState>, url: String) -> Result<Va
     let mut repos = read_repo_urls(&state);
     repos.retain(|r| r != &url);
     save_repo_urls(&state, &repos)?;
+    state
+        .catalog_cache
+        .write()
+        .unwrap_or_else(|p| p.into_inner())
+        .clear();
+    let _ = std::fs::remove_file(catalog_snapshot_path(&state));
     Ok(json!({ "success": true, "repos": repos }))
 }
 
@@ -158,21 +165,21 @@ pub async fn refresh_catalog(state: &AppState) -> usize {
                 "AnimeCatalogs"
             };
 
-            for file in idx_data.catalogs {
+            let sem = Arc::new(tokio::sync::Semaphore::new(CATALOG_FETCH_CONCURRENCY));
+            let mut set = tokio::task::JoinSet::new();
+            for (idx, file) in idx_data.catalogs.into_iter().enumerate() {
                 let file_url = format!("{base_url}{folder}/{file}");
-                let Ok(validated_file) = validate_public_url(&file_url) else {
-                    continue;
-                };
-                let Ok(file_resp) = client.get(validated_file).send().await else {
-                    continue;
-                };
-                if !file_resp.status().is_success() {
-                    continue;
+                set.spawn(fetch_catalog_file(client.clone(), sem.clone(), idx, file_url));
+            }
+            let mut results: Vec<(usize, Vec<Value>)> = Vec::new();
+            while let Some(joined) = set.join_next().await {
+                if let Ok(Some(res)) = joined {
+                    results.push(res);
                 }
-                let Ok(raw) = file_resp.json::<Value>().await else {
-                    continue;
-                };
-                let mut items = catalog_items(raw);
+            }
+            results.sort_by_key(|(idx, _)| *idx);
+
+            for (_, mut items) in results {
                 items.retain(|item| {
                     let id = item
                         .get("id")
@@ -204,6 +211,7 @@ pub async fn refresh_catalog(state: &AppState) -> usize {
     }
 
     let count = catalog.len();
+    save_catalog_snapshot(state, &catalog);
     *state
         .catalog_cache
         .write()
@@ -211,15 +219,75 @@ pub async fn refresh_catalog(state: &AppState) -> usize {
     count
 }
 
-async fn ensure_catalog_loaded(state: &AppState) {
-    let empty = state
-        .catalog_cache
-        .read()
-        .unwrap_or_else(|p| p.into_inner())
-        .is_empty();
-    if empty && !read_repo_urls(state).is_empty() {
-        refresh_catalog(state).await;
+const CATALOG_FETCH_CONCURRENCY: usize = 8;
+const CATALOG_SNAPSHOT_TTL: Duration = Duration::from_secs(6 * 60 * 60);
+
+async fn fetch_catalog_file(
+    client: reqwest::Client,
+    sem: Arc<tokio::sync::Semaphore>,
+    idx: usize,
+    url: String,
+) -> Option<(usize, Vec<Value>)> {
+    let _permit = sem.acquire_owned().await.ok()?;
+    let validated = validate_public_url(&url).ok()?;
+    let resp = client.get(validated).send().await.ok()?;
+    if !resp.status().is_success() {
+        return None;
     }
+    let raw = resp.json::<Value>().await.ok()?;
+    Some((idx, catalog_items(raw)))
+}
+
+fn catalog_snapshot_path(state: &AppState) -> std::path::PathBuf {
+    state.core.cache_dir.join("catalog-snapshot.json")
+}
+
+fn save_catalog_snapshot(state: &AppState, catalog: &[Value]) {
+    if catalog.is_empty() {
+        return;
+    }
+    let _ = std::fs::create_dir_all(&state.core.cache_dir);
+    if let Ok(json_str) = serde_json::to_vec(catalog) {
+        let _ = std::fs::write(catalog_snapshot_path(state), json_str);
+    }
+}
+
+/// Loads a fresh-enough on-disk catalog snapshot (instant startup).
+fn load_catalog_snapshot(state: &AppState) -> Option<Vec<Value>> {
+    let path = catalog_snapshot_path(state);
+    let age = std::fs::metadata(&path).ok()?.modified().ok()?.elapsed().ok()?;
+    if age > CATALOG_SNAPSHOT_TTL {
+        return None;
+    }
+    let items: Vec<Value> = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
+    (!items.is_empty()).then_some(items)
+}
+
+static CATALOG_LOAD_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+async fn ensure_catalog_loaded(state: &AppState) {
+    let is_empty = |s: &AppState| {
+        s.catalog_cache
+            .read()
+            .unwrap_or_else(|p| p.into_inner())
+            .is_empty()
+    };
+    if !is_empty(state) || read_repo_urls(state).is_empty() {
+        return;
+    }
+    // Single-flight: concurrent callers (manga/anime/sources) wait for one refresh.
+    let _guard = CATALOG_LOAD_LOCK.lock().await;
+    if !is_empty(state) {
+        return;
+    }
+    if let Some(snapshot) = load_catalog_snapshot(state) {
+        *state
+            .catalog_cache
+            .write()
+            .unwrap_or_else(|p| p.into_inner()) = snapshot;
+        return;
+    }
+    refresh_catalog(state).await;
 }
 
 #[tauri::command]
