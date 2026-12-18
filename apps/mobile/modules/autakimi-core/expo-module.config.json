@@ -1,0 +1,9 @@
+{
+  "platforms": ["android", "ios"],
+  "android": {
+    "modules": ["ma.autakimi.core.AutaKimiCoreModule"]
+  },
+  "ios": {
+    "modules": ["AutaKimiCoreModule"]
+  }
+}

@@ -1,0 +1,16 @@
+[package]
+name = "autakimi-uniffi"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "UniFFI bindings exposing autakimi-core to Android (Kotlin) and iOS (Swift)"
+
+[lib]
+crate-type = ["cdylib", "staticlib", "rlib"]
+name = "autakimi_uniffi"
+
+[dependencies]
+autakimi-core = { path = "../autakimi-core" }
+serde_json.workspace = true
+thiserror.workspace = true
+uniffi = { version = "0.28" }
