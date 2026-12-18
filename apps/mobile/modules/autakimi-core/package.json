@@ -1,0 +1,7 @@
+{
+  "name": "autakimi-core-native",
+  "version": "3.0.0-alpha.1",
+  "private": true,
+  "description": "Local Expo Native Module bridging Android (Kotlin) & iOS (Swift) to crates/autakimi-uniffi",
+  "main": "./src/index.ts"
+}
