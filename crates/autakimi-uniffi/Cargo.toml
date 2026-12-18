@@ -9,8 +9,17 @@ description = "UniFFI bindings exposing autakimi-core to Android (Kotlin) and iO
 crate-type = ["cdylib", "staticlib", "rlib"]
 name = "autakimi_uniffi"
 
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi_bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+default = []
+bindgen = ["uniffi/cli"]
+
 [dependencies]
-autakimi-core = { path = "../autakimi-core" }
+autakimi-core = { path = "../autakimi-core", default-features = false }
 serde_json.workspace = true
 thiserror.workspace = true
 uniffi = { version = "0.28" }

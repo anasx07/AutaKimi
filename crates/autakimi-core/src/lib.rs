@@ -6,6 +6,7 @@ pub mod error;
 pub mod models;
 pub mod proxy;
 pub mod repos;
+#[cfg(feature = "js-runtime")]
 pub mod runtime;
 pub mod security;
 pub mod sync;
@@ -24,6 +25,7 @@ pub use error::{CoreError, CoreResult};
 pub use models::*;
 pub use proxy::{LocalProxyServer, ProxyState};
 pub use repos::{compare_versions, fetch_manifest, CatalogIndex, RepositoryManifest};
+#[cfg(feature = "js-runtime")]
 pub use runtime::{execute_extension_js, RuntimeOptions};
 pub use security::ssrf::{is_private_or_loopback_host, validate_public_url};
 pub use sync::{

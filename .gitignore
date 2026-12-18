@@ -16,6 +16,7 @@ tmp
 .idea/
 *.tsbuildinfo
 target/
+apps/mobile/modules/autakimi-core/android/src/main/jniLibs/
 critical_info.txt
 autakimi-extensions/
 # AI Agent Guides & Local Instructions
