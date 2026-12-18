@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod commands;
+mod migration;
 
 use std::collections::HashMap;
 use std::sync::atomic::AtomicBool;
@@ -252,6 +253,12 @@ fn main() {
                 .path()
                 .app_cache_dir()
                 .expect("failed to resolve app_cache_dir");
+            if let Some(imported_from) = migration::import_legacy_electron_db_if_needed(&data_dir) {
+                println!(
+                    "[AutaKimi v3] Imported legacy v2.5 database from {}",
+                    imported_from.display()
+                );
+            }
             let core = AutaKimiCore::new(data_dir, cache_dir)
                 .expect("failed to initialize AutaKimiCore");
             let downloads_root = core.data_dir.join("downloads");
