@@ -24,7 +24,6 @@ config.resolver.extraNodeModules = {
   ...config.resolver.extraNodeModules,
   '@autakimi/sdk': path.resolve(workspaceRoot, 'packages/sdk/src'),
   '@common': path.resolve(workspaceRoot, 'packages/sdk/src'),
-  '@renderer': path.resolve(workspaceRoot, 'apps/desktop/src/renderer/src'),
 };
 
 // Redirect all cheerio imports to the browser-compatible entry

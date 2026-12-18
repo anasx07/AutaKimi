@@ -11,12 +11,12 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import { router, Stack, useFocusEffect } from "expo-router";
-import { DataService } from "@renderer/shared/api";
+import { DataService } from "@autakimi/sdk";
 import {
   computeAvailableUpdates,
   findInstalledMatch,
   resolveInstallPayload,
-} from "@renderer/entities/extension/lib/updates";
+} from "@autakimi/sdk";
 import {
   extractBasePkg,
   getRepoMeta,

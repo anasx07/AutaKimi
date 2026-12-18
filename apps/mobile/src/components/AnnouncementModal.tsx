@@ -13,7 +13,7 @@ import type {
   AnnouncementKind,
   ResolvedAnnouncement,
 } from "@common/config/announcements";
-import { DataService } from "@renderer/shared/api";
+import { DataService } from "@autakimi/sdk";
 import { Typography, Button } from "../native/ui";
 import { useAppTheme } from "../mobile/theme";
 

@@ -8,7 +8,7 @@ import {
 import { SafeAreaView } from "react-native-safe-area-context";
 import { router, Stack } from "expo-router";
 import { Typography, Card } from "@mobile/native/ui";
-import { DataService } from "@renderer/shared/api";
+import { DataService } from "@autakimi/sdk";
 import {
   ArrowLeft,
   Flame,

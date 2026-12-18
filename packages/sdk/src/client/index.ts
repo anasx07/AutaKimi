@@ -5,9 +5,18 @@ import { ElectronApi, IpcResult } from '../types/ipc'
  * Provides a unified, type-safe API client for Desktop (Electron) and Mobile (Expo React Native).
  */
 
+let registeredPlatformApi: ElectronApi | null = null
+
+export const setPlatformApi = (api: ElectronApi | null): void => {
+  registeredPlatformApi = api
+}
+
 export const getApi = (): ElectronApi => {
-  if (typeof window !== 'undefined' && (window as any).api) {
-    return (window as any).api
+  if (registeredPlatformApi) {
+    return registeredPlatformApi
+  }
+  if (typeof window !== 'undefined' && (window as { api?: ElectronApi }).api) {
+    return (window as { api?: ElectronApi }).api!
   }
   return new Proxy({} as ElectronApi, {
     get(_, prop) {

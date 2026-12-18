@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
-import { DataService } from "@renderer/shared/api";
+import { DataService } from "@autakimi/sdk";
 import { isAnimeExtension } from "@common/utils/mediaType";
 import { resolveExtensionBadge } from "@common/services/repoIdentity";
 import { buildImageSource } from "../../src/mobile/cf-cookies";

@@ -33,7 +33,7 @@ import {
   Download,
   Loader2,
 } from "lucide-react-native";
-import { DataService } from "@renderer/shared/api";
+import { DataService } from "@autakimi/sdk";
 import { resolveExtensionBadge } from "@common/services/repoIdentity";
 import { sortSequencesByNumber } from "@common/utils/chapterSort";
 import {

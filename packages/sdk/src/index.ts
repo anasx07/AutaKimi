@@ -26,3 +26,22 @@ export * from "./config/releaseNotes";
 export * from "./config/appIcons";
 export * from "./config/announcements";
 export * from "./utils/chapterSort";
+export * from "./utils/extensionUpdates";
+export { setPlatformApi, getApi, callIpc } from "./client";
+export {
+  DataService,
+  DatabaseService,
+  NetworkBridge,
+  BypassService,
+  setBypassStatusListener,
+  ExtensionService,
+  DownloadService,
+  WindowService,
+  SystemService,
+  SourceService,
+  PluginService,
+  SyncService,
+  TrackerService,
+  BackupService,
+  DiscordService
+} from "./client/data.service";

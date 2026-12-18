@@ -5,7 +5,7 @@ import type {
   PlatformReleaseNotes,
   ReleaseNoteKind,
 } from "@common/config/releaseNotes";
-import { DataService } from "@renderer/shared/api";
+import { DataService } from "@autakimi/sdk";
 import { Typography, Button } from "../native/ui";
 import { useAppTheme } from "../mobile/theme";
 
