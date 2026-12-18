@@ -1,0 +1,19 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/autakimi-core",
+]
+
+[workspace.package]
+version = "3.0.0-alpha.1"
+edition = "2021"
+license = "MIT"
+authors = ["AutaKimi Contributors"]
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+thiserror = "2"
+rusqlite = { version = "0.32", features = ["bundled"] }
+url = "2"
+chrono = { version = "0.4", features = ["serde"] }

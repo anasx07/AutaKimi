@@ -1,0 +1,247 @@
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use std::collections::HashMap;
+use std::sync::Arc;
+
+use autakimi_core::{
+    AutaKimiCore, Chapter, Extension, HistoryEntry, LibraryEntry, ListQueryArgs, ReadingProgress,
+    ToggleLibraryResult, Tracker,
+};
+use serde::Deserialize;
+use tauri::{Manager, State};
+
+struct AppState {
+    core: Arc<AutaKimiCore>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateProgressArgs {
+    manga_id: String,
+    chapter_id: String,
+    is_read: bool,
+    #[serde(default)]
+    last_page: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct UpdateProgressBatchArgs {
+    manga_id: String,
+    chapter_ids: Vec<String>,
+    is_read: bool,
+    #[serde(default)]
+    last_page: i64,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct SaveChaptersArgs {
+    manga_id: String,
+    chapters: Vec<Chapter>,
+}
+
+fn map_err(e: autakimi_core::CoreError) -> String {
+    e.to_string()
+}
+
+#[tauri::command]
+fn core_init(state: State<'_, AppState>) -> Result<(), String> {
+    state.core.db.run_light_maintenance().map_err(map_err)
+}
+
+#[tauri::command]
+fn db_get_extensions(state: State<'_, AppState>) -> Result<Vec<Extension>, String> {
+    state.core.db.get_extensions().map_err(map_err)
+}
+
+#[tauri::command]
+fn db_get_extension(state: State<'_, AppState>, pkg: String) -> Result<Option<Extension>, String> {
+    state.core.db.get_extension(&pkg).map_err(map_err)
+}
+
+#[tauri::command]
+fn db_add_extension(state: State<'_, AppState>, ext: Extension) -> Result<(), String> {
+    state.core.db.add_extension(&ext).map_err(map_err)
+}
+
+#[tauri::command]
+fn db_remove_extension(state: State<'_, AppState>, pkg: String) -> Result<(), String> {
+    state.core.db.remove_extension(&pkg).map_err(map_err)
+}
+
+#[tauri::command]
+fn db_get_library(
+    state: State<'_, AppState>,
+    args: ListQueryArgs,
+) -> Result<Vec<LibraryEntry>, String> {
+    state.core.db.get_library(&args).map_err(map_err)
+}
+
+#[tauri::command]
+fn db_toggle_library(
+    state: State<'_, AppState>,
+    entry: LibraryEntry,
+) -> Result<ToggleLibraryResult, String> {
+    state.core.db.toggle_library(&entry).map_err(map_err)
+}
+
+#[tauri::command]
+fn db_clear_library(
+    state: State<'_, AppState>,
+    media_type: Option<String>,
+) -> Result<(), String> {
+    state
+        .core
+        .db
+        .clear_library(media_type.as_deref())
+        .map_err(map_err)
+}
+
+#[tauri::command]
+fn db_get_setting(state: State<'_, AppState>, key: String) -> Result<Option<String>, String> {
+    state.core.db.get_setting(&key).map_err(map_err)
+}
+
+#[tauri::command]
+fn db_get_settings(state: State<'_, AppState>) -> Result<HashMap<String, String>, String> {
+    state.core.db.get_settings().map_err(map_err)
+}
+
+#[tauri::command]
+fn db_set_setting(state: State<'_, AppState>, key: String, value: String) -> Result<(), String> {
+    state.core.db.set_setting(&key, &value).map_err(map_err)
+}
+
+#[tauri::command]
+fn db_get_progress(
+    state: State<'_, AppState>,
+    manga_id: String,
+) -> Result<Vec<ReadingProgress>, String> {
+    state.core.db.get_progress(&manga_id).map_err(map_err)
+}
+
+#[tauri::command]
+fn db_update_progress(state: State<'_, AppState>, data: UpdateProgressArgs) -> Result<(), String> {
+    state
+        .core
+        .db
+        .update_progress(&data.manga_id, &data.chapter_id, data.is_read, data.last_page)
+        .map_err(map_err)
+}
+
+#[tauri::command]
+fn db_update_progress_batch(
+    state: State<'_, AppState>,
+    data: UpdateProgressBatchArgs,
+) -> Result<(), String> {
+    state
+        .core
+        .db
+        .update_progress_batch(&data.manga_id, &data.chapter_ids, data.is_read, data.last_page)
+        .map_err(map_err)
+}
+
+#[tauri::command]
+fn db_get_chapters(state: State<'_, AppState>, manga_id: String) -> Result<Vec<Chapter>, String> {
+    state.core.db.get_chapters(&manga_id).map_err(map_err)
+}
+
+#[tauri::command]
+fn db_save_chapters(state: State<'_, AppState>, args: SaveChaptersArgs) -> Result<(), String> {
+    state
+        .core
+        .db
+        .save_chapters(&args.manga_id, &args.chapters)
+        .map_err(map_err)
+}
+
+#[tauri::command]
+fn db_get_history(
+    state: State<'_, AppState>,
+    args: ListQueryArgs,
+) -> Result<Vec<HistoryEntry>, String> {
+    state.core.db.get_history(&args).map_err(map_err)
+}
+
+#[tauri::command]
+fn db_add_history(state: State<'_, AppState>, entry: HistoryEntry) -> Result<i64, String> {
+    state.core.db.add_history(&entry).map_err(map_err)
+}
+
+#[tauri::command]
+fn db_delete_history_entry(state: State<'_, AppState>, id: i64) -> Result<(), String> {
+    state.core.db.delete_history_entry(id).map_err(map_err)
+}
+
+#[tauri::command]
+fn db_clear_history(
+    state: State<'_, AppState>,
+    media_type: Option<String>,
+) -> Result<(), String> {
+    state
+        .core
+        .db
+        .clear_history(media_type.as_deref())
+        .map_err(map_err)
+}
+
+#[tauri::command]
+fn db_get_trackers(state: State<'_, AppState>, manga_id: String) -> Result<Vec<Tracker>, String> {
+    state
+        .core
+        .db
+        .get_trackers_by_manga(&manga_id)
+        .map_err(map_err)
+}
+
+#[tauri::command]
+fn db_save_tracker(state: State<'_, AppState>, tracker: Tracker) -> Result<(), String> {
+    state.core.db.save_tracker(&tracker).map_err(map_err)
+}
+
+fn main() {
+    tauri::Builder::default()
+        .setup(|app| {
+            let data_dir = app
+                .path()
+                .app_data_dir()
+                .expect("failed to resolve app_data_dir");
+            let cache_dir = app
+                .path()
+                .app_cache_dir()
+                .expect("failed to resolve app_cache_dir");
+            let core = AutaKimiCore::new(data_dir, cache_dir)
+                .expect("failed to initialize AutaKimiCore");
+            app.manage(AppState {
+                core: Arc::new(core),
+            });
+            Ok(())
+        })
+        .invoke_handler(tauri::generate_handler![
+            core_init,
+            db_get_extensions,
+            db_get_extension,
+            db_add_extension,
+            db_remove_extension,
+            db_get_library,
+            db_toggle_library,
+            db_clear_library,
+            db_get_setting,
+            db_get_settings,
+            db_set_setting,
+            db_get_progress,
+            db_update_progress,
+            db_update_progress_batch,
+            db_get_chapters,
+            db_save_chapters,
+            db_get_history,
+            db_add_history,
+            db_delete_history_entry,
+            db_clear_history,
+            db_get_trackers,
+            db_save_tracker,
+        ])
+        .run(tauri::generate_context!())
+        .expect("error while running AutaKimi Tauri v2 application");
+}

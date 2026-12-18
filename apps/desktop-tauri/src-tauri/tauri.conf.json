@@ -1,0 +1,33 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "AutaKimi",
+  "version": "3.0.0-alpha.1",
+  "identifier": "ma.autakimi.desktop",
+  "build": {
+    "devUrl": "http://localhost:5173",
+    "frontendDist": "../../desktop/out/renderer"
+  },
+  "app": {
+    "windows": [
+      {
+        "title": "AutaKimi",
+        "width": 1280,
+        "height": 800,
+        "minWidth": 900,
+        "minHeight": 600,
+        "resizable": true,
+        "fullscreen": false
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' https: http: data: blob:; media-src 'self' https: http: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": [
+      "../../desktop/build/icon.ico"
+    ]
+  }
+}
