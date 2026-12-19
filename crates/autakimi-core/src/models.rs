@@ -1,4 +1,17 @@
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
+
+fn deserialize_opt_string_or_number<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
+where
+    D: Deserializer<'de>,
+{
+    let val: Option<serde_json::Value> = Option::deserialize(deserializer)?;
+    Ok(match val {
+        None | Some(serde_json::Value::Null) => None,
+        Some(serde_json::Value::String(s)) => Some(s),
+        Some(serde_json::Value::Number(n)) => Some(n.to_string()),
+        Some(other) => Some(other.to_string()),
+    })
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -36,9 +49,13 @@ pub struct LibraryEntry {
     pub cover_url: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub status: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_opt_string_or_number",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub metadata: Option<String>,
-    #[serde(rename = "type")]
+    #[serde(rename = "type", default = "default_manga_type")]
     pub media_type: String,
 }
 
@@ -68,6 +85,7 @@ pub struct HistoryEntry {
     pub chapter_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub chapter_title: Option<String>,
+    #[serde(default)]
     pub started_at: String,
     #[serde(default)]
     pub duration_seconds: i64,
@@ -84,13 +102,22 @@ fn default_manga_type() -> String {
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
 pub struct Chapter {
+    #[serde(default)]
     pub manga_id: String,
     pub id: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_opt_string_or_number",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub number: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_opt_string_or_number",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub date: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub scanlator: Option<String>,
@@ -175,4 +202,29 @@ pub struct ListQueryArgs {
 #[serde(rename_all = "camelCase")]
 pub struct ToggleLibraryResult {
     pub added: bool,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn chapter_deserializes_numeric_number_and_missing_manga_id() {
+        let ch: Chapter = serde_json::from_value(serde_json::json!({
+            "id": "ep-1",
+            "title": "Episode 1",
+            "url": "https://example.com/ep/1",
+            "number": 1
+        }))
+        .unwrap();
+        assert_eq!(ch.manga_id, "");
+        assert_eq!(ch.number.as_deref(), Some("1"));
+
+        let ch_float: Chapter = serde_json::from_value(serde_json::json!({
+            "id": "ep-1.5",
+            "number": 12.5
+        }))
+        .unwrap();
+        assert_eq!(ch_float.number.as_deref(), Some("12.5"));
+    }
 }
