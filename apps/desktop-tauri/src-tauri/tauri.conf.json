@@ -5,6 +5,7 @@
   "identifier": "ma.autakimi.desktop",
   "build": {
     "beforeDevCommand": "npm run dev:web",
+    "beforeBuildCommand": "npm run build:web",
     "devUrl": "http://localhost:5173",
     "frontendDist": "../../desktop/out/renderer"
   },
