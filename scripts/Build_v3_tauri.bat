@@ -20,10 +20,10 @@ if errorlevel 1 (
 
 set "NSIS_DIR=%~dp0\..\target\release\bundle\nsis"
 for %%F in ("%NSIS_DIR%\AutaKimi_*_x64-setup.exe") do (
-  copy /Y "%%F" "%NSIS_DIR%\AutaKimi.exe" >nul
+  copy /Y "%%F" "%NSIS_DIR%\AutaKimi-Desktop-Windows-x64.exe" >nul
 )
 
 echo.
 echo [OK] Tauri release installer ready:
-echo      target\release\bundle\nsis\AutaKimi.exe
+echo      target\release\bundle\nsis\AutaKimi-Desktop-Windows-x64.exe
 pause

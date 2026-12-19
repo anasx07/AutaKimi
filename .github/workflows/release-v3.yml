@@ -12,17 +12,27 @@ permissions:
   contents: read
 
 jobs:
-  build-tauri:
-    permissions:
-      contents: write
+  build:
     strategy:
       fail-fast: false
       matrix:
         include:
           - os: windows-latest
+            bundles: nsis
+            bundle_dir: nsis
+            artifacts: "AutaKimi_*_x64-setup.exe=AutaKimi-Desktop-Windows-x64.exe"
           - os: ubuntu-22.04
+            bundles: "appimage,deb"
+            bundle_dir: ""
+            artifacts: "appimage/AutaKimi_*_amd64.AppImage=AutaKimi-Desktop-Linux-x64.AppImage;deb/AutaKimi_*_amd64.deb=AutaKimi-Desktop-Ubuntu-x64.deb"
           - os: macos-latest
+            bundles: dmg
+            bundle_dir: dmg
+            artifacts: "AutaKimi_*_aarch64.dmg=AutaKimi-Desktop-macOS-ARM64.dmg"
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -47,23 +57,75 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
 
-      - name: Install frontend dependencies & build renderer
-        run: |
-          npm ci
-          npm run build:desktop
+      - name: Install frontend dependencies
+        run: npm ci
 
       - name: Run Rust tests & clippy
         run: |
           cargo test --workspace
           cargo clippy --workspace -- -D warnings
 
-      - name: Build Tauri bundle
-        uses: tauri-apps/tauri-action@v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      - name: Build Tauri bundle (Vite frontend runs via beforeBuildCommand)
+        working-directory: apps/desktop-tauri
+        run: npm run build -- --bundles ${{ matrix.bundles }}
+
+      - name: Rename artifacts (AutaKimi-Desktop-<OS>-<Arch>.<ext>)
+        run: |
+          mkdir -p dist-release
+          BUNDLE_ROOT="target/release/bundle"
+          IFS=';' read -ra PAIRS <<< "${{ matrix.artifacts }}"
+          for pair in "${PAIRS[@]}"; do
+            src_pattern="${pair%%=*}"
+            dest_name="${pair##*=}"
+            if [ -n "${{ matrix.bundle_dir }}" ]; then
+              src_glob="$BUNDLE_ROOT/${{ matrix.bundle_dir }}/$src_pattern"
+            else
+              src_glob="$BUNDLE_ROOT/$src_pattern"
+            fi
+            src_file=$(ls $src_glob 2>/dev/null | head -n 1)
+            if [ -z "$src_file" ]; then
+              echo "::error::No bundle found for pattern $src_glob"
+              exit 1
+            fi
+            cp "$src_file" "dist-release/$dest_name"
+            echo "Prepared dist-release/$dest_name"
+          done
+
+      - name: Upload build artifacts
+        uses: actions/upload-artifact@v4
         with:
-          projectPath: apps/desktop-tauri
-          tagName: ${{ inputs.tag }}
-          releaseName: "AutaKimi ${{ inputs.tag }}"
-          releaseDraft: true
-          prerelease: true
+          name: autakimi-${{ matrix.os }}
+          path: dist-release/*
+          if-no-files-found: error
+
+  publish:
+    needs: build
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Create or update draft release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          ls -la release-assets
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            gh release upload "$TAG" release-assets/* --repo "$REPO" --clobber
+          else
+            gh release create "$TAG" release-assets/* \
+              --repo "$REPO" \
+              --target "${{ github.sha }}" \
+              --title "AutaKimi $TAG" \
+              --draft \
+              --prerelease \
+              --generate-notes
+          fi

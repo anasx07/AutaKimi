@@ -31,6 +31,8 @@
     "active": true,
     "targets": ["nsis"],
     "icon": [
+      "../../desktop/build/icon.png",
+      "../../desktop/build/icon.icns",
       "../../desktop/build/icon.ico"
     ],
     "windows": {
