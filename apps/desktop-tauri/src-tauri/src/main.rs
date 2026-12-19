@@ -26,6 +26,7 @@ pub struct AppState {
     pub download_cancels: Arc<RwLock<HashMap<String, Arc<AtomicBool>>>>,
     pub tracker: TrackerClient,
     pub discord: Arc<Mutex<commands::discord::DiscordRpcState>>,
+    pub sync: Arc<Mutex<commands::sync::SyncServerState>>,
 }
 
 #[derive(Deserialize)]
@@ -377,6 +378,7 @@ fn main() {
                 .expect("failed to initialize HTTP client");
             let tracker = TrackerClient::new(http.clone());
             let discord = commands::discord::new_discord_state();
+            let sync = commands::sync::new_sync_state();
             app.manage(AppState {
                 core: core.clone(),
                 http,
@@ -386,6 +388,7 @@ fn main() {
                 download_cancels: Arc::new(RwLock::new(HashMap::new())),
                 tracker,
                 discord,
+                sync,
             });
             if let Some(main_win) = app.get_webview_window("main") {
                 window_state::restore_window(&main_win, &data_dir);
@@ -468,6 +471,11 @@ fn main() {
             commands::discord::discord_set_activity,
             commands::discord::discord_clear,
             commands::discord::discord_get_status,
+            commands::sync::sync_start_server,
+            commands::sync::sync_stop_server,
+            commands::sync::sync_get_status,
+            commands::sync::sync_get_pairing_payload,
+            commands::updater::updater_check_for_updates,
         ])
         .run(tauri::generate_context!())
         .expect("error while running AutaKimi Tauri v2 application");

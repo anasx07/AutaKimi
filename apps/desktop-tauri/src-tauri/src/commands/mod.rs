@@ -4,4 +4,6 @@ pub mod discord;
 pub mod downloads;
 pub mod proxy;
 pub mod sources;
+pub mod sync;
 pub mod trackers;
+pub mod updater;

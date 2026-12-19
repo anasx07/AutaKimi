@@ -114,11 +114,10 @@ export function initTauriBridgeIfNeeded(): boolean {
     fetchText: (url: string) => tauriCall<string>('net_fetch_text', { url }),
     detectTheme: () => Promise.resolve({ ok: false, error: 'Scheduled for next Tauri IPC pass' }),
     sync: {
-      startServer: () => Promise.resolve({ ok: false, error: 'Not yet wired in Tauri shell' }),
-      stopServer: () => Promise.resolve({ ok: true, value: undefined }),
-      getStatus: () =>
-        Promise.resolve({ ok: true, value: { running: false, port: 0, connectedClients: 0 } }),
-      getPairingPayload: () => Promise.resolve({ ok: false, error: 'Not yet wired in Tauri shell' })
+      startServer: () => tauriCall('sync_start_server'),
+      stopServer: () => tauriCall<void>('sync_stop_server'),
+      getStatus: () => tauriCall('sync_get_status'),
+      getPairingPayload: () => tauriCall('sync_get_pairing_payload')
     },
     sources: {
       getRepos: () => tauriCall<string[]>('sources_get_repos'),
@@ -215,8 +214,15 @@ export function initTauriBridgeIfNeeded(): boolean {
     onDownloadEvent: (cb) => subscribeTauriEvent('download-event', cb),
     onCfStatus: noopUnsub,
     onCacheInvalidate: noopUnsub,
-    installUpdate: () => Promise.resolve({ ok: true, value: undefined }),
-    checkForUpdates: () => Promise.resolve({ ok: true, value: { updateAvailable: false } }),
+    installUpdate: () => {
+      window.open(
+        'https://github.com/anasx07/AutaKimi/releases/latest',
+        '_blank',
+        'noopener,noreferrer'
+      )
+      return Promise.resolve({ ok: true, value: undefined })
+    },
+    checkForUpdates: () => tauriCall('updater_check_for_updates'),
     cfBypass: (url: string, silent = false) => tauriCall('cf_bypass', { url, silent }),
     cfFetchHtml: (url: string, silent = false) => tauriCall<string>('cf_fetch_html', { url, silent }),
     setStreamHeaders: (args) => tauriCall<void>('proxy_set_stream_headers', { args }),
