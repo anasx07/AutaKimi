@@ -36,7 +36,18 @@ impl Default for RuntimeOptions {
 const DEFAULT_SANDBOX_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
+struct AncestorNode {
+    tag: String,
+    attrs: HashMap<String, String>,
+    #[serde(rename = "nodeType")]
+    node_type: u8,
+    html: String,
+    text: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
 struct SelectedElement {
+    tag: String,
     html: String,
     text: String,
     attrs: HashMap<String, String>,
@@ -44,10 +55,13 @@ struct SelectedElement {
     node_type: u8,
     #[serde(default)]
     contents: Vec<ContentNode>,
+    #[serde(default)]
+    ancestors: Vec<AncestorNode>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct ContentNode {
+    tag: String,
     #[serde(rename = "nodeType")]
     node_type: u8,
     text: String,
@@ -72,6 +86,7 @@ fn native_select(html: String, selector: String) -> String {
                 .children()
                 .filter_map(|child| match child.value() {
                     scraper::Node::Text(t) => Some(ContentNode {
+                        tag: String::new(),
                         node_type: 3,
                         text: t.text.to_string(),
                         html: String::new(),
@@ -84,6 +99,7 @@ fn native_select(html: String, selector: String) -> String {
                         }
                         let child_el = scraper::ElementRef::wrap(child);
                         Some(ContentNode {
+                            tag: e.name().to_ascii_lowercase(),
                             node_type: 1,
                             text: child_el
                                 .map(|r| r.text().collect::<Vec<_>>().join(""))
@@ -95,12 +111,35 @@ fn native_select(html: String, selector: String) -> String {
                     _ => None,
                 })
                 .collect();
+
+            let ancestors: Vec<AncestorNode> = el
+                .ancestors()
+                .take(24)
+                .filter_map(|anc| {
+                    let anc_el = scraper::ElementRef::wrap(anc)?;
+                    let tag = anc_el.value().name().to_ascii_lowercase();
+                    let mut a_attrs = HashMap::new();
+                    for (k, v) in anc_el.value().attrs() {
+                        a_attrs.insert(k.to_string(), v.to_string());
+                    }
+                    Some(AncestorNode {
+                        tag,
+                        attrs: a_attrs,
+                        node_type: 1,
+                        html: String::new(),
+                        text: String::new(),
+                    })
+                })
+                .collect();
+
             SelectedElement {
+                tag: el.value().name().to_ascii_lowercase(),
                 html: el.inner_html(),
                 text: el.text().collect::<Vec<_>>().join(""),
                 attrs,
                 node_type: 1,
                 contents,
+                ancestors,
             }
         })
         .collect();
@@ -156,6 +195,61 @@ fn native_parse_url(raw: String, base: String) -> String {
 
 const CHEERIO_SHIM_JS: &str = r#"
 (function() {
+  function matchesSimple(node, simpleSel) {
+    if (!node || node.nodeType !== 1) return false;
+    var s = simpleSel.trim();
+    if (!s) return false;
+    if (s === "*") return true;
+    var attrs = node.attrs || {};
+    var tag = (node.tag || "").toLowerCase();
+    var classes = (attrs["class"] || "").split(/\s+/).filter(Boolean);
+    var id = attrs["id"] || "";
+
+    // Extract attribute predicates [name], [name="val"], [name*="val"], etc.
+    var attrRe = /\[([^\]=~*^$|]+)(?:([*^$|~]?=)["']?([^"'\]]*)["']?)?\]/g;
+    var m;
+    while ((m = attrRe.exec(s)) !== null) {
+      var aName = m[1].trim();
+      var op = m[2];
+      var expected = m[3];
+      var hasAttr = Object.prototype.hasOwnProperty.call(attrs, aName);
+      if (!hasAttr) return false;
+      var actual = String(attrs[aName] || "");
+      if (op === "=" && actual !== expected) return false;
+      if (op === "*=" && actual.indexOf(expected) === -1) return false;
+      if (op === "^=" && actual.indexOf(expected) !== 0) return false;
+      if (op === "$=" && actual.slice(-expected.length) !== expected) return false;
+    }
+    var rest = s.replace(attrRe, "");
+    // Check tag prefix
+    var tagMatch = rest.match(/^[a-zA-Z0-9_-]+/);
+    if (tagMatch && tagMatch[0].toLowerCase() !== tag) return false;
+    // Check #id tokens
+    var idRe = /#([a-zA-Z0-9_-]+)/g;
+    while ((m = idRe.exec(rest)) !== null) {
+      if (id !== m[1]) return false;
+    }
+    // Check .class tokens
+    var clsRe = /\.([a-zA-Z0-9_-]+)/g;
+    while ((m = clsRe.exec(rest)) !== null) {
+      if (classes.indexOf(m[1]) === -1) return false;
+    }
+    return true;
+  }
+
+  function matchesSelector(node, selector) {
+    if (!node || !selector) return false;
+    var parts = String(selector).split(",");
+    for (var i = 0; i < parts.length; i++) {
+      var part = parts[i].trim();
+      if (!part) continue;
+      // For descendant selectors like "header a", check the rightmost compound selector
+      var tokens = part.split(/\s+/);
+      if (matchesSimple(node, tokens[tokens.length - 1])) return true;
+    }
+    return false;
+  }
+
   function makeCollection(items) {
     var list = items || [];
     var col = {
@@ -171,6 +265,56 @@ const CHEERIO_SHIM_JS: &str = r#"
       hasClass: function(cls) {
         var c = this.attr("class") || "";
         return c.split(/\s+/).indexOf(cls) !== -1;
+      },
+      is: function(selOrFn) {
+        if (typeof selOrFn === "function") {
+          for (var i = 0; i < this._items.length; i++) {
+            if (selOrFn.call(this._items[i], i, this._items[i])) return true;
+          }
+          return false;
+        }
+        for (var j = 0; j < this._items.length; j++) {
+          if (matchesSelector(this._items[j], selOrFn)) return true;
+        }
+        return false;
+      },
+      closest: function(sel) {
+        var out = [];
+        for (var i = 0; i < this._items.length; i++) {
+          var item = this._items[i];
+          if (matchesSelector(item, sel)) {
+            out.push(item);
+            continue;
+          }
+          var ancs = item.ancestors || [];
+          for (var j = 0; j < ancs.length; j++) {
+            if (matchesSelector(ancs[j], sel)) {
+              out.push(ancs[j]);
+              break;
+            }
+          }
+        }
+        return makeCollection(out);
+      },
+      parent: function(sel) {
+        var out = [];
+        for (var i = 0; i < this._items.length; i++) {
+          var ancs = this._items[i].ancestors || [];
+          if (ancs.length && (!sel || matchesSelector(ancs[0], sel))) {
+            out.push(ancs[0]);
+          }
+        }
+        return makeCollection(out);
+      },
+      parents: function(sel) {
+        var out = [];
+        for (var i = 0; i < this._items.length; i++) {
+          var ancs = this._items[i].ancestors || [];
+          for (var j = 0; j < ancs.length; j++) {
+            if (!sel || matchesSelector(ancs[j], sel)) out.push(ancs[j]);
+          }
+        }
+        return makeCollection(out);
       },
       text: function() {
         return this._items.map(function(it) { return it.text || ""; }).join("");
@@ -235,6 +379,10 @@ const CHEERIO_SHIM_JS: &str = r#"
               out.push(this._items[i]);
             }
           }
+        } else if (typeof fnOrSel === "string") {
+          for (var j = 0; j < this._items.length; j++) {
+            if (matchesSelector(this._items[j], fnOrSel)) out.push(this._items[j]);
+          }
         }
         return makeCollection(out);
       },
@@ -245,6 +393,10 @@ const CHEERIO_SHIM_JS: &str = r#"
             if (!fnOrSel.call(this._items[i], i, this._items[i])) {
               out.push(this._items[i]);
             }
+          }
+        } else if (typeof fnOrSel === "string") {
+          for (var j = 0; j < this._items.length; j++) {
+            if (!matchesSelector(this._items[j], fnOrSel)) out.push(this._items[j]);
           }
         } else {
           out = this._items.slice();
@@ -779,5 +931,31 @@ mod tests {
         assert_eq!(out["bufHex"], "6162");
         assert_eq!(out["txt"], "Server One");
         assert_eq!(out["feed"], "popular");
+    }
+
+    #[tokio::test]
+    async fn supports_closest_is_and_parent_in_cheerio_shim() {
+        let code = r#"
+            const $ = cheerio.load(`
+                <header class="RigtHeader"><a href="/nav">Nav</a></header>
+                <main><article class="card"><a href="/anime/1"><div class="title"><h4>Monster</h4></div></a></article></main>
+            `);
+            const links = [];
+            $('a').each((i, el) => {
+                const $a = $(el);
+                if ($a.closest('.RigtHeader, header, nav, .header').length > 0) return;
+                const h = $a.find('.title h4, h4, .title').first();
+                const title = h.is('h4') ? h.text().trim() : h.find('h4').text().trim();
+                links.push({ href: $a.attr('href'), title, inCard: $a.parent('.card').length === 1 });
+            });
+            return links;
+        "#;
+        let out = execute_extension_js(code.into(), json!({}), RuntimeOptions::default())
+            .await
+            .unwrap();
+        assert_eq!(out.as_array().unwrap().len(), 1);
+        assert_eq!(out[0]["href"], "/anime/1");
+        assert_eq!(out[0]["title"], "Monster");
+        assert_eq!(out[0]["inCard"], true);
     }
 }
