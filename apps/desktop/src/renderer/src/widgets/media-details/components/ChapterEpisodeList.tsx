@@ -437,12 +437,13 @@ export const ChapterEpisodeList = ({
         />
       )}
 
-      <div
-        className={cn(
-          'border border-border rounded-xl bg-card overflow-hidden shadow-none',
-          fillHeight && 'flex-1 min-h-0 flex flex-col'
-        )}
-      >
+      {!(isLoading && (!items || items.length === 0)) && !(error && (!items || !items.length)) && (
+        <div
+          className={cn(
+            'border border-border rounded-xl bg-card overflow-hidden shadow-none',
+            fillHeight && 'flex-1 min-h-0 flex flex-col'
+          )}
+        >
         {filteredItems.length === 0 ? (
           <div className="text-center py-12 text-muted-foreground text-sm">
             {search
@@ -471,7 +472,8 @@ export const ChapterEpisodeList = ({
             itemContent={(_index, item) => renderChapterItem(item)}
           />
         )}
-      </div>
+        </div>
+      )}
     </div>
   )
 }
