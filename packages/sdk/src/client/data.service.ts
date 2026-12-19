@@ -172,6 +172,17 @@ export const BypassService = {
 
 export const ExtensionService = {
   getExtensionIcon: (pkg: string): string => {
+    // Tauri v3 serves icons via its custom `autakimi-cache` URI scheme;
+    // WebView2 on Windows maps custom schemes to http://<scheme>.localhost.
+    const isTauri =
+      typeof window !== 'undefined' &&
+      !!(window as { __TAURI_INTERNALS__?: unknown }).__TAURI_INTERNALS__
+    if (isTauri) {
+      const ua = typeof navigator !== 'undefined' ? navigator.userAgent : ''
+      return /Windows/i.test(ua)
+        ? `http://autakimi-cache.localhost/local-icon/${pkg}.png`
+        : `autakimi-cache://localhost/local-icon/${pkg}.png`
+    }
     return `autakimi-cache://local-icon/${pkg}.png`
   },
   executeExtension: (args: { pkg: string; code: string; contextArgs?: Record<string, unknown> }) =>
