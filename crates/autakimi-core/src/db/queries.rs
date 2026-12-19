@@ -6,8 +6,8 @@ use rusqlite::{params, OptionalExtension};
 use crate::db::Database;
 use crate::error::CoreResult;
 use crate::models::{
-    Chapter, Extension, HistoryEntry, LibraryEntry, ListQueryArgs, ReadingProgress,
-    ToggleLibraryResult, Tracker,
+    Chapter, Extension, HistoryEntry, LibraryEntry, ListQueryArgs, MangaCacheEntry,
+    ReadingProgress, ToggleLibraryResult, Tracker,
 };
 
 impl Database {
@@ -467,6 +467,98 @@ impl Database {
     pub fn delete_history_entry(&self, id: i64) -> CoreResult<()> {
         self.with_conn(|conn| {
             conn.execute("DELETE FROM reading_history WHERE id = ?1", params![id])?;
+            Ok(())
+        })
+    }
+
+    pub fn update_history_duration(&self, id: i64, duration_seconds: i64) -> CoreResult<()> {
+        self.with_conn(|conn| {
+            conn.execute(
+                "UPDATE reading_history SET duration_seconds = ?1 WHERE id = ?2",
+                params![duration_seconds, id],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn delete_history_by_manga(&self, manga_id: &str) -> CoreResult<()> {
+        self.with_conn(|conn| {
+            conn.execute(
+                "DELETE FROM reading_history WHERE manga_id = ?1",
+                params![manga_id],
+            )?;
+            Ok(())
+        })
+    }
+
+    // ── Manga Cache ─────────────────────────────────────────────────────────
+
+    pub fn get_manga_cache(&self, id: &str) -> CoreResult<Option<MangaCacheEntry>> {
+        self.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT id, title, cover_url, description, author, artist, status,
+                        genres, url, COALESCE(type, 'manga'), updated_at, expires_at
+                 FROM manga_cache WHERE id = ?1",
+            )?;
+            let row = stmt
+                .query_row(params![id], |r| {
+                    Ok(MangaCacheEntry {
+                        id: r.get(0)?,
+                        title: r.get(1)?,
+                        cover_url: r.get(2)?,
+                        description: r.get(3)?,
+                        author: r.get(4)?,
+                        artist: r.get(5)?,
+                        status: r.get(6)?,
+                        genres: r.get(7)?,
+                        url: r.get(8)?,
+                        media_type: r.get(9)?,
+                        updated_at: r.get(10)?,
+                        expires_at: r.get(11)?,
+                    })
+                })
+                .optional()?;
+            Ok(row)
+        })
+    }
+
+    pub fn save_manga_cache(&self, entry: &MangaCacheEntry) -> CoreResult<()> {
+        let now = Utc::now().to_rfc3339();
+        let expires = entry
+            .expires_at
+            .clone()
+            .unwrap_or_else(|| (Utc::now() + chrono::Duration::days(7)).to_rfc3339());
+        self.with_conn(|conn| {
+            conn.execute(
+                "INSERT INTO manga_cache (id, title, cover_url, description, author, artist, status, genres, url, type, updated_at, expires_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)
+                 ON CONFLICT(id) DO UPDATE SET
+                    title = excluded.title,
+                    cover_url = excluded.cover_url,
+                    description = excluded.description,
+                    author = excluded.author,
+                    artist = excluded.artist,
+                    status = excluded.status,
+                    genres = excluded.genres,
+                    url = excluded.url,
+                    type = excluded.type,
+                    updated_at = excluded.updated_at,
+                    expires_at = excluded.expires_at",
+                params![
+                    entry.id,
+                    entry.title,
+                    entry.cover_url,
+                    entry.description,
+                    entry.author,
+                    entry.artist,
+                    entry.status,
+                    entry.genres,
+                    entry.url,
+                    entry.media_type,
+                    now,
+                    expires,
+                ],
+            )?;
             Ok(())
         })
     }

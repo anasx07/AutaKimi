@@ -1,3 +1,4 @@
+pub mod backup;
 pub mod cf_bypass;
 pub mod discord;
 pub mod downloads;

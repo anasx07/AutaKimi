@@ -140,7 +140,11 @@ pub struct MangaCacheEntry {
     pub artist: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub status: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
+    #[serde(
+        default,
+        deserialize_with = "deserialize_opt_string_or_number",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub genres: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub url: Option<String>,
