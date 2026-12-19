@@ -123,6 +123,23 @@ export const ChapterEpisodeList = ({
     return sortSequencesByNumber(result, sortOrder)
   }, [items, search, sortOrder, filterMode, readChapterIds, downloadStatuses])
 
+  const formatWatchTime = (totalSeconds: number): string => {
+    const s = Math.max(0, Math.floor(totalSeconds))
+    const hrs = Math.floor(s / 3600)
+    const mins = Math.floor((s % 3600) / 60)
+    const secs = s % 60
+    const pad = (n: number) => String(n).padStart(2, '0')
+    return hrs > 0 ? `${hrs}:${pad(mins)}:${pad(secs)}` : `${mins}:${pad(secs)}`
+  }
+
+  const watchedCount = useMemo(() => {
+    if (!items || items.length === 0) return 0
+    return items.filter((it) => readChapterIds.includes(it.id)).length
+  }, [items, readChapterIds])
+
+  const overallPercent =
+    items && items.length > 0 ? Math.round((watchedCount / items.length) * 100) : 0
+
   const renderChapterItem = (item: Chapter): React.JSX.Element | null => {
     if (!item) return null
     const isFinished = readChapterIds.includes(item.id)
@@ -173,9 +190,9 @@ export const ChapterEpisodeList = ({
 
               {/* Partial Progress */}
               {hasProgress && !isFinished && (
-                <span className="text-[10px] font-bold bg-primary/10 text-primary px-2 py-0.5 rounded-full border border-primary/20 whitespace-nowrap flex-shrink-0">
+                <span className="text-[10px] font-bold bg-primary/10 text-primary px-2 py-0.5 rounded-full border border-primary/20 whitespace-nowrap flex-shrink-0 tabular-nums">
                   {isAnime
-                    ? `${Math.floor(pageProgress[item.id] / 60)}m`
+                    ? formatWatchTime(pageProgress[item.id])
                     : `P. ${pageProgress[item.id]}`}
                 </span>
               )}
@@ -266,6 +283,18 @@ export const ChapterEpisodeList = ({
             />
           </Button>
         </div>
+
+        {/* Per-episode watch progress bar */}
+        {isAnime && hasProgress && !isFinished && (
+          <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-primary/15 pointer-events-none">
+            <div
+              className="h-full bg-primary transition-all duration-300"
+              style={{
+                width: `${Math.min(95, Math.max(8, Math.round((pageProgress[item.id] / 1440) * 100)))}%`
+              }}
+            />
+          </div>
+        )}
       </div>
     )
   }
@@ -411,6 +440,20 @@ export const ChapterEpisodeList = ({
             onChange={(e) => setSearch(e.target.value)}
             autoFocus
           />
+        </div>
+      )}
+
+      {items && items.length > 0 && watchedCount > 0 && (
+        <div className="flex items-center gap-3 px-1 shrink-0">
+          <div className="flex-1 h-1.5 rounded-full bg-secondary/70 overflow-hidden">
+            <div
+              className="h-full bg-primary rounded-full transition-all duration-300"
+              style={{ width: `${overallPercent}%` }}
+            />
+          </div>
+          <span className="text-[11px] font-medium text-muted-foreground tabular-nums whitespace-nowrap">
+            {watchedCount} / {items.length} {isAnime ? 'watched' : 'read'} ({overallPercent}%)
+          </span>
         </div>
       )}
 
