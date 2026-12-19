@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use autakimi_core::{
     AutaKimiCore, Chapter, Extension, HistoryEntry, LibraryEntry, ListQueryArgs, LocalProxyServer,
-    ProxyState, ReadingProgress, ToggleLibraryResult, Tracker, TrackerClient,
+    MangaCacheEntry, ProxyState, ReadingProgress, ToggleLibraryResult, Tracker, TrackerClient,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -189,6 +189,64 @@ fn db_delete_history_entry(state: State<'_, AppState>, id: i64) -> Result<(), St
 }
 
 #[tauri::command]
+fn db_update_history_duration(
+    state: State<'_, AppState>,
+    id: i64,
+    duration_seconds: i64,
+) -> Result<(), String> {
+    state
+        .core
+        .db
+        .update_history_duration(id, duration_seconds)
+        .map_err(map_err)
+}
+
+#[tauri::command]
+fn db_delete_history_by_manga(state: State<'_, AppState>, manga_id: String) -> Result<(), String> {
+    state
+        .core
+        .db
+        .delete_history_by_manga(&manga_id)
+        .map_err(map_err)
+}
+
+#[tauri::command]
+fn db_get_manga_cache(
+    state: State<'_, AppState>,
+    id: String,
+) -> Result<Option<MangaCacheEntry>, String> {
+    state.core.db.get_manga_cache(&id).map_err(map_err)
+}
+
+#[tauri::command]
+fn db_save_manga_cache(state: State<'_, AppState>, entry: MangaCacheEntry) -> Result<(), String> {
+    state.core.db.save_manga_cache(&entry).map_err(map_err)
+}
+
+#[tauri::command]
+fn core_clear_cache(state: State<'_, AppState>) -> Result<Value, String> {
+    let cache_dir = &state.core.cache_dir;
+    if cache_dir.exists() {
+        if let Ok(rd) = std::fs::read_dir(cache_dir) {
+            for entry in rd.flatten() {
+                let p = entry.path();
+                if p.is_dir() {
+                    let _ = std::fs::remove_dir_all(&p);
+                } else {
+                    let _ = std::fs::remove_file(&p);
+                }
+            }
+        }
+    }
+    state
+        .catalog_cache
+        .write()
+        .unwrap_or_else(|p| p.into_inner())
+        .clear();
+    Ok(serde_json::json!({ "success": true }))
+}
+
+#[tauri::command]
 fn db_clear_history(
     state: State<'_, AppState>,
     media_type: Option<String>,
@@ -241,6 +299,16 @@ fn window_is_maximized(window: tauri::Window) -> Result<bool, String> {
 #[tauri::command]
 fn window_close(window: tauri::Window) -> Result<(), String> {
     window.close().map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn window_set_fullscreen(window: tauri::Window, fullscreen: bool) -> Result<(), String> {
+    window.set_fullscreen(fullscreen).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn window_is_fullscreen(window: tauri::Window) -> Result<bool, String> {
+    window.is_fullscreen().map_err(|e| e.to_string())
 }
 
 fn main() {
@@ -351,6 +419,11 @@ fn main() {
             db_get_history,
             db_add_history,
             db_delete_history_entry,
+            db_update_history_duration,
+            db_delete_history_by_manga,
+            db_get_manga_cache,
+            db_save_manga_cache,
+            core_clear_cache,
             db_clear_history,
             db_get_trackers,
             db_save_tracker,
@@ -359,6 +432,8 @@ fn main() {
             window_restore,
             window_is_maximized,
             window_close,
+            window_set_fullscreen,
+            window_is_fullscreen,
             commands::sources::sources_get_repos,
             commands::sources::sources_add_repo,
             commands::sources::sources_remove_repo,
@@ -376,6 +451,11 @@ fn main() {
             commands::downloads::download_cancel,
             commands::downloads::download_remove,
             commands::downloads::download_clear_all,
+            commands::downloads::download_get_status,
+            commands::downloads::download_get_manga_downloads,
+            commands::downloads::download_get_all_manga_downloads,
+            commands::backup::backup_export,
+            commands::backup::backup_import,
             commands::trackers::tracker_set_token_anilist,
             commands::trackers::tracker_logout_anilist,
             commands::trackers::tracker_get_user_anilist,

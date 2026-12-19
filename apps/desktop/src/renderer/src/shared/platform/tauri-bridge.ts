@@ -159,14 +159,16 @@ export function initTauriBridgeIfNeeded(): boolean {
           args: typeof args === 'number' ? { limit: args } : (args ?? {})
         }),
       addHistory: (data: HistoryEntry) => tauriCall<number>('db_add_history', { entry: data }),
-      updateHistoryDuration: () => Promise.resolve({ ok: true, value: undefined }),
+      updateHistoryDuration: (id: number, durationSeconds: number) =>
+        tauriCall<void>('db_update_history_duration', { id, durationSeconds }),
       deleteHistoryEntry: (id: number) => tauriCall<void>('db_delete_history_entry', { id }),
-      deleteHistoryByManga: () => Promise.resolve({ ok: true, value: undefined }),
+      deleteHistoryByManga: (mangaId: string) =>
+        tauriCall<void>('db_delete_history_by_manga', { mangaId }),
       clearHistory: (type) => tauriCall<void>('db_clear_history', { mediaType: type ?? null }),
-      getMangaCache: () => Promise.resolve({ ok: true, value: null }),
-      saveMangaCache: () => Promise.resolve({ ok: true, value: undefined })
+      getMangaCache: (id: string) => tauriCall('db_get_manga_cache', { id }),
+      saveMangaCache: (entry) => tauriCall<void>('db_save_manga_cache', { entry })
     },
-    clearCache: () => Promise.resolve({ ok: true, value: { success: true } }),
+    clearCache: () => tauriCall('core_clear_cache'),
     clearCookies: () => Promise.resolve({ ok: true, value: { success: true } }),
     executeExtension: (args) => tauriCall('extension_execute', { args }),
     cancelExtensionExecution: () => Promise.resolve({ ok: true, value: undefined }),
@@ -178,17 +180,14 @@ export function initTauriBridgeIfNeeded(): boolean {
       }
       return Promise.resolve({ ok: true, value: undefined })
     },
-    openInternalBrowser: () => Promise.resolve({ ok: true, value: undefined }),
+    openInternalBrowser: (url: string) => tauriCall<void>('cf_bypass', { url, silent: false }),
     download: {
       start: (args) => tauriCall('download_start', { args }),
       cancel: (args) => tauriCall<void>('download_cancel', { args }),
-      getStatus: () =>
-        Promise.resolve({
-          ok: true,
-          value: { status: 'none', totalPages: 0, cachedPages: 0, progress: 0 }
-        }),
-      getMangaDownloads: () => Promise.resolve({ ok: true, value: [] }),
-      getAllMangaDownloads: () => Promise.resolve({ ok: true, value: [] }),
+      getStatus: (args) => tauriCall('download_get_status', { args }),
+      getMangaDownloads: (mangaId: string) =>
+        tauriCall('download_get_manga_downloads', { mangaId }),
+      getAllMangaDownloads: () => tauriCall('download_get_all_manga_downloads'),
       remove: (args) => tauriCall<void>('download_remove', { args }),
       clearAll: () => tauriCall<void>('download_clear_all')
     },
@@ -198,8 +197,9 @@ export function initTauriBridgeIfNeeded(): boolean {
       restore: () => tauriCall<void>('window_restore'),
       close: () => tauriCall<void>('window_close'),
       isMaximized: () => tauriCall<boolean>('window_is_maximized'),
-      setFullScreen: () => Promise.resolve({ ok: true, value: undefined }),
-      isFullScreen: () => Promise.resolve({ ok: true, value: false }),
+      setFullScreen: (fullscreen: boolean) =>
+        tauriCall<void>('window_set_fullscreen', { fullscreen }),
+      isFullScreen: () => tauriCall<boolean>('window_is_fullscreen'),
       onFullScreenChange: noopUnsub,
       updateOverlay: () => Promise.resolve({ ok: true, value: undefined }),
       setIcon: () => Promise.resolve({ ok: true, value: undefined }),
@@ -209,7 +209,7 @@ export function initTauriBridgeIfNeeded(): boolean {
         }
         return Promise.resolve({ ok: true, value: undefined })
       },
-      openInternalBrowser: () => Promise.resolve({ ok: true, value: undefined })
+      openInternalBrowser: (url: string) => tauriCall<void>('cf_bypass', { url, silent: false })
     },
     onAppUpdate: noopUnsub,
     onDownloadEvent: (cb) => subscribeTauriEvent('download-event', cb),
@@ -239,8 +239,8 @@ export function initTauriBridgeIfNeeded(): boolean {
       getSkipTimes: (args) => tauriCall('tracker_get_skip_times', { args })
     },
     backup: {
-      export: () => Promise.resolve({ ok: false, error: 'Not yet wired in Tauri shell' }),
-      import: () => Promise.resolve({ ok: false, error: 'Not yet wired in Tauri shell' })
+      export: () => tauriCall('backup_export'),
+      import: (filePath?: string) => tauriCall('backup_import', { filePath: filePath ?? null })
     },
     discord: {
       setActivity: (input) => tauriCall('discord_set_activity', { input }),

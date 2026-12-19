@@ -76,6 +76,18 @@ pub async fn download_start(
     let headers = args.headers.unwrap_or_default();
     let total = args.page_urls.len();
 
+    let _ = std::fs::create_dir_all(&dest_dir);
+    let _ = std::fs::write(
+        dest_dir.join("meta.json"),
+        serde_json::to_vec(&json!({
+            "mangaId": args.manga_id,
+            "chapterId": args.chapter_id,
+            "totalPages": total,
+            "mediaType": args.media_type
+        }))
+        .unwrap_or_default(),
+    );
+
     let items: Vec<DownloadTaskItem> = args
         .page_urls
         .into_iter()
@@ -217,4 +229,155 @@ pub fn download_clear_all(state: State<'_, AppState>) -> Result<(), String> {
         std::fs::create_dir_all(&root).map_err(|e| e.to_string())?;
     }
     Ok(())
+}
+
+fn count_downloaded_pages(dir: &std::path::Path) -> usize {
+    std::fs::read_dir(dir)
+        .map(|rd| {
+            rd.filter_map(|e| e.ok())
+                .filter(|e| {
+                    e.file_name()
+                        .to_str()
+                        .map(|n| n != "meta.json")
+                        .unwrap_or(false)
+                })
+                .count()
+        })
+        .unwrap_or(0)
+}
+
+fn read_chapter_status(
+    state: &AppState,
+    manga_id: &str,
+    chapter_id: &str,
+    dir: &std::path::Path,
+) -> Value {
+    let key = make_key(manga_id, chapter_id);
+    let active = state
+        .download_cancels
+        .read()
+        .unwrap_or_else(|p| p.into_inner())
+        .contains_key(&key);
+
+    if !dir.exists() {
+        return json!({
+            "status": if active { "downloading" } else { "none" },
+            "totalPages": 0,
+            "cachedPages": 0,
+            "progress": 0
+        });
+    }
+
+    let meta: Value = std::fs::read(dir.join("meta.json"))
+        .ok()
+        .and_then(|b| serde_json::from_slice(&b).ok())
+        .unwrap_or_else(|| json!({}));
+    let cached = count_downloaded_pages(dir);
+    let total = meta
+        .get("totalPages")
+        .and_then(|v| v.as_u64())
+        .map(|n| n as usize)
+        .unwrap_or(cached);
+    let progress = if total > 0 {
+        ((cached as f64 / total as f64) * 100.0).min(100.0).round() as u64
+    } else {
+        0
+    };
+    let status = if active {
+        "downloading"
+    } else if total > 0 && cached >= total {
+        "completed"
+    } else if cached > 0 {
+        "partial"
+    } else {
+        "none"
+    };
+
+    json!({
+        "mangaId": manga_id,
+        "chapterId": chapter_id,
+        "status": status,
+        "totalPages": total,
+        "cachedPages": cached,
+        "progress": progress
+    })
+}
+
+#[tauri::command]
+pub fn download_get_status(state: State<'_, AppState>, args: DownloadKeyArgs) -> Value {
+    let dir = chapter_dir(&state.core.data_dir, &args.manga_id, &args.chapter_id);
+    read_chapter_status(&state, &args.manga_id, &args.chapter_id, &dir)
+}
+
+#[tauri::command]
+pub fn download_get_manga_downloads(state: State<'_, AppState>, manga_id: String) -> Vec<Value> {
+    let m_hash = DiskCache::hash_key(&manga_id);
+    let manga_dir = state.core.data_dir.join("downloads").join(m_hash);
+    let Ok(rd) = std::fs::read_dir(&manga_dir) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for entry in rd.flatten() {
+        if !entry.path().is_dir() {
+            continue;
+        }
+        let meta: Value = std::fs::read(entry.path().join("meta.json"))
+            .ok()
+            .and_then(|b| serde_json::from_slice(&b).ok())
+            .unwrap_or_else(|| json!({}));
+        let chapter_id = meta
+            .get("chapterId")
+            .and_then(|v| v.as_str())
+            .unwrap_or_default()
+            .to_string();
+        if !chapter_id.is_empty() {
+            out.push(read_chapter_status(&state, &manga_id, &chapter_id, &entry.path()));
+        }
+    }
+    out
+}
+
+#[tauri::command]
+pub fn download_get_all_manga_downloads(state: State<'_, AppState>) -> Vec<Value> {
+    let root = state.core.data_dir.join("downloads");
+    let Ok(rd) = std::fs::read_dir(&root) else {
+        return Vec::new();
+    };
+    let mut out = Vec::new();
+    for manga_entry in rd.flatten() {
+        if !manga_entry.path().is_dir() {
+            continue;
+        }
+        let Ok(ch_rd) = std::fs::read_dir(manga_entry.path()) else {
+            continue;
+        };
+        for ch_entry in ch_rd.flatten() {
+            if !ch_entry.path().is_dir() {
+                continue;
+            }
+            let meta: Value = std::fs::read(ch_entry.path().join("meta.json"))
+                .ok()
+                .and_then(|b| serde_json::from_slice(&b).ok())
+                .unwrap_or_else(|| json!({}));
+            let manga_id = meta
+                .get("mangaId")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_string();
+            let chapter_id = meta
+                .get("chapterId")
+                .and_then(|v| v.as_str())
+                .unwrap_or_default()
+                .to_string();
+            if !manga_id.is_empty() && !chapter_id.is_empty() {
+                out.push(read_chapter_status(
+                    &state,
+                    &manga_id,
+                    &chapter_id,
+                    &ch_entry.path(),
+                ));
+            }
+        }
+    }
+    out
 }
