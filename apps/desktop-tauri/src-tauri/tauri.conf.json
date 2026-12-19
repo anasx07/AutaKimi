@@ -32,6 +32,11 @@
     "targets": ["nsis"],
     "icon": [
       "../../desktop/build/icon.ico"
-    ]
+    ],
+    "windows": {
+      "nsis": {
+        "installerIcon": "../../desktop/build/icon.ico"
+      }
+    }
   }
 }
