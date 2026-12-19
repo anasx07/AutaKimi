@@ -188,8 +188,8 @@ export const ChapterEpisodeList = ({
                 <CheckCircle className="h-3.5 w-3.5 text-muted-foreground/40 fill-muted-foreground/10 flex-shrink-0" />
               )}
 
-              {/* Partial Progress */}
-              {hasProgress && !isFinished && (
+              {/* Partial / Watch Progress */}
+              {hasProgress && (isAnime || !isFinished) && (
                 <span className="text-[10px] font-bold bg-primary/10 text-primary px-2 py-0.5 rounded-full border border-primary/20 whitespace-nowrap flex-shrink-0 tabular-nums">
                   {isAnime
                     ? formatWatchTime(pageProgress[item.id])
@@ -285,12 +285,17 @@ export const ChapterEpisodeList = ({
         </div>
 
         {/* Per-episode watch progress bar */}
-        {isAnime && hasProgress && !isFinished && (
-          <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-primary/15 pointer-events-none">
+        {isAnime && (hasProgress || isFinished) && (
+          <div className="absolute bottom-0 left-0 right-0 h-[3px] bg-primary/15 pointer-events-none">
             <div
-              className="h-full bg-primary transition-all duration-300"
+              className={cn(
+                'h-full transition-all duration-300',
+                hasProgress ? 'bg-primary' : 'bg-primary/45'
+              )}
               style={{
-                width: `${Math.min(95, Math.max(8, Math.round((pageProgress[item.id] / 1440) * 100)))}%`
+                width: hasProgress
+                  ? `${Math.min(100, Math.max(8, Math.round((pageProgress[item.id] / 1440) * 100)))}%`
+                  : '100%'
               }}
             />
           </div>
