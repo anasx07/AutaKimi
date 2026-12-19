@@ -373,6 +373,20 @@ pub async fn load_extension_icon(state: &AppState, pkg: &str) -> Option<Vec<u8>>
     None
 }
 
+fn is_http_url(value: &str) -> bool {
+    value.starts_with("https://") || value.starts_with("http://")
+}
+
+fn pkg_variants(pkg: &str) -> Vec<String> {
+    let mut out = vec![pkg.to_string()];
+    if let Some(stripped) = pkg.strip_prefix("ma.autakimi.extension.") {
+        out.push(stripped.to_string());
+    } else {
+        out.push(format!("ma.autakimi.extension.{pkg}"));
+    }
+    out
+}
+
 #[tauri::command]
 pub async fn extension_install(
     state: State<'_, AppState>,
@@ -380,23 +394,118 @@ pub async fn extension_install(
     repo_url: Option<String>,
 ) -> Result<Value, String> {
     let mut to_save = ext;
-    if to_save.repo_url.is_none() {
-        to_save.repo_url = repo_url;
+
+    // Drop placeholder repo markers ("remote", "local") in favor of real URLs
+    if to_save
+        .repo_url
+        .as_deref()
+        .map(|r| !is_http_url(r))
+        .unwrap_or(true)
+    {
+        to_save.repo_url = repo_url.filter(|r| is_http_url(r));
     }
 
-    // If code wasn't embedded in the payload, try fetching from `base_url` or repo js URL
+    // Enrich missing metadata (baseUrl, repoUrl, name, version, lang) from catalog cache
+    let variants = pkg_variants(&to_save.pkg);
+    if to_save.base_url.as_deref().unwrap_or("").trim().is_empty()
+        || to_save.repo_url.is_none()
+    {
+        ensure_catalog_loaded(&state).await;
+        let catalog_hit = {
+            let guard = state
+                .catalog_cache
+                .read()
+                .unwrap_or_else(|p| p.into_inner());
+            guard
+                .iter()
+                .find(|item| {
+                    let id = item
+                        .get("id")
+                        .or_else(|| item.get("pkg"))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("");
+                    variants.iter().any(|v| v == id)
+                })
+                .cloned()
+        };
+        if let Some(meta) = catalog_hit {
+            if to_save.base_url.as_deref().unwrap_or("").trim().is_empty() {
+                to_save.base_url = meta
+                    .get("baseUrl")
+                    .or_else(|| meta.get("url"))
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string);
+            }
+            if to_save.repo_url.is_none() {
+                to_save.repo_url = meta
+                    .get("repoUrl")
+                    .and_then(|v| v.as_str())
+                    .filter(|r| is_http_url(r))
+                    .map(str::to_string);
+            }
+            if to_save.name.as_deref().unwrap_or("").trim().is_empty() {
+                to_save.name = meta.get("name").and_then(|v| v.as_str()).map(str::to_string);
+            }
+            if to_save.lang.as_deref().unwrap_or("").trim().is_empty() {
+                to_save.lang = meta.get("lang").and_then(|v| v.as_str()).map(str::to_string);
+            }
+            if to_save.version.as_deref().unwrap_or("").trim().is_empty() {
+                to_save.version = meta
+                    .get("version")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string);
+            }
+            if to_save.repo_name.is_none() {
+                to_save.repo_name = meta
+                    .get("repoName")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string);
+            }
+            if to_save.repo_color.is_none() {
+                to_save.repo_color = meta
+                    .get("repoColor")
+                    .and_then(|v| v.as_str())
+                    .map(str::to_string);
+            }
+        }
+    }
+
+    // If code wasn't embedded in the payload, fetch js/<pkg>.js from the repo (falling back to all configured repos)
     if to_save.code.as_deref().unwrap_or("").trim().is_empty() {
+        let mut candidate_repos: Vec<String> = Vec::new();
         if let Some(ref repo) = to_save.repo_url {
-            if let Ok(manifest) = fetch_manifest(&state.http, repo).await {
-                let base_url = derive_base_url(repo, manifest.base_url.as_deref());
-                let candidate = format!("{base_url}js/{}.js", to_save.pkg);
-                if let Ok(validated) = validate_public_url(&candidate) {
-                    if let Ok(resp) = state.http.get(validated).send().await {
-                        if resp.status().is_success() {
-                            if let Ok(js) = resp.text().await {
-                                to_save.code = Some(js);
-                            }
-                        }
+            if is_http_url(repo) {
+                candidate_repos.push(repo.clone());
+            }
+        }
+        for repo in read_repo_urls(&state) {
+            if is_http_url(&repo) && !candidate_repos.contains(&repo) {
+                candidate_repos.push(repo);
+            }
+        }
+
+        'repo_search: for repo in candidate_repos {
+            let manifest_base = fetch_manifest(&state.http, &repo)
+                .await
+                .ok()
+                .and_then(|m| m.base_url);
+            let base_url = derive_base_url(&repo, manifest_base.as_deref());
+            for pkg_name in &variants {
+                let candidate = format!("{base_url}js/{pkg_name}.js");
+                let Ok(validated) = validate_public_url(&candidate) else {
+                    continue;
+                };
+                let Ok(resp) = state.http.get(validated).send().await else {
+                    continue;
+                };
+                if !resp.status().is_success() {
+                    continue;
+                }
+                if let Ok(js) = resp.text().await {
+                    if !js.trim().is_empty() {
+                        to_save.code = Some(js);
+                        to_save.repo_url = Some(repo);
+                        break 'repo_search;
                     }
                 }
             }
@@ -417,11 +526,18 @@ pub async fn extension_execute(
     state: State<'_, AppState>,
     args: ExecuteExtensionArgs,
 ) -> Result<Value, String> {
-    let stored = state
-        .core
-        .db
-        .get_extension(&args.pkg)
-        .map_err(|e| e.to_string())?;
+    let mut stored = None;
+    for candidate_pkg in pkg_variants(&args.pkg) {
+        if let Some(found) = state
+            .core
+            .db
+            .get_extension(&candidate_pkg)
+            .map_err(|e| e.to_string())?
+        {
+            stored = Some(found);
+            break;
+        }
+    }
 
     let code = args
         .code
@@ -429,19 +545,9 @@ pub async fn extension_execute(
         .or_else(|| stored.as_ref().and_then(|e| e.code.clone()))
         .ok_or_else(|| format!("Extension code not found for {}", args.pkg))?;
 
-    let mut allowed_hosts = Vec::new();
-    if let Some(base_url) = stored.as_ref().and_then(|e| e.base_url.as_deref()) {
-        if let Ok(parsed) = Url::parse(base_url) {
-            if let Some(host) = parsed.host_str() {
-                allowed_hosts.push(host.to_string());
-            }
-        }
-    }
-
-    let options = RuntimeOptions {
-        allowed_hosts,
-        ..RuntimeOptions::default()
-    };
+    // Full SSRF protection via `validate_public_url` is enforced on every request
+    // and redirect hop inside QuickJS (matching Electron's WORKER_FETCH).
+    let options = RuntimeOptions::default();
 
     execute_extension_js(code, args.context_args.unwrap_or_else(|| json!({})), options)
         .await

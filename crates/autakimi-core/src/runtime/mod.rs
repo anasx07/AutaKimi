@@ -33,10 +33,25 @@ impl Default for RuntimeOptions {
     }
 }
 
+const DEFAULT_SANDBOX_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 struct SelectedElement {
     html: String,
     text: String,
+    attrs: HashMap<String, String>,
+    #[serde(rename = "nodeType")]
+    node_type: u8,
+    #[serde(default)]
+    contents: Vec<ContentNode>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct ContentNode {
+    #[serde(rename = "nodeType")]
+    node_type: u8,
+    text: String,
+    html: String,
     attrs: HashMap<String, String>,
 }
 
@@ -53,10 +68,39 @@ fn native_select(html: String, selector: String) -> String {
             for (name, value) in el.value().attrs() {
                 attrs.insert(name.to_string(), value.to_string());
             }
+            let contents = el
+                .children()
+                .filter_map(|child| match child.value() {
+                    scraper::Node::Text(t) => Some(ContentNode {
+                        node_type: 3,
+                        text: t.text.to_string(),
+                        html: String::new(),
+                        attrs: HashMap::new(),
+                    }),
+                    scraper::Node::Element(e) => {
+                        let mut c_attrs = HashMap::new();
+                        for (k, v) in e.attrs() {
+                            c_attrs.insert(k.to_string(), v.to_string());
+                        }
+                        let child_el = scraper::ElementRef::wrap(child);
+                        Some(ContentNode {
+                            node_type: 1,
+                            text: child_el
+                                .map(|r| r.text().collect::<Vec<_>>().join(""))
+                                .unwrap_or_default(),
+                            html: child_el.map(|r| r.inner_html()).unwrap_or_default(),
+                            attrs: c_attrs,
+                        })
+                    }
+                    _ => None,
+                })
+                .collect();
             SelectedElement {
                 html: el.inner_html(),
                 text: el.text().collect::<Vec<_>>().join(""),
                 attrs,
+                node_type: 1,
+                contents,
             }
         })
         .collect();
@@ -64,16 +108,69 @@ fn native_select(html: String, selector: String) -> String {
     serde_json::to_string(&elements).unwrap_or_else(|_| "[]".to_string())
 }
 
+fn native_parse_url(raw: String, base: String) -> String {
+    let parsed = if base.is_empty() {
+        url::Url::parse(&raw)
+    } else {
+        url::Url::parse(&base).and_then(|b| b.join(&raw))
+    };
+    match parsed {
+        Ok(u) => {
+            let origin = if let Some(host) = u.host_str() {
+                match u.port() {
+                    Some(p) => format!("{}://{}:{}", u.scheme(), host, p),
+                    None => format!("{}://{}", u.scheme(), host),
+                }
+            } else {
+                String::new()
+            };
+            let host = match (u.host_str(), u.port()) {
+                (Some(h), Some(p)) => format!("{h}:{p}"),
+                (Some(h), None) => h.to_string(),
+                _ => String::new(),
+            };
+            let search = u
+                .query()
+                .map(|q| format!("?{q}"))
+                .unwrap_or_default();
+            let hash = u
+                .fragment()
+                .map(|f| format!("#{f}"))
+                .unwrap_or_default();
+            json!({
+                "href": u.as_str(),
+                "origin": origin,
+                "protocol": format!("{}:", u.scheme()),
+                "host": host,
+                "hostname": u.host_str().unwrap_or(""),
+                "port": u.port().map(|p| p.to_string()).unwrap_or_default(),
+                "pathname": u.path(),
+                "search": search,
+                "hash": hash
+            })
+            .to_string()
+        }
+        Err(e) => json!({ "error": e.to_string() }).to_string(),
+    }
+}
+
 const CHEERIO_SHIM_JS: &str = r#"
 (function() {
   function makeCollection(items) {
+    var list = items || [];
     var col = {
-      _items: items || [],
-      length: (items || []).length,
+      _items: list,
+      length: list.length,
       attr: function(name) {
         if (!this._items.length) return undefined;
         var a = this._items[0].attrs;
         return a && Object.prototype.hasOwnProperty.call(a, name) ? a[name] : undefined;
+      },
+      prop: function(name) { return this.attr(name); },
+      data: function(name) { return this.attr("data-" + name); },
+      hasClass: function(cls) {
+        var c = this.attr("class") || "";
+        return c.split(/\s+/).indexOf(cls) !== -1;
       },
       text: function() {
         return this._items.map(function(it) { return it.text || ""; }).join("");
@@ -91,12 +188,68 @@ const CHEERIO_SHIM_JS: &str = r#"
         var idx = i < 0 ? this._items.length + i : i;
         return makeCollection(idx >= 0 && idx < this._items.length ? [this._items[idx]] : []);
       },
+      get: function(i) {
+        if (i === undefined) return this._items.slice();
+        var idx = i < 0 ? this._items.length + i : i;
+        return this._items[idx];
+      },
+      toArray: function() {
+        return this._items.slice();
+      },
       each: function(fn) {
         for (var i = 0; i < this._items.length; i++) {
           var res = fn.call(this._items[i], i, this._items[i]);
           if (res === false) break;
         }
         return this;
+      },
+      contents: function() {
+        var out = [];
+        for (var i = 0; i < this._items.length; i++) {
+          var c = this._items[i].contents || [];
+          for (var j = 0; j < c.length; j++) out.push(c[j]);
+        }
+        return makeCollection(out);
+      },
+      children: function(sel) {
+        var out = [];
+        for (var i = 0; i < this._items.length; i++) {
+          if (sel) {
+            var raw = __native_select("<div>" + (this._items[i].html || "") + "</div>", sel);
+            var parsed = JSON.parse(raw);
+            for (var j = 0; j < parsed.length; j++) out.push(parsed[j]);
+          } else {
+            var c = this._items[i].contents || [];
+            for (var k = 0; k < c.length; k++) {
+              if (c[k].nodeType === 1) out.push(c[k]);
+            }
+          }
+        }
+        return makeCollection(out);
+      },
+      filter: function(fnOrSel) {
+        var out = [];
+        if (typeof fnOrSel === "function") {
+          for (var i = 0; i < this._items.length; i++) {
+            if (fnOrSel.call(this._items[i], i, this._items[i])) {
+              out.push(this._items[i]);
+            }
+          }
+        }
+        return makeCollection(out);
+      },
+      not: function(fnOrSel) {
+        var out = [];
+        if (typeof fnOrSel === "function") {
+          for (var i = 0; i < this._items.length; i++) {
+            if (!fnOrSel.call(this._items[i], i, this._items[i])) {
+              out.push(this._items[i]);
+            }
+          }
+        } else {
+          out = this._items.slice();
+        }
+        return makeCollection(out);
       },
       find: function(sel) {
         var out = [];
@@ -110,11 +263,15 @@ const CHEERIO_SHIM_JS: &str = r#"
       map: function(fn) {
         var out = [];
         for (var i = 0; i < this._items.length; i++) {
-          out.push(fn.call(this._items[i], i, this._items[i]));
+          var val = fn.call(this._items[i], i, this._items[i]);
+          if (val !== null && val !== undefined) out.push(val);
         }
-        return out;
+        return makeCollection(out);
       }
     };
+    for (var idx = 0; idx < list.length; idx++) {
+      col[idx] = list[idx];
+    }
     return col;
   }
 
@@ -126,7 +283,7 @@ const CHEERIO_SHIM_JS: &str = r#"
           var raw = __native_select(doc, selectorOrEl);
           return makeCollection(JSON.parse(raw));
         }
-        if (selectorOrEl && typeof selectorOrEl === "object" && "html" in selectorOrEl) {
+        if (selectorOrEl && typeof selectorOrEl === "object" && ("html" in selectorOrEl || "text" in selectorOrEl)) {
           return makeCollection([selectorOrEl]);
         }
         return makeCollection([]);
@@ -142,6 +299,136 @@ const CHEERIO_SHIM_JS: &str = r#"
     error: function() {},
     info: function() {}
   };
+
+  var B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+  globalThis.btoa = function(input) {
+    var str = String(input);
+    var out = "";
+    for (var i = 0; i < str.length; i += 3) {
+      var a = str.charCodeAt(i) & 0xff;
+      var hasB = i + 1 < str.length;
+      var hasC = i + 2 < str.length;
+      var b = hasB ? str.charCodeAt(i + 1) & 0xff : 0;
+      var c = hasC ? str.charCodeAt(i + 2) & 0xff : 0;
+      var n = (a << 16) | (b << 8) | c;
+      out += B64[(n >> 18) & 63] + B64[(n >> 12) & 63] + (hasB ? B64[(n >> 6) & 63] : "=") + (hasC ? B64[n & 63] : "=");
+    }
+    return out;
+  };
+  globalThis.atob = function(input) {
+    var str = String(input).replace(/[\r\n\s=]+$/g, "").replace(/[\r\n\s]/g, "");
+    var out = "";
+    for (var i = 0; i < str.length; i += 4) {
+      var c1 = B64.indexOf(str[i]);
+      var c2 = B64.indexOf(str[i + 1]);
+      var c3 = i + 2 < str.length ? B64.indexOf(str[i + 2]) : -1;
+      var c4 = i + 3 < str.length ? B64.indexOf(str[i + 3]) : -1;
+      var n = (c1 << 18) | (c2 << 12) | ((c3 > -1 ? c3 : 0) << 6) | (c4 > -1 ? c4 : 0);
+      out += String.fromCharCode((n >> 16) & 0xff);
+      if (c3 > -1) out += String.fromCharCode((n >> 8) & 0xff);
+      if (c4 > -1) out += String.fromCharCode(n & 0xff);
+    }
+    return out;
+  };
+
+  class URLSearchParams {
+    constructor(init) {
+      this._entries = [];
+      if (typeof init === "string") {
+        var s = init.charAt(0) === "?" ? init.slice(1) : init;
+        if (s) {
+          var pairs = s.split("&");
+          for (var i = 0; i < pairs.length; i++) {
+            var eq = pairs[i].indexOf("=");
+            var k = eq >= 0 ? pairs[i].slice(0, eq) : pairs[i];
+            var v = eq >= 0 ? pairs[i].slice(eq + 1) : "";
+            this._entries.push([decodeURIComponent(k.replace(/\+/g, " ")), decodeURIComponent(v.replace(/\+/g, " "))]);
+          }
+        }
+      } else if (init && typeof init === "object") {
+        var keys = Object.keys(init);
+        for (var j = 0; j < keys.length; j++) {
+          this.append(keys[j], String(init[keys[j]]));
+        }
+      }
+    }
+    append(k, v) { this._entries.push([String(k), String(v)]); }
+    get(k) {
+      for (var i = 0; i < this._entries.length; i++) if (this._entries[i][0] === k) return this._entries[i][1];
+      return null;
+    }
+    getAll(k) {
+      var out = [];
+      for (var i = 0; i < this._entries.length; i++) if (this._entries[i][0] === k) out.push(this._entries[i][1]);
+      return out;
+    }
+    has(k) { return this.get(k) !== null; }
+    set(k, v) { this.delete(k); this.append(k, v); }
+    delete(k) { this._entries = this._entries.filter(function(e) { return e[0] !== k; }); }
+    toString() {
+      return this._entries.map(function(e) { return encodeURIComponent(e[0]) + "=" + encodeURIComponent(e[1]); }).join("&");
+    }
+  }
+  globalThis.URLSearchParams = URLSearchParams;
+
+  class URL {
+    constructor(url, base) {
+      var res = JSON.parse(__native_parse_url(String(url), base ? String(base) : ""));
+      if (res.error) throw new TypeError(res.error);
+      this.href = res.href;
+      this.origin = res.origin;
+      this.protocol = res.protocol;
+      this.host = res.host;
+      this.hostname = res.hostname;
+      this.port = res.port;
+      this.pathname = res.pathname;
+      this.search = res.search;
+      this.hash = res.hash;
+      this.searchParams = new URLSearchParams(res.search);
+    }
+    toString() { return this.href; }
+    toJSON() { return this.href; }
+  }
+  globalThis.URL = URL;
+
+  class SafeBuffer extends Uint8Array {
+    static from(arg, enc) {
+      if (typeof arg === "string") {
+        var e = (enc || "utf8").toLowerCase();
+        if (e === "base64") {
+          var bin = globalThis.atob(arg);
+          var arr = new SafeBuffer(bin.length);
+          for (var i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+          return arr;
+        }
+        if (e === "hex") {
+          var len = Math.floor(arg.length / 2);
+          var out = new SafeBuffer(len);
+          for (var j = 0; j < len; j++) out[j] = parseInt(arg.substr(j * 2, 2), 16);
+          return out;
+        }
+        var utf8 = unescape(encodeURIComponent(arg));
+        var buf = new SafeBuffer(utf8.length);
+        for (var k = 0; k < utf8.length; k++) buf[k] = utf8.charCodeAt(k);
+        return buf;
+      }
+      return new SafeBuffer(arg || 0);
+    }
+    toString(enc) {
+      var e = (enc || "utf8").toLowerCase();
+      var bin = "";
+      for (var i = 0; i < this.length; i++) bin += String.fromCharCode(this[i]);
+      if (e === "base64") return globalThis.btoa(bin);
+      if (e === "hex") {
+        var hex = "";
+        for (var j = 0; j < this.length; j++) hex += (this[j] < 16 ? "0" : "") + this[j].toString(16);
+        return hex;
+      }
+      if (e === "binary" || e === "latin1") return bin;
+      try { return decodeURIComponent(escape(bin)); } catch (_) { return bin; }
+    }
+  }
+  globalThis.Buffer = SafeBuffer;
 
   globalThis.fetch = function(url, init) {
     init = init || {};
@@ -190,8 +477,23 @@ pub async fn execute_extension_js(
     options: RuntimeOptions,
 ) -> CoreResult<Value> {
     let handle = tokio::runtime::Handle::current();
+    let allowed_for_redirects = Arc::new(options.allowed_hosts.clone());
+    let redirect_hosts = allowed_for_redirects.clone();
     let client = reqwest::Client::builder()
-        .redirect(reqwest::redirect::Policy::none())
+        .redirect(reqwest::redirect::Policy::custom(move |attempt| {
+            if attempt.previous().len() >= 5 {
+                return attempt.error("Too many redirects");
+            }
+            if validate_public_url(attempt.url().as_str()).is_err() {
+                return attempt.error("Redirect target blocked by SSRF guard");
+            }
+            if let Some(host) = attempt.url().host_str() {
+                if !is_host_allowed(host, &redirect_hosts) {
+                    return attempt.error("Redirect host not allowed");
+                }
+            }
+            attempt.follow()
+        }))
         .timeout(Duration::from_secs(20))
         .build()
         .map_err(|e| CoreError::InvalidInput(format!("Failed creating sandbox HTTP client: {e}")))?;
@@ -208,16 +510,24 @@ pub async fn execute_extension_js(
         let context = Context::full(&runtime)
             .map_err(|e| CoreError::InvalidInput(format!("Failed creating QuickJS context: {e}")))?;
 
-        let allowed_hosts = Arc::new(options.allowed_hosts);
+        let allowed_hosts = allowed_for_redirects;
         let params_json = serde_json::to_string(&params)?;
 
-        let result_json: String = context.with(|ctx| -> CoreResult<String> {
+        context.with(|ctx| -> CoreResult<()> {
             let globals = ctx.globals();
 
             globals
                 .set(
                     "__native_select",
                     Function::new(ctx.clone(), native_select)
+                        .map_err(|e| CoreError::InvalidInput(e.to_string()))?,
+                )
+                .map_err(|e| CoreError::InvalidInput(e.to_string()))?;
+
+            globals
+                .set(
+                    "__native_parse_url",
+                    Function::new(ctx.clone(), native_parse_url)
                         .map_err(|e| CoreError::InvalidInput(e.to_string()))?,
                 )
                 .map_err(|e| CoreError::InvalidInput(e.to_string()))?;
@@ -250,16 +560,25 @@ pub async fn execute_extension_js(
                             let req_method = reqwest::Method::from_bytes(method.as_bytes())
                                 .unwrap_or(reqwest::Method::GET);
                             let mut hmap = HeaderMap::new();
+                            let mut has_ua = false;
                             if let Ok(parsed_headers) =
                                 serde_json::from_str::<HashMap<String, String>>(&headers_json)
                             {
                                 for (k, v) in parsed_headers {
+                                    if k.eq_ignore_ascii_case("user-agent") {
+                                        has_ua = true;
+                                    }
                                     if let (Ok(name), Ok(val)) = (
                                         HeaderName::from_bytes(k.as_bytes()),
                                         HeaderValue::from_str(&v),
                                     ) {
                                         hmap.insert(name, val);
                                     }
+                                }
+                            }
+                            if !has_ua {
+                                if let Ok(ua) = HeaderValue::from_str(DEFAULT_SANDBOX_UA) {
+                                    hmap.insert(reqwest::header::USER_AGENT, ua);
                                 }
                             }
 
@@ -307,17 +626,64 @@ pub async fn execute_extension_js(
 
             let wrapped = format!(
                 r#"(function() {{
+                    globalThis.__ext_done = false;
+                    globalThis.__ext_out = "null";
+                    globalThis.__ext_err = null;
                     var params = {params_json};
-                    var __result = (function() {{
-                        {code}
-                    }})();
-                    return JSON.stringify(__result === undefined ? null : __result);
+                    try {{
+                        var __result = (function() {{
+                            {code}
+                        }})();
+                        Promise.resolve(__result).then(
+                            function(val) {{
+                                globalThis.__ext_out = JSON.stringify(val === undefined ? null : val);
+                                globalThis.__ext_done = true;
+                            }},
+                            function(err) {{
+                                globalThis.__ext_err = err && err.message ? String(err.message) : String(err);
+                                globalThis.__ext_done = true;
+                            }}
+                        );
+                    }} catch (e) {{
+                        globalThis.__ext_err = e && e.message ? String(e.message) : String(e);
+                        globalThis.__ext_done = true;
+                    }}
                 }})()"#
             );
 
-            let out: String = ctx
-                .eval(wrapped)
+            ctx.eval::<(), _>(wrapped)
                 .map_err(|e| CoreError::InvalidInput(format!("Extension execution error: {e}")))?;
+            Ok(())
+        })?;
+
+        // Drain QuickJS microtask / Promise queue until settled or timed out
+        while runtime.is_job_pending() {
+            if Instant::now() >= deadline {
+                return Err(CoreError::InvalidInput(
+                    "Extension execution timed out".to_string(),
+                ));
+            }
+            match runtime.execute_pending_job() {
+                Ok(true) => continue,
+                Ok(false) => break,
+                Err(_) => {
+                    return Err(CoreError::InvalidInput(
+                        "Extension promise execution error".to_string(),
+                    ));
+                }
+            }
+        }
+
+        let result_json: String = context.with(|ctx| -> CoreResult<String> {
+            let globals = ctx.globals();
+            if let Ok(Some(err_msg)) = globals.get::<_, Option<String>>("__ext_err") {
+                return Err(CoreError::InvalidInput(format!(
+                    "Extension execution error: {err_msg}"
+                )));
+            }
+            let out = globals
+                .get::<_, String>("__ext_out")
+                .unwrap_or_else(|_| "null".to_string());
             Ok(out)
         })?;
 
@@ -377,5 +743,41 @@ mod tests {
         )
         .await;
         assert!(loop_res.is_err());
+    }
+
+    #[tokio::test]
+    async fn resolves_async_promises_and_web_globals() {
+        let code = r#"
+            async function run() {
+                const u = new URL('/watch?id=42', 'https://example.com');
+                const encoded = btoa('hello');
+                const decoded = atob(encoded);
+                const bufHex = Buffer.from('ab', 'utf8').toString('hex');
+                const $ = cheerio.load('<button><span>1</span> Server One</button>');
+                const txt = $('button').contents().filter((i, n) => n.nodeType === 3).text().trim();
+                return {
+                    href: u.href,
+                    id: u.searchParams.get('id'),
+                    decoded,
+                    bufHex,
+                    txt,
+                    feed: params.activeFeed
+                };
+            }
+            return run();
+        "#;
+        let out = execute_extension_js(
+            code.into(),
+            json!({ "activeFeed": "popular" }),
+            RuntimeOptions::default(),
+        )
+        .await
+        .unwrap();
+        assert_eq!(out["href"], "https://example.com/watch?id=42");
+        assert_eq!(out["id"], "42");
+        assert_eq!(out["decoded"], "hello");
+        assert_eq!(out["bufHex"], "6162");
+        assert_eq!(out["txt"], "Server One");
+        assert_eq!(out["feed"], "popular");
     }
 }
