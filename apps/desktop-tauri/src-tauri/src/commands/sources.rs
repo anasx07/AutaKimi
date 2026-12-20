@@ -664,7 +664,16 @@ pub async fn extension_execute(
 
     // Full SSRF protection via `validate_public_url` is enforced on every request
     // and redirect hop inside QuickJS (matching Electron's WORKER_FETCH).
-    let options = RuntimeOptions::default();
+    // Automatically replay cached Cloudflare session cookies captured via WebView bypass.
+    let cookies = state
+        .cf_cookies
+        .read()
+        .unwrap_or_else(|p| p.into_inner())
+        .clone();
+    let options = RuntimeOptions {
+        cookies,
+        ..RuntimeOptions::default()
+    };
 
     execute_extension_js(code, args.context_args.unwrap_or_else(|| json!({})), options)
         .await

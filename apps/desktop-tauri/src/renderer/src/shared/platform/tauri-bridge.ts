@@ -281,7 +281,7 @@ export function initTauriBridgeIfNeeded(): boolean {
       }
     },
     onDownloadEvent: (cb) => subscribeTauriEvent('download-event', cb),
-    onCfStatus: noopUnsub,
+    onCfStatus: (cb) => subscribeTauriEvent('cf-status', cb),
     onCacheInvalidate: noopUnsub,
     installUpdate: async () => {
       if (latestHasNativeUpdater) {
