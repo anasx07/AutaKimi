@@ -41,30 +41,30 @@ export const HeroSection = ({
 
   if (layout === 'sidebar') {
     return (
-      <div className="relative overflow-hidden rounded-xl border border-border bg-card p-4 shrink-0">
+      <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-card/75 backdrop-blur-md p-4 shrink-0 shadow-[0_12px_40px_-15px_rgba(0,0,0,0.6)]">
         {manga.coverUrl && (
           <div className="absolute inset-0 z-0 pointer-events-none">
             <img
               src={manga.coverUrl}
               alt=""
-              className="w-full h-full object-cover blur-3xl opacity-30 saturate-150 scale-125"
+              className="w-full h-full object-cover blur-3xl opacity-35 saturate-150 scale-125"
             />
             {ambientPalette && (
               <div
                 aria-hidden="true"
-                className="absolute inset-0 opacity-40 blur-2xl saturate-150 transition-opacity duration-500"
+                className="absolute inset-0 opacity-45 blur-2xl saturate-150 transition-opacity duration-500"
                 style={{ background: buildAmbientGradientStyle(ambientPalette) }}
               />
             )}
-            <div className="absolute inset-0 bg-gradient-to-t from-card via-card/85 to-card/30" />
+            <div className="absolute inset-0 bg-gradient-to-t from-card via-card/80 to-card/25" />
           </div>
         )}
 
         <div className="relative z-10 flex flex-col items-center text-center gap-3">
           <Card
             className={cn(
-              'w-44 sm:w-48 aspect-[2/3] flex-shrink-0 shadow-xl overflow-hidden rounded-xl',
-              mediaType === 'manga' ? 'border-border' : 'border-primary/25'
+              'w-44 sm:w-48 aspect-[2/3] flex-shrink-0 overflow-hidden rounded-xl ring-1 ring-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.65)] transition-transform duration-300 hover:scale-[1.02]',
+              mediaType === 'manga' ? 'border-border/60' : 'border-primary/30'
             )}
           >
             {manga.coverUrl ? (
@@ -122,12 +122,12 @@ export const HeroSection = ({
               </Tooltip>
             </div>
 
-            <div className="flex flex-wrap items-center justify-center gap-1.5 pt-0.5">
-              {manga.pkg &&
-                (isFullySupported ? (
+            {manga.pkg && (isFullySupported || extension?.status === 'wip') && (
+              <div className="flex flex-wrap items-center justify-center gap-1.5 pt-0.5">
+                {isFullySupported ? (
                   <Badge
                     variant="outline"
-                    className="text-[10px] px-1.5 py-0 h-4.5 bg-emerald-500/10 text-emerald-500 border-emerald-500/20 gap-1 font-semibold"
+                    className="text-[10px] px-1.5 py-0 h-4.5 bg-emerald-500/10 text-emerald-400 border-emerald-500/25 gap-1 font-semibold"
                   >
                     <ShieldCheck className="h-3 w-3" />
                     SUPPORTED
@@ -135,13 +135,14 @@ export const HeroSection = ({
                 ) : (
                   <Badge
                     variant="outline"
-                    className="text-[10px] px-1.5 py-0 h-4.5 bg-amber-500/10 text-amber-500 border-amber-500/20 gap-1 font-semibold"
+                    className="text-[10px] px-1.5 py-0 h-4.5 bg-amber-500/10 text-amber-400 border-amber-500/25 gap-1 font-semibold"
                   >
                     <ShieldAlert className="h-3 w-3" />
-                    NOT YET SUPPORTED
+                    WIP
                   </Badge>
-                ))}
-            </div>
+                )}
+              </div>
+            )}
 
             {manga.url && (
               <button
@@ -243,11 +244,11 @@ export const HeroSection = ({
                     {extension?.name || manga.pkg?.split('.').pop()} ({extLang.toUpperCase()})
                   </button>
                 </Tooltip>
-                {manga.pkg &&
+                {manga.pkg && (isFullySupported || extension?.status === 'wip') &&
                   (isFullySupported ? (
                     <Badge
                       variant="outline"
-                      className="text-[10px] px-1.5 py-0 h-4.5 bg-emerald-500/10 text-emerald-500 border-emerald-500/20 gap-1 font-bold"
+                      className="text-[10px] px-1.5 py-0 h-4.5 bg-emerald-500/10 text-emerald-400 border-emerald-500/25 gap-1 font-bold"
                     >
                       <ShieldCheck className="h-3 w-3" />
                       SUPPORTED
@@ -255,10 +256,10 @@ export const HeroSection = ({
                   ) : (
                     <Badge
                       variant="outline"
-                      className="text-[10px] px-1.5 py-0 h-4.5 bg-amber-500/10 text-amber-500 border-amber-500/20 gap-1 font-bold"
+                      className="text-[10px] px-1.5 py-0 h-4.5 bg-amber-500/10 text-amber-400 border-amber-500/25 gap-1 font-bold"
                     >
                       <ShieldAlert className="h-3 w-3" />
-                      NOT YET SUPPORTED
+                      WIP
                     </Badge>
                   ))}
               </span>

@@ -433,13 +433,28 @@ export function MediaDetailsView({
     <div
       ref={scrollContainerRef}
       className={cn(
-        'flex-1 flex flex-col h-full min-h-0 bg-background overflow-x-hidden anime-details-page',
+        'relative flex-1 flex flex-col h-full min-h-0 bg-background overflow-x-hidden anime-details-page',
         pinDetailsHeader || lockWatchViewport
           ? 'overflow-y-auto lg:overflow-hidden'
           : 'overflow-y-auto'
       )}
     >
-      <div className="sticky top-0 z-50 shrink-0 flex items-center justify-between px-4 py-2.5 bg-background/80 backdrop-blur-md border-b border-border/50 gap-4">
+      {/* Full-bleed cinematic blurred cover backdrop */}
+      {normalized.coverUrl && !isInlineWatchActive && (
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-[360px] overflow-hidden z-0 select-none"
+        >
+          <img
+            src={normalized.coverUrl}
+            alt=""
+            className="w-full h-full object-cover blur-3xl opacity-25 saturate-150 scale-110"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-background/25 via-background/75 to-background" />
+        </div>
+      )}
+
+      <div className="sticky top-0 z-50 shrink-0 flex items-center justify-between px-4 py-2.5 bg-background/70 backdrop-blur-xl border-b border-white/[0.06] gap-4">
         <div className="flex items-center gap-3 min-w-0">
           <Button
             variant="ghost"
@@ -789,7 +804,7 @@ export function MediaDetailsView({
 
       {(!isInlineWatchActive || isTheaterMode) && (
         pinDetailsHeader ? (
-          <div className="max-w-[1440px] mx-auto w-full flex-1 lg:min-h-0 px-6 py-4 grid grid-cols-1 lg:grid-cols-[340px_minmax(0,1fr)] gap-5 items-stretch">
+          <div className="relative z-10 max-w-[1440px] mx-auto w-full flex-1 lg:min-h-0 px-6 py-4 grid grid-cols-1 lg:grid-cols-[340px_minmax(0,1fr)] gap-5 items-stretch">
             {/* Left Fixed Info Column */}
             <div className="flex flex-col lg:min-h-0 lg:overflow-y-auto no-scrollbar gap-3">
               {isLoading ? (

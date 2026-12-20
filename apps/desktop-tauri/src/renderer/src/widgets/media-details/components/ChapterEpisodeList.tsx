@@ -170,7 +170,7 @@ export const ChapterEpisodeList = ({
     return (
       <div
         key={item.id}
-        className="flex items-center justify-between w-full px-4 py-3 hover:bg-secondary/40 transition-colors duration-150 group cursor-pointer relative border-b border-border/40 last:border-b-0"
+        className="flex items-center justify-between w-full px-4 py-3 hover:bg-primary/[0.06] transition-all duration-150 group cursor-pointer relative border-b border-border/40 last:border-b-0 before:content-[''] before:absolute before:left-0 before:inset-y-2 before:w-[3px] before:rounded-r-full before:bg-primary before:opacity-0 hover:before:opacity-100 before:transition-opacity"
         onClick={() => onItemClick(item)}
       >
         <div className="flex-1 flex flex-col items-start text-left min-w-0 pr-4">
@@ -271,7 +271,7 @@ export const ChapterEpisodeList = ({
             variant="ghost"
             size="icon"
             className={cn(
-              'h-10 w-10 text-primary/70 hover:text-primary transition-all duration-300 transform group-hover:scale-110',
+              'h-9 w-9 rounded-full text-primary/70 group-hover:text-primary group-hover:bg-primary/15 transition-all duration-200 transform group-hover:scale-105',
               isRead && 'opacity-80'
             )}
           >
@@ -488,7 +488,7 @@ export const ChapterEpisodeList = ({
       {!(isLoading && (!items || items.length === 0)) && !(error && (!items || !items.length)) && (
         <div
           className={cn(
-            'border border-border rounded-xl bg-card overflow-hidden shadow-none',
+            'border border-white/[0.08] rounded-2xl bg-card/80 backdrop-blur-sm overflow-hidden shadow-[0_12px_36px_-18px_rgba(0,0,0,0.55)]',
             fillHeight && 'flex-1 min-h-0 flex flex-col'
           )}
         >
