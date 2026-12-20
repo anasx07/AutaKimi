@@ -13,6 +13,7 @@ import {
   applyCustomThemeVariables,
   clearCustomThemeVariables
 } from '@renderer/shared/lib/colorUtils'
+import { getSystemStudioPalette } from '@renderer/shared/config/studioPalettes'
 
 type SettingsState = SettingsSchema['app'] &
   SettingsSchema['network'] &
@@ -76,6 +77,21 @@ const applyTheme = (
     localStorage.setItem('colorTheme', colorTheme)
   } catch {}
 
+  if (theme === 'system') {
+    const osDark =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-color-scheme: dark)').matches
+    const sysPalette = getSystemStudioPalette(osDark)
+    applyCustomThemeVariables({
+      accent: sysPalette.accent,
+      background: sysPalette.background,
+      surface: sysPalette.surface,
+      foreground: sysPalette.foreground,
+      font: customConfig?.font || DEFAULT_CUSTOM_THEME.font
+    })
+    return
+  }
+
   if (colorTheme === 'custom') {
     applyCustomThemeVariables(customConfig || DEFAULT_CUSTOM_THEME)
     return
@@ -84,9 +100,7 @@ const applyTheme = (
   // Clear any active custom CSS variable overrides
   clearCustomThemeVariables()
 
-  const isDark =
-    theme === 'dark' ||
-    (theme === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches)
+  const isDark = theme === 'dark'
 
   if (isDark) document.documentElement.classList.add('dark')
   else document.documentElement.classList.remove('dark')
@@ -103,8 +117,11 @@ const applyTheme = (
 export const useSettingsStore = create<SettingsState>((set, get) => ({
   // App
   theme: 'system',
-  colorTheme: 'default',
-  customThemeConfig: DEFAULT_CUSTOM_THEME,
+  colorTheme: 'custom',
+  customThemeConfig: {
+    ...DEFAULT_CUSTOM_THEME,
+    ...getSystemStudioPalette()
+  },
   appIcon: DEFAULT_APP_ICON_ID,
   showNsfw: false,
   selectedLangs: ['all'],
@@ -444,3 +461,15 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     })
   }
 }))
+
+// Live OS dark/light change listener for System Sync (Obsidian <-> Paper)
+if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+  const mediaQuery = window.matchMedia('(prefers-color-scheme: dark)')
+  const handleSystemThemeChange = () => {
+    const state = useSettingsStore.getState()
+    if (state.theme === 'system') {
+      applyTheme('system', state.colorTheme, state.customThemeConfig)
+    }
+  }
+  mediaQuery.addEventListener?.('change', handleSystemThemeChange)
+}

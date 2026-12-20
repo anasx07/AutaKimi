@@ -13,7 +13,7 @@ export interface StudioPalettePreset {
 export const STUDIO_PALETTES: StudioPalettePreset[] = [
   {
     id: 'autakimi',
-    name: 'AutaKimi',
+    name: 'Crimson',
     subtitle: 'Volcanic charcoal & signature crimson',
     background: '#0E0B0D',
     surface: '#1B1519',
@@ -75,6 +75,26 @@ export const STUDIO_FONTS = [
   'JetBrains Mono',
   'Cairo'
 ] as const
+
+export const OBSIDIAN_PALETTE = STUDIO_PALETTES.find((p) => p.id === 'obsidian')!
+export const PAPER_PALETTE = STUDIO_PALETTES.find((p) => p.id === 'paper')!
+
+export function getSystemStudioPalette(isDark?: boolean): StudioPalettePreset {
+  const prefersDark =
+    isDark ??
+    (typeof window !== 'undefined' &&
+      window.matchMedia?.('(prefers-color-scheme: dark)').matches)
+  return prefersDark ? OBSIDIAN_PALETTE : PAPER_PALETTE
+}
+
+export function isLightStudioPalette(palette: Pick<StudioPalettePreset, 'background'>): boolean {
+  const hex = palette.background.replace('#', '')
+  if (hex.length !== 6) return false
+  const r = parseInt(hex.slice(0, 2), 16)
+  const g = parseInt(hex.slice(2, 4), 16)
+  const b = parseInt(hex.slice(4, 6), 16)
+  return (r * 299 + g * 587 + b * 114) / 1000 > 128
+}
 
 export function findMatchingStudioPalette(
   config?: Partial<CustomThemeConfig> | null
