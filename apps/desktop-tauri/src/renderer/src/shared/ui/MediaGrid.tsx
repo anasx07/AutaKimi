@@ -72,7 +72,7 @@ export function MediaGridItem({
           }
         }}
         className={cn(
-          'group relative h-[152px] cursor-pointer overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0b0b0e] transition-all duration-300 ease-out hover:-translate-y-1 hover:border-primary/60 hover:shadow-[0_16px_34px_-12px_hsl(var(--primary)/0.38)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+          'group relative h-[172px] cursor-pointer overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0b0b0e] transition-all duration-300 ease-out hover:-translate-y-1 hover:border-primary/60 hover:shadow-[0_16px_34px_-12px_hsl(var(--primary)/0.38)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
           className
         )}
       >
@@ -94,10 +94,10 @@ export function MediaGridItem({
           className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#09090c]/95 via-[#09090c]/85 to-[#09090c]/30 z-0"
         />
 
-        {/* Right Artwork Slice — Signature Diagonal Katana Cut (undistorted vertical cover!) */}
+        {/* Right Artwork Slice — True-Portrait Ratio (~132x172) with Diagonal Katana Cut so full poster & logo stay visible */}
         <div
-          className="absolute inset-y-0 right-0 w-[44%] overflow-hidden z-10"
-          style={{ clipPath: 'polygon(18% 0, 100% 0, 100% 100%, 0% 100%)' }}
+          className="absolute inset-y-0 right-0 w-[134px] sm:w-[140px] overflow-hidden z-10"
+          style={{ clipPath: 'polygon(14% 0, 100% 0, 100% 100%, 0% 100%)' }}
         >
           {coverUrl && !imgError ? (
             <img
@@ -105,7 +105,7 @@ export function MediaGridItem({
               alt={title}
               referrerPolicy="no-referrer"
               onError={() => setImgError(true)}
-              className="w-full h-full object-cover object-[center_20%] group-hover:scale-110 transition-transform duration-500 ease-out"
+              className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500 ease-out"
               loading="lazy"
             />
           ) : (
@@ -138,15 +138,15 @@ export function MediaGridItem({
         />
 
         {/* Left Cinema Metadata & Action Panel */}
-        <div className="relative z-20 h-full w-[63%] pl-3.5 pr-4 py-3.5 flex items-stretch gap-3">
+        <div className="relative z-20 h-full pr-[144px] sm:pr-[150px] pl-3.5 py-3.5 flex items-stretch gap-3">
           {/* Glowing Vertical Katana Accent Bar */}
           <span
             aria-hidden="true"
-            className="w-1 self-center h-11 group-hover:h-14 rounded-full bg-primary shadow-[0_0_12px_hsl(var(--primary)/0.75)] transition-all duration-300 shrink-0"
+            className="w-1 self-center h-12 group-hover:h-16 rounded-full bg-primary shadow-[0_0_12px_hsl(var(--primary)/0.75)] transition-all duration-300 shrink-0"
           />
 
           <div className="flex flex-col justify-between min-w-0 flex-1">
-            {/* Top row: Source Pill + optional footerBadge */}
+            {/* Top row: Source Pill or single Anime/footerBadge (no duplicate Anime pills) */}
             <div className="flex items-center gap-1.5 min-w-0">
               {sourceName ? (
                 <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/[0.07] backdrop-blur-md px-2 py-0.5 text-[10px] font-semibold text-zinc-200 border border-white/10">
@@ -156,11 +156,11 @@ export function MediaGridItem({
                   />
                   <span className="truncate">{sourceName}</span>
                 </span>
-              ) : (
+              ) : !footerBadge ? (
                 <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-primary border border-primary/25">
                   <Play className="h-2.5 w-2.5 fill-current" /> Anime
                 </span>
-              )}
+              ) : null}
               {footerBadge && <div className="shrink-0">{footerBadge}</div>}
             </div>
 
