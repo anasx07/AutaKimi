@@ -7,7 +7,7 @@ import {
   MAX_EYE_CARE_DIMMING,
   MAX_EYE_CARE_WARMTH,
 } from "@common/utils/eyeCare";
-import { SettingsMapper } from "../apps/desktop/src/renderer/src/shared/lib/settings.mapper";
+import { SettingsMapper } from "../apps/desktop-tauri/src/renderer/src/shared/lib/settings.mapper";
 
 describe("Night Eye-Care Filter (Kindle)", () => {
   it("returns inactive null overlays when disabled", () => {

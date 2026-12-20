@@ -1,13 +1,13 @@
 import { describe, it, expect } from "vitest";
-import { getPagedNavigationAction } from "../apps/desktop/src/renderer/src/widgets/reader/hooks/useKeyboardControls";
-import { calculateZoom } from "../apps/desktop/src/renderer/src/widgets/reader/hooks/useZoom";
+import { getPagedNavigationAction } from "../apps/desktop-tauri/src/renderer/src/widgets/reader/hooks/useKeyboardControls";
+import { calculateZoom } from "../apps/desktop-tauri/src/renderer/src/widgets/reader/hooks/useZoom";
 import {
   buildDoublePageSpreads,
   getDoublePageSlot,
   getNextDoublePage,
   getPrevDoublePage,
   isWideSpreadDimensions,
-} from "../apps/desktop/src/renderer/src/widgets/reader/lib/doublePageSpread";
+} from "../apps/desktop-tauri/src/renderer/src/widgets/reader/lib/doublePageSpread";
 
 describe("Paged Reader Keyboard Navigation Actions", () => {
   describe("Paged RTL & Double RTL", () => {

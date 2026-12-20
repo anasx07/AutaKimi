@@ -6,19 +6,18 @@ import tailwindcss from 'tailwindcss'
 import autoprefixer from 'autoprefixer'
 
 const require = createRequire(import.meta.url)
-const desktopRoot = resolve(__dirname, '../desktop')
-const desktopTailwind = require(resolve(desktopRoot, 'tailwind.config.js'))
+const tailwindConfig = require(resolve(__dirname, 'tailwind.config.js'))
 
 export default defineConfig({
-  root: resolve(desktopRoot, 'src/renderer'),
+  root: resolve(__dirname, 'src/renderer'),
   css: {
     postcss: {
       plugins: [
         tailwindcss({
-          ...desktopTailwind,
+          ...tailwindConfig,
           content: [
-            resolve(desktopRoot, 'src/renderer/index.html'),
-            resolve(desktopRoot, 'src/renderer/src/**/*.{js,ts,jsx,tsx}')
+            resolve(__dirname, 'src/renderer/index.html'),
+            resolve(__dirname, 'src/renderer/src/**/*.{js,ts,jsx,tsx}')
           ]
         }),
         autoprefixer()
@@ -27,10 +26,9 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@renderer': resolve(desktopRoot, 'src/renderer/src'),
+      '@renderer': resolve(__dirname, 'src/renderer/src'),
       '@common': resolve(__dirname, '../../packages/sdk/src'),
-      '@autakimi/sdk': resolve(__dirname, '../../packages/sdk/src'),
-      '@mobile': resolve(desktopRoot, 'src/mobile')
+      '@autakimi/sdk': resolve(__dirname, '../../packages/sdk/src')
     }
   },
   server: {
@@ -38,7 +36,7 @@ export default defineConfig({
     strictPort: true
   },
   build: {
-    outDir: resolve(desktopRoot, 'out/renderer'),
+    outDir: resolve(__dirname, 'out/renderer'),
     emptyOutDir: true
   },
   plugins: [react()]

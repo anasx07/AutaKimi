@@ -3,8 +3,8 @@ import {
   computeAvailableUpdates,
   findInstalledMatch,
   resolveInstallPayload,
-} from "../apps/desktop/src/renderer/src/entities/extension/lib/updates";
-import type { ExtensionMetadata } from "../apps/desktop/src/renderer/src/shared/model/extension.store";
+} from "../apps/desktop-tauri/src/renderer/src/entities/extension/lib/updates";
+import type { ExtensionMetadata } from "../apps/desktop-tauri/src/renderer/src/shared/model/extension.store";
 import {
   buildCatalogKey,
   extractBasePkg,

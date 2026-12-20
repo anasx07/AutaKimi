@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { buildEpisodeMediaMetadataPayload } from "../apps/desktop/src/renderer/src/widgets/anime-viewer/hooks/useMediaSession";
+import { buildEpisodeMediaMetadataPayload } from "../apps/desktop-tauri/src/renderer/src/widgets/anime-viewer/hooks/useMediaSession";
 
 describe("buildEpisodeMediaMetadataPayload", () => {
   it("formats anime title, episode number, episode title, and cover artwork for OS media flyout", () => {
