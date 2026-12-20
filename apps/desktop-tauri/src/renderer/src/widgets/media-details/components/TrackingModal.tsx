@@ -113,6 +113,7 @@ export function TrackingModal({ isOpen, onClose, manga, mediaType = 'manga' }: T
     if (isOpen && currentUser && !currentTracker && !linkedMedia && manga.title) {
       handleSearch(manga.title)
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, currentUser, currentTracker, linkedMedia, manga.title])
 
   const handleSearch = async (queryText: string) => {

@@ -61,9 +61,10 @@ export function useMediaData(type: MediaType, initialMedia: Media | null) {
   }, [initialMedia, detailQuery.data])
 
   // Effects
+  const mergedMediaId = mergedMedia?.id
   useEffect(() => {
-    if (mergedMedia) loadProgress(mergedMedia.id)
-  }, [mergedMedia?.id, loadProgress])
+    if (mergedMediaId) loadProgress(mergedMediaId)
+  }, [mergedMediaId, loadProgress])
 
   return {
     mergedMedia,

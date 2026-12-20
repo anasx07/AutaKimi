@@ -681,6 +681,7 @@ export default function ChapterReader() {
         if (scrollRef.current) scrollRef.current.scrollTop = 0
       }
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeChapter?.id])
 
   useEffect(() => {
