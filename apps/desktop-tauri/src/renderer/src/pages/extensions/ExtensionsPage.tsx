@@ -455,7 +455,9 @@ export default function ExtensionsPage({
                 <span className="text-[10px] text-muted-foreground font-medium opacity-70">
                   {updateAvailable && installedMatch?.version
                     ? `v${installedMatch.version} → v${ext.version}`
-                    : `v${ext.version}`}
+                    : installedMatch?.version
+                      ? `v${installedMatch.version}`
+                      : `v${ext.version}`}
                 </span>
               </div>
             </div>
