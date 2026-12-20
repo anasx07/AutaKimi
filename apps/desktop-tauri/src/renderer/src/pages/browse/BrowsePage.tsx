@@ -6,6 +6,8 @@ import { useLibraryStore, useExtensionStore, useUIStore } from '@renderer/shared
 import { useMediaPagination } from '@renderer/entities/media/model/useMediaPagination'
 import { useExtensionMetadata } from '@renderer/entities/extension/model/useExtensionMetadata'
 import { SourceRegistry } from '@renderer/shared/api/sources/SourceRegistry'
+import { ExtensionResolver } from '@renderer/shared/api/sources/resolver'
+import type { FeedTab } from '@renderer/shared/api/sources/types'
 import {
   Button,
   Input,
@@ -65,15 +67,17 @@ export default function BrowsePage(): React.JSX.Element {
   // State definitions
   const [searchQuery, setSearchQuery] = useState('')
   const [debouncedSearch, setDebouncedSearch] = useState('')
-  const [browseFeed, setBrowseFeed] = useState<'popular' | 'latest'>('popular')
+  const [browseFeed, setBrowseFeed] = useState<string>('popular')
+  const [feedTabs, setFeedTabs] = useState<FeedTab[]>([
+    { id: 'popular', label: 'Popular' },
+    { id: 'latest', label: 'Latest' }
+  ])
   const [showFilters, setShowFilters] = useState(false)
   const { metadata } = useExtensionMetadata(activeExtension)
   const { domainOverrides } = useExtensionStore()
 
   const trimmedDebouncedSearch = debouncedSearch.trim()
-  const activeFeed: 'popular' | 'latest' | 'search' = trimmedDebouncedSearch
-    ? 'search'
-    : browseFeed
+  const activeFeed: string = trimmedDebouncedSearch ? 'search' : browseFeed
 
   const isSourceAnime = useMemo(() => {
     return pkg ? isAnimeExtension({ pkg }) : false
@@ -128,9 +132,36 @@ export default function BrowsePage(): React.JSX.Element {
     })
   }
 
-  // Reset filters when extension changes
+  // Reset filters and load dynamic feed tabs when extension changes
   useEffect(() => {
     setFilterValues({})
+    let cancelled = false
+    const fallbackTabs: FeedTab[] = [
+      { id: 'popular', label: 'Popular' },
+      { id: 'latest', label: 'Latest' }
+    ]
+    if (!activeExtension) {
+      setFeedTabs(fallbackTabs)
+      setBrowseFeed('popular')
+      return
+    }
+    setFeedTabs(fallbackTabs)
+    void (async () => {
+      try {
+        const runner = await ExtensionResolver.resolve(activeExtension)
+        const resolved = runner?.getFeedTabs ? await runner.getFeedTabs() : null
+        if (cancelled) return
+        if (Array.isArray(resolved) && resolved.length > 0) {
+          setFeedTabs(resolved)
+          setBrowseFeed((prev) => (resolved.some((t) => t.id === prev) ? prev : resolved[0].id))
+        }
+      } catch {
+        if (!cancelled) setFeedTabs(fallbackTabs)
+      }
+    })()
+    return () => {
+      cancelled = true
+    }
   }, [activeExtension])
 
   const feedLabels = useMemo(
@@ -142,6 +173,19 @@ export default function BrowsePage(): React.JSX.Element {
       },
     [source]
   )
+
+  const resolvedFeedTabs = useMemo(() => {
+    if (feedTabs.length > 0) {
+      return feedTabs.map((t) => ({
+        id: t.id,
+        label: feedLabels[t.id] || t.label
+      }))
+    }
+    return [
+      { id: 'popular', label: feedLabels.popular || 'Popular' },
+      { id: 'latest', label: feedLabels.latest || 'Latest' }
+    ]
+  }, [feedTabs, feedLabels])
 
   return (
     <MobilePage
@@ -180,24 +224,24 @@ export default function BrowsePage(): React.JSX.Element {
       }
       headerExtra={
         <div className="space-y-3">
-          {/* Tabs (Feed Selection) */}
+          {/* Tabs (Dynamic Feed Selection) */}
           <div className="flex items-center gap-1 p-1 bg-secondary/60 rounded-lg border border-border overflow-x-auto no-scrollbar">
-            {(['popular', 'latest'] as const).map((feed) => (
+            {resolvedFeedTabs.map((tab) => (
               <button
-                key={feed}
+                key={tab.id}
                 onClick={() => {
-                  setBrowseFeed(feed)
+                  setBrowseFeed(tab.id)
                   setSearchQuery('')
                   setDebouncedSearch('')
                 }}
                 className={cn(
                   'px-4 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap flex-1',
-                  activeFeed === feed
+                  activeFeed === tab.id
                     ? 'bg-card text-foreground shadow-sm border border-border font-semibold'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
-                {feedLabels[feed] || feed}
+                {tab.label}
               </button>
             ))}
           </div>
