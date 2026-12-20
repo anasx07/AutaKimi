@@ -26,8 +26,8 @@ export function MediaCardSkeleton({
 } = {}) {
   if (mediaType === 'anime') {
     return (
-      <div className="relative h-[172px] w-full rounded-2xl overflow-hidden border border-border/60 bg-card/70 flex items-stretch">
-        <div className="flex-1 pr-[144px] p-4 flex flex-col justify-between">
+      <div className="relative h-[176px] w-full rounded-2xl overflow-hidden border border-border/60 bg-card/70 flex items-stretch">
+        <div className="flex-1 p-4 flex flex-col justify-between">
           <Skeleton variant="rectangular" className="w-20 h-4 rounded-full" />
           <div className="space-y-2">
             <Skeleton variant="text" className="w-4/5 h-4" />
@@ -38,10 +38,9 @@ export function MediaCardSkeleton({
             <Skeleton variant="rectangular" className="w-14 h-5 rounded-full opacity-60" />
           </div>
         </div>
-        <div
-          className="absolute inset-y-0 right-0 w-[134px] sm:w-[140px] bg-muted/30 animate-pulse"
-          style={{ clipPath: 'polygon(14% 0, 100% 0, 100% 100%, 0% 100%)' }}
-        />
+        <div className="p-2 shrink-0">
+          <Skeleton className="h-full aspect-[2/3] rounded-xl" />
+        </div>
       </div>
     )
   }
