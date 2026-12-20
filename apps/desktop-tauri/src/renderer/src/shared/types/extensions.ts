@@ -1,3 +1,5 @@
+export type ExtensionStatus = 'supported' | 'partial' | 'broken'
+
 export interface Extension {
   name: string
   pkg: string
@@ -7,7 +9,7 @@ export interface Extension {
   nsfw?: boolean
   hasReadme?: boolean
   hasChangelog?: boolean
-  status?: string
+  status?: ExtensionStatus | string
   isFullySupported?: boolean
   type?: 'manga' | 'anime'
 }

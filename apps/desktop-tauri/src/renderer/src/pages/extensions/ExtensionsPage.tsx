@@ -30,7 +30,7 @@ import {
 } from '@renderer/entities/extension/api/useExtensionQueries'
 import { findInstalledMatch, resolveInstallPayload } from '@renderer/entities/extension/lib/updates'
 import { extractBasePkg, getRepoMeta, normalizeRepoKey } from '@common/services/repoIdentity'
-import { isFullySupported } from '@renderer/shared/api/sources'
+import { getExtensionStatus, isFullySupported } from '@renderer/shared/api/sources'
 
 export interface ExtensionsPageProps {
   filterType?: 'manga' | 'anime'
@@ -381,21 +381,37 @@ export default function ExtensionsPage({
                     <h3 className="font-semibold text-sm truncate group-hover:text-primary transition-colors">
                       {ext.name}
                     </h3>
-                    {isFullySupported(ext) ? (
-                      <Badge
-                        variant="secondary"
-                        className="text-[10px] px-1.5 h-4 bg-emerald-500/10 text-emerald-500 border-emerald-500/20 font-medium shrink-0"
-                      >
-                        Supported
-                      </Badge>
-                    ) : (
-                      <Badge
-                        variant="secondary"
-                        className="text-[10px] px-1.5 h-4 bg-amber-500/10 text-amber-500 border-amber-500/20 font-medium shrink-0"
-                      >
-                        WIP
-                      </Badge>
-                    )}
+                    {(() => {
+                      const st = getExtensionStatus(ext)
+                      if (st === 'supported') {
+                        return (
+                          <Badge
+                            variant="secondary"
+                            className="text-[10px] px-1.5 h-4 bg-emerald-500/10 text-emerald-500 border-emerald-500/20 font-medium shrink-0"
+                          >
+                            Supported
+                          </Badge>
+                        )
+                      }
+                      if (st === 'broken') {
+                        return (
+                          <Badge
+                            variant="secondary"
+                            className="text-[10px] px-1.5 h-4 bg-rose-500/10 text-rose-500 border-rose-500/20 font-medium shrink-0"
+                          >
+                            Broken
+                          </Badge>
+                        )
+                      }
+                      return (
+                        <Badge
+                          variant="secondary"
+                          className="text-[10px] px-1.5 h-4 bg-amber-500/10 text-amber-500 border-amber-500/20 font-medium shrink-0"
+                        >
+                          Partial
+                        </Badge>
+                      )
+                    })()}
                     {ext.pkg === 'ma.autakimi.extension.ar.mangasid' && (
                       <Badge
                         variant="default"
