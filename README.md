@@ -1,75 +1,78 @@
-# 🌌 AutaKimi
+<p align="center">
+  <img src="./github-page/public/images/autakimi-banner.jpg" alt="AutaKimi — Fast. Native. Cross-Platform Manga & Anime." width="100%" />
+</p>
 
-**AutaKimi** is a modern, privacy-first, cross-platform media framework designed for organized Manga, Webtoon, and Anime consumption. Built with a decentralized "empty shell" architecture, it provides an ultra-fast, native experience across **Windows, Android, and iOS** without accounts, telemetry, or centralized tracking.
+<h1 align="center">AutaKimi v3</h1>
 
-[![CI & Quality Verification](https://github.com/anasx07/AutaKimi/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/anasx07/AutaKimi/actions/workflows/ci.yml)
-[![Version](https://img.shields.io/badge/Version-2.5.0-blue.svg)](https://github.com/anasx07/AutaKimi/releases)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-green.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![Website](https://img.shields.io/badge/Website-anasx07.github.io%2FAutaKimi-purple)](https://anasx07.github.io/AutaKimi/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-blue.svg)](https://www.typescriptlang.org/)
-[![Electron](https://img.shields.io/badge/Desktop-Electron%2033-47848F.svg)](https://www.electronjs.org/)
-[![React 19](https://img.shields.io/badge/UI-React%2019-61DAFB.svg)](https://react.dev/)
-[![Expo](https://img.shields.io/badge/Mobile-Expo%2052-000020.svg)](https://expo.dev/)
+<p align="center">
+  <b>Privacy-first, native cross-platform Manga, Webtoon, and Anime viewer powered by Rust, Tauri v2, and React Native (UniFFI).</b>
+</p>
+
+<p align="center">
+  <a href="https://github.com/anasx07/AutaKimi/actions/workflows/ci.yml"><img src="https://github.com/anasx07/AutaKimi/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
+  <a href="https://github.com/anasx07/AutaKimi/releases"><img src="https://img.shields.io/badge/Version-3.0.0-e11d48.svg" alt="Version" /></a>
+  <a href="https://www.gnu.org/licenses/gpl-3.0"><img src="https://img.shields.io/badge/License-GPLv3-green.svg" alt="License: GPL v3" /></a>
+  <a href="https://anasx07.github.io/AutaKimi/"><img src="https://img.shields.io/badge/Website-anasx07.github.io%2FAutaKimi-22d3ee" alt="Website" /></a>
+  <a href="https://www.rust-lang.org/"><img src="https://img.shields.io/badge/Core-Rust-f97316.svg" alt="Rust" /></a>
+  <a href="https://v2.tauri.app/"><img src="https://img.shields.io/badge/Desktop-Tauri%20v2-24C8DB.svg" alt="Tauri v2" /></a>
+  <a href="https://react.dev/"><img src="https://img.shields.io/badge/UI-React%2019-61DAFB.svg" alt="React 19" /></a>
+  <a href="https://expo.dev/"><img src="https://img.shields.io/badge/Mobile-Expo%2058-000020.svg" alt="Expo 58" /></a>
+</p>
 
 ---
 
 ## ✨ Key Features
 
-- **🛡️ 100% Privacy-First & Local-First:** No accounts, no telemetry, and zero tracking. Your entire library, bookmarks, and watch history are stored locally on your device in a high-performance SQLite database via Drizzle ORM.
+- **⚡ Native Rust + Tauri v2 Desktop:** Rebuilt from the ground up without Electron — featherweight native installer (`AutaKimi-Desktop-Windows-x64.exe`), instant startup, and low RAM usage.
+- **🛡️ 100% Privacy-First & Local-First:** No accounts, no telemetry, and zero tracking. Your entire library, reading progress, watch history, and settings live locally in SQLite (WAL mode + incremental vacuum), with automatic non-destructive migration from v2.5 on first launch.
 - **🎬 Advanced Anime Video Player:**
-  - **Direct Stream Extraction:** Prioritizes direct MP4 and HLS (`.m3u8`) streams for smooth, low-overhead playback.
-  - **Dead Stream Probing & Auto-Failover:** Automatically detects broken embeds or dead notices and switches to available mirrors in real time.
-  - **Malicious Popup & Redirect Blocker:** Sandboxed iframe execution prevents ad hijacks and unwanted browser popups.
-  - **Full Playback Controls:** Multi-speed playback, audio/subtitle selector, and auto-next episode progression.
+  - **Direct HLS & MP4 Streaming:** Local tokenized Rust HTTP proxy with automatic stream header injection, dead-stream probing, and mirror failover.
+  - **Watch Progress & Resume:** Live `mm:ss` episode timestamps, per-episode progress bars, overall series completion tracking, AniSkip intro/outro skipping, and AniList tracking.
+  - **Floating PiP & Fullscreen:** Always-on-top mini player, edge ambient glow, and Discord Rich Presence.
 - **📖 Comprehensive Manga & Webtoon Reader:**
-  - Continuous vertical webtoon mode, single-page, and double-page reading.
-  - Intelligent image preloading, pinch-to-zoom, and offline chapter caching.
-- **📱 Local Wi-Fi P2P Syncing:** Seamlessly pair and synchronize your library, reading progress, and watch history between Desktop and Mobile devices over your local Wi-Fi without third-party cloud servers.
-- **🧩 Dynamic Decoupled Extensions:** The app acts as an "empty shell". Content sources, scraping templates, and video extractors are loaded dynamically from community-maintained remote repositories.
-- **☁️ Cloudflare & Anti-Bot Protection:** Built-in "User-Solved" verification system with cookie clearance persistence, paired with automated headless solver plugins (`auto-solve-cf`).
-- **⚡ Sandboxed Worker Thread Execution:** All extension scraping logic runs in dedicated background `Worker` threads with locked-down V8 `vm.Script` contexts, ensuring the user interface remains butter-smooth and immune to scraping freezes.
-- **🛠️ In-App Developer Mode:** Load and test extension directories directly from your local filesystem (`autakimi-local://`) without pushing to Git.
+  - Continuous vertical webtoon mode, single-page, and double-page reading with Eye-Care dimming.
+  - Intelligent image preloading, zip-bomb-safe offline `.cbz` archives, and concurrent batch downloads.
+- **🔐 HMAC-SHA256 Local Wi-Fi Sync:** Pair and sync Library, History, Settings, and Extensions directly between Desktop and Mobile over your local Wi-Fi — no cloud servers required.
+- **🧩 Decoupled "Empty Shell" Extensions:** AutaKimi bundles zero media sources. Add community `manifest.json` repositories with parallel 8-way catalog sync and on-disk snapshots.
 
 ---
 
 ## 🏗️ Monorepo Architecture
 
-AutaKimi is organized as a unified TypeScript monorepo using npm workspaces:
-
-```
+```text
 AutaKimi/
+├── crates/
+│   ├── autakimi-core/        # Shared Rust engine (SQLite, DiskCache, CBZ, Downloader, HTTP Proxy, QuickJS Sandbox, AniList/AniSkip, HMAC Sync)
+│   └── autakimi-uniffi/      # UniFFI bindings exposing autakimi-core to Android (Kotlin) & iOS (Swift)
 ├── apps/
-│   ├── desktop/          # Electron application (React 19, Vite, TailwindCSS, Drizzle ORM, Worker Threads)
-│   └── mobile/           # Cross-platform mobile app (Expo SDK 52, React Native, NativeWind, Hermes)
+│   ├── desktop-tauri/        # Tauri v2 Desktop app (Rust backend + React 19, Vite, TailwindCSS)
+│   └── mobile/               # Mobile app (Expo SDK 58, React Native, NativeWind + local autakimi-core Expo module)
 ├── packages/
-│   └── sdk/              # Universal core SDK (Extension Engine, P2P Sync, Network Client, Templates)
-├── github-page/          # Next.js-powered official documentation and landing page
-└── scripts/              # Automated build scripts for Android APKs and developer environment
+│   └── sdk/                  # Shared TypeScript types, client facade, and release/announcement configs
+├── github-page/              # Next.js official landing page and documentation
+└── scripts/                  # Tauri v3, Rust, UniFFI Android, and APK build scripts
 ```
 
 ---
 
 ## 🛡️ Security & Sandbox Architecture
 
-AutaKimi guarantees host process safety against untrusted third-party extension code through a strict multi-layer sandbox:
+Untrusted third-party extension code runs inside a locked-down Rust sandbox:
 
-1. **Worker Threads Isolation:** All extension scrapers run inside dedicated Node.js `worker_threads` with a locked-down V8 `vm.Script` context. Memory is isolated, and execution is strictly monitored by a 30-second watchdog timer.
-2. **Safe Template Engine:** Scraping templates are interpolated purely in memory using safe string replacements—**never** evaluating untrusted strings with `eval()` or `new Function()` in the main process.
-3. **Monitored Network Gateway:** Scraper network calls pass through a managed network manager that scrubs sensitive headers and blocks requests to private/loopback IP addresses (SSRF prevention).
-4. **Persistent Local Vault:** Installed extensions and compiled bytecode bundles are stored locally in an encrypted/isolated SQLite database, enabling full offline startup and execution.
+1. **Embedded QuickJS Sandbox:** Memory-capped (`64 MB` heap, `2 MB` stack) with an execution timeout interrupt handler and zero Node.js/filesystem globals.
+2. **Native HTML Parsing:** `cheerio.load(html)` is backed natively by Rust's `scraper` crate.
+3. **SSRF Protection:** Every extension `fetch`, redirect hop, repository manifest, icon fetch, and local HTTP proxy request is validated against private/loopback/link-local IPv4 & IPv6 ranges.
+4. **Tokenized Local Proxy & Constant-Time LAN Auth:** Ephemeral per-session proxy tokens and single-use challenge nonces with constant-time HMAC-SHA256 verification.
 
 ---
 
 ## 📖 Adding Extensions (Repositories)
 
-AutaKimi does not bundle any media sources or scrapers by default. Users can import compatible local directories or custom `manifest.json` repositories:
+AutaKimi does not bundle any media sources or scrapers by default. To add a repository:
 
-1. Open **AutaKimi** and go to **Settings** ➔ **Extensions / Repositories**.
-2. Click **Add Repository** and enter your custom manifest URL, for example:
-   ```http
-   https://example.com/manifest.json
-   ```
-3. Click **Add**. AutaKimi isolates each repository's metadata and loads extensions inside sandboxed worker threads.
+1. Open **AutaKimi** and go to **Browse** ➔ **Repositories**.
+2. Enter a compatible `manifest.json` URL (for example `https://example.com/manifest.json`) and click **Add Repository**.
+3. Open **Browse** ➔ **Extensions** to browse and install sources.
 
 > [!NOTE]
 > AutaKimi only provides the empty viewer shell and sandboxed extension runtime; repository maintainers are solely responsible for the sources they publish.
@@ -80,64 +83,55 @@ AutaKimi does not bundle any media sources or scrapers by default. Users can imp
 
 ### Prerequisites
 
-- **Node.js**: `v20.x` or `v22.x` (LTS recommended)
-- **npm**: `v10+`
-- **Git**
+- **Rust**: `stable` (`1.92+` via `rustup`)
+- **Node.js**: `v22.x` LTS & **npm** `v10+`
+- **Android Builds (optional)**: Android SDK + NDK (`cargo-ndk`, `aarch64-linux-android` target)
 
 ### Installation
 
 ```bash
-# Clone the repository
 git clone https://github.com/anasx07/AutaKimi.git
 cd AutaKimi
-
-# Install all monorepo dependencies
 npm install
 ```
 
-### Running Development Environments
+### Development & Testing
 
 ```bash
-# Start Electron Desktop App
+# Launch Tauri v2 Desktop in dev mode (or double-click scripts\Start_v3_tauri.bat)
 npm run dev:desktop
 
-# Start Expo Mobile App
+# Launch Expo Mobile dev server
 npm run dev:mobile
 
-# Start Documentation Website
+# Launch Documentation Website
 npm run dev:page
+
+# Run full test & quality suite
+cargo test --workspace
+cargo clippy --workspace -- -D warnings
+npm test
+npm run lint
 ```
 
-### Building for Production
+### Production Builds
 
 ```bash
-# Build Electron Desktop distribution (Windows/macOS/Linux)
-npm run build:desktop
+# Build Tauri v2 Windows NSIS installer (AutaKimi-Desktop-Windows-x64.exe)
+scripts\Build_v3_tauri.bat
 
-# Build Android APK (Requires Android SDK & Gradle)
+# Build Android UniFFI Kotlin bindings & .so libraries
+scripts\Build_uniffi_android.bat
+
+# Build Android release APK
 npm run build:apk
-
-# Code Quality Checks
-npm run lint
-npm run format
 ```
-
----
-
-## 🧪 Local Extension Testing (Developer Mode)
-
-AutaKimi includes a built-in **Developer Mode** for authors building custom extensions:
-
-1. Go to **Settings** ➔ **Advanced Settings** and enable **Developer Mode**.
-2. Navigate to **Settings** ➔ **Extensions**.
-3. Click the **"Load Local Directory"** button and select your local extension `dist/` folder.
-4. The app's **Local File System Interceptor** will route repository queries directly to your local files, allowing you to iterate on scrapers in real time without committing to GitHub!
 
 ---
 
 ## 🛡️ Legal Notice & Neutrality
 
-**AutaKimi** is a **neutral media framework and open-source browser utility**.
+**AutaKimi** is a **neutral media framework and open-source viewer utility**.
 
 - It does not host, provide, cache, stream, or distribute any copyrighted media content.
 - It does not come pre-packaged with any content repositories or media links.
@@ -147,7 +141,7 @@ AutaKimi includes a built-in **Developer Mode** for authors building custom exte
 
 ## ⚖️ License
 
-AutaKimi is distributed under the terms of the **GNU General Public License v3.0 (GPLv3)**. See the [LICENSE](./LICENSE) file for more details.
+AutaKimi is distributed under the terms of the **GNU General Public License v3.0 (GPLv3)**. See [LICENSE](./LICENSE) for details.
 
 ## 🔐 Code Signing
 
