@@ -5,6 +5,7 @@ import { AppIconId, DEFAULT_APP_ICON_ID } from "../config/appIcons";
 export interface CustomThemeConfig {
   accent: string;
   background: string;
+  surface?: string;
   foreground: string;
   font: string;
 }
@@ -12,6 +13,7 @@ export interface CustomThemeConfig {
 export const DEFAULT_CUSTOM_THEME: CustomThemeConfig = {
   accent: "#E11D48",
   background: "#09090B",
+  surface: "#141418",
   foreground: "#F8FAFC",
   font: "Plus Jakarta Sans",
 };
