@@ -26,42 +26,48 @@ export function ThemeCard({
         type="button"
         onClick={() => onSelect(opt)}
         className={cn(
-          'group relative flex items-center min-h-[106px] px-5 py-4 rounded-2xl -skew-x-[7deg] text-left overflow-hidden border transition-all duration-300 cursor-pointer',
-          opt.bgClass,
-          opt.borderClass,
+          'group relative flex items-center min-h-[106px] px-5 py-4 text-left transition-transform duration-300 cursor-pointer',
           isActive
-            ? 'ring-2 ring-primary ring-offset-2 ring-offset-background opacity-100 shadow-lg'
-            : 'opacity-90 hover:opacity-100 hover:-translate-y-0.5 hover:shadow-xl active:scale-[0.98]'
+            ? 'opacity-100'
+            : 'opacity-90 hover:opacity-100 hover:-translate-y-0.5 active:scale-[0.98]'
         )}
       >
-        {/* Counter-skewed full-bleed anime artwork so characters stay 100% undistorted */}
-        {opt.bgImage && (
-          <div
-            aria-hidden="true"
-            className="absolute -inset-x-6 -inset-y-2 skew-x-[7deg] scale-105 group-hover:scale-110 transition-transform duration-500 ease-out bg-cover bg-[center_20%] z-0"
-            style={{ backgroundImage: `url(${opt.bgImage})` }}
-          />
-        )}
-
-        {/* Directional readability scrim (keeps left text razor-sharp, right artwork vivid) */}
+        {/* Skewed background shell (keeps foreground text outside any CSS transform so fonts render razor-sharp) */}
         <div
           aria-hidden="true"
           className={cn(
-            'absolute inset-0 z-0 transition-opacity duration-300',
-            isLight
-              ? 'bg-gradient-to-r from-white/95 via-white/75 to-white/10 group-hover:via-white/65 group-hover:to-transparent'
-              : 'bg-gradient-to-r from-black/90 via-black/60 to-black/10 group-hover:via-black/50 group-hover:to-transparent'
+            'absolute inset-0 -skew-x-[7deg] rounded-2xl overflow-hidden border transition-all duration-300',
+            opt.bgClass,
+            opt.borderClass,
+            isActive
+              ? 'ring-2 ring-primary ring-offset-2 ring-offset-background shadow-lg'
+              : 'group-hover:shadow-xl'
           )}
-        />
+        >
+          {/* Counter-skewed full-bleed anime artwork so characters stay 100% undistorted */}
+          {opt.bgImage && (
+            <div
+              className="absolute -inset-x-6 -inset-y-2 skew-x-[7deg] scale-105 group-hover:scale-110 transition-transform duration-500 ease-out bg-cover bg-[center_20%]"
+              style={{ backgroundImage: `url(${opt.bgImage})` }}
+            />
+          )}
 
-        {/* Subtle katana diagonal light sheen on hover */}
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-y-0 -left-24 w-20 bg-gradient-to-r from-transparent via-white/20 to-transparent group-hover:translate-x-[520px] transition-transform duration-700 ease-out z-10"
-        />
+          {/* Directional readability scrim (keeps left text razor-sharp, right artwork vivid) */}
+          <div
+            className={cn(
+              'absolute inset-0 transition-opacity duration-300',
+              isLight
+                ? 'bg-gradient-to-r from-white/95 via-white/75 to-white/10 group-hover:via-white/65 group-hover:to-transparent'
+                : 'bg-gradient-to-r from-black/90 via-black/60 to-black/10 group-hover:via-black/50 group-hover:to-transparent'
+            )}
+          />
 
-        {/* Counter-skewed foreground content */}
-        <div className="relative z-10 skew-x-[7deg] flex items-center gap-3.5 min-w-0 flex-1 pr-6 [backface-visibility:hidden]">
+          {/* Subtle katana diagonal light sheen on hover */}
+          <div className="pointer-events-none absolute inset-y-0 -left-24 w-20 bg-gradient-to-r from-transparent via-white/20 to-transparent group-hover:translate-x-[520px] transition-transform duration-700 ease-out" />
+        </div>
+
+        {/* Un-transformed foreground content: 100% native ClearType crisp rendering */}
+        <div className="relative z-10 flex items-center gap-3.5 min-w-0 flex-1 pr-6">
           {/* Clean solid accent bar (no neon blur glow) */}
           <span
             aria-hidden="true"
@@ -71,7 +77,7 @@ export function ThemeCard({
             )}
           />
 
-          <div className="min-w-0 flex-1 antialiased">
+          <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 flex-wrap">
               <span
                 className={cn(
@@ -87,7 +93,7 @@ export function ThemeCard({
                     'text-[9px] font-extrabold uppercase tracking-[0.12em] px-2 py-0.5 rounded-md border shrink-0',
                     isLight
                       ? 'bg-zinc-900/90 text-white border-zinc-900/20'
-                      : 'bg-black/65 backdrop-blur-sm text-white/95 border-white/15'
+                      : 'bg-black/75 text-white border-white/15'
                   )}
                 >
                   {opt.tag}
@@ -107,7 +113,7 @@ export function ThemeCard({
 
         {/* Active Checkmark Pill */}
         {isActive && (
-          <span className="absolute top-2.5 right-3 z-20 skew-x-[7deg] w-5 h-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-md">
+          <span className="absolute top-2.5 right-3 z-20 w-5 h-5 rounded-full bg-primary text-primary-foreground flex items-center justify-center shadow-md">
             <Check className="w-3 h-3" strokeWidth={3.2} />
           </span>
         )}
