@@ -4,6 +4,7 @@ import { AppLayout } from './layouts/AppLayout'
 import { useBrowseCacheStore } from '@renderer/shared/model'
 import { DownloadSync } from './components/DownloadSync'
 import { CfBypassOverlay } from './components/CfBypassOverlay'
+import { CommandPalette } from './components/CommandPalette'
 import { useEffect } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useUIStore } from '@renderer/shared/model/ui.store'
@@ -68,6 +69,7 @@ function App(): React.JSX.Element {
     <>
       <DownloadSync />
       <CfBypassOverlay />
+      <CommandPalette />
       <Routes>
         <Route element={<AppLayout />}>
           {/* Default Route */}
