@@ -10,6 +10,82 @@ use crate::models::{
     ReadingProgress, ToggleLibraryResult, Tracker,
 };
 
+/// Extracts a semver string from compiled extension JS when the stored DB version
+/// is missing or poisoned by legacy `"1.0.0"` fallback defaults.
+fn extract_version_from_code(code: &str) -> Option<String> {
+    fn is_semver(s: &str) -> bool {
+        let mut parts = s.split('.');
+        let Some(major) = parts.next() else {
+            return false;
+        };
+        let Some(minor) = parts.next() else {
+            return false;
+        };
+        let Some(patch) = parts.next() else {
+            return false;
+        };
+        parts.next().is_none()
+            && [major, minor, patch]
+                .iter()
+                .all(|p| !p.is_empty() && p.bytes().all(|b| b.is_ascii_digit()))
+    }
+
+    // 1. Compiled constructor call: super("pkg","Name","0.0.6",...)
+    let mut search = code;
+    while let Some(pos) = search.find("super(") {
+        let after = &search[pos + 6..];
+        let mut cursor = after;
+        let mut args: Vec<&str> = Vec::with_capacity(3);
+        let mut ok = true;
+        for _ in 0..3 {
+            let trimmed = cursor.trim_start();
+            let Some(quote) = trimmed.chars().next().filter(|c| *c == '"' || *c == '\'') else {
+                ok = false;
+                break;
+            };
+            let rest = &trimmed[1..];
+            let Some(end) = rest.find(quote) else {
+                ok = false;
+                break;
+            };
+            args.push(&rest[..end]);
+            let after_arg = rest[end + 1..].trim_start();
+            if args.len() < 3 {
+                let Some(next) = after_arg.strip_prefix(',') else {
+                    ok = false;
+                    break;
+                };
+                cursor = next;
+            }
+        }
+        if ok && args.len() == 3 && is_semver(args[2]) {
+            return Some(args[2].to_string());
+        }
+        search = after;
+    }
+
+    // 2. Fallback: exported config object `version:"0.0.6"` or `version: '0.0.6'`
+    let mut search = code;
+    while let Some(pos) = search.find("version") {
+        let after_kw = &search[pos + 7..];
+        if let Some(after_colon) = after_kw.trim_start().strip_prefix(':') {
+            let trimmed = after_colon.trim_start();
+            if let Some(quote) = trimmed.chars().next().filter(|c| *c == '"' || *c == '\'') {
+                let rest = &trimmed[1..];
+                if let Some(end) = rest.find(quote) {
+                    let candidate = &rest[..end];
+                    if is_semver(candidate) {
+                        return Some(candidate.to_string());
+                    }
+                }
+            }
+        }
+        search = after_kw;
+    }
+
+    None
+}
+
 impl Database {
     // ── Extensions ──────────────────────────────────────────────────────────
 
@@ -21,7 +97,7 @@ impl Database {
                  FROM extensions
                  ORDER BY name COLLATE NOCASE ASC",
             )?;
-            let rows = stmt
+            let mut rows = stmt
                 .query_map([], |r| {
                     Ok(Extension {
                         pkg: r.get(0)?,
@@ -38,6 +114,25 @@ impl Database {
                     })
                 })?
                 .collect::<Result<Vec<_>, _>>()?;
+
+            // Self-heal rows poisoned with legacy `"1.0.0"` fallback (or missing version)
+            for ext in &mut rows {
+                let stored = ext.version.as_deref().unwrap_or("").trim();
+                if stored.is_empty() || stored == "1.0.0" {
+                    if let Some(code) = ext.code.as_deref() {
+                        if let Some(real_ver) = extract_version_from_code(code) {
+                            if real_ver != stored {
+                                let _ = conn.execute(
+                                    "UPDATE extensions SET version = ?1 WHERE pkg = ?2",
+                                    params![&real_ver, &ext.pkg],
+                                );
+                                ext.version = Some(real_ver);
+                            }
+                        }
+                    }
+                }
+            }
+
             Ok(rows)
         })
     }
@@ -722,5 +817,36 @@ mod tests {
 
         // Maintenance pragma succeeds
         core.db.run_light_maintenance().unwrap();
+    }
+
+    #[test]
+    fn heals_poisoned_1_0_0_extension_version_from_code() {
+        let core = AutaKimiCore::in_memory().expect("in-memory core");
+
+        let ext = Extension {
+            pkg: "ma.autakimi.extension.ar.ristoanime".into(),
+            installed_at: Some("2026-12-20T00:00:00Z".into()),
+            code: Some(
+                r#"class R extends M{constructor(){super("ma.autakimi.extension.ar.ristoanime","RistoAnime","0.0.6","https://ristoanime.cc","ar","ma.autakimi.extension.ar.ristoanime",!1)}}"#
+                    .into(),
+            ),
+            name: Some("RistoAnime".into()),
+            base_url: Some("https://ristoanime.cc".into()),
+            lang: Some("ar".into()),
+            icon: None,
+            version: Some("1.0.0".into()),
+            repo_url: Some("https://repo.example.com".into()),
+            repo_name: None,
+            repo_color: None,
+        };
+        core.db.add_extension(&ext).unwrap();
+
+        let healed = core.db.get_extensions().unwrap();
+        assert_eq!(healed.len(), 1);
+        assert_eq!(healed[0].version.as_deref(), Some("0.0.6"));
+        assert_eq!(
+            extract_version_from_code(r#"const config={version:"0.0.3"}"#).as_deref(),
+            Some("0.0.3")
+        );
     }
 }

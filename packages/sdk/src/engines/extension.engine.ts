@@ -229,7 +229,7 @@ export class ExtensionEngine {
       baseUrl: extBaseUrl,
       lang: ext.lang,
       icon: iconUrl,
-      version: ext.version || "1.0.0",
+      version: ext.version || "0.0.0",
       repoUrl: hasRealRepo ? effectiveRepoUrl : ext.repoUrl || undefined,
       repoName: ext.repoName || repoMeta?.repoName,
       repoColor: ext.repoColor || repoMeta?.repoColor,
