@@ -495,7 +495,7 @@ export const ChapterEpisodeList = ({
       {!(isLoading && (!items || items.length === 0)) && !(error && (!items || !items.length)) && (
         <div
           className={cn(
-            'border border-white/[0.08] rounded-2xl bg-card/80 backdrop-blur-sm overflow-hidden shadow-[0_12px_36px_-18px_rgba(0,0,0,0.55)]',
+            'border border-border/80 rounded-2xl bg-card/85 backdrop-blur-sm overflow-hidden shadow-sm dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.5)]',
             fillHeight && 'flex-1 min-h-0 flex flex-col'
           )}
         >
