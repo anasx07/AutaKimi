@@ -54,7 +54,7 @@ export interface ResolveWhatsNewOptions {
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
-    version: '3.0.0',
+    version: '3.0.0-beta.1',
     date: '2026-12-20',
     summary:
       '❄️ Winter Rust Edition — Rebuilt from Electron to Rust + Tauri v2 with a featherweight native installer, cinematic UI overhaul, per-episode watch progress, and shared Rust core.',
