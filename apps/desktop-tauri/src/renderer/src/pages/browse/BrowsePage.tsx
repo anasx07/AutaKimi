@@ -318,7 +318,11 @@ export default function BrowsePage(): React.JSX.Element {
                         footerBadge={
                           <Badge
                             variant="outline"
-                            className="h-4 text-[8px] px-1 border-border/50 uppercase"
+                            className={
+                              isItemAnime
+                                ? 'h-4 text-[9px] px-1.5 border-primary/25 bg-primary/15 text-primary font-bold uppercase tracking-wider'
+                                : 'h-4 text-[8.5px] px-1.5 border-white/25 bg-white/15 text-white/95 backdrop-blur-sm font-bold uppercase tracking-wider'
+                            }
                           >
                             {isItemAnime ? 'Anime' : 'Manga'}
                           </Badge>
