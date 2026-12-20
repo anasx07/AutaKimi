@@ -21,6 +21,9 @@ export function Footer() {
           <Link href="/docs" className="hover:text-white transition-colors">
             Documentation
           </Link>
+          <Link href="/brand" className="hover:text-white transition-colors">
+            Brand &amp; Art
+          </Link>
           <Link
             href="/changelog"
             className="hover:text-white transition-colors"

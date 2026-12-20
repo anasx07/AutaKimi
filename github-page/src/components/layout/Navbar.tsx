@@ -9,6 +9,7 @@ import { Menu, X, Github, Coffee } from "lucide-react";
 const NAV_LINKS = [
   { href: "/#features", label: "Features" },
   { href: "/docs/gallery/", label: "Screenshots" },
+  { href: "/brand/", label: "Brand & Art" },
   { href: "/docs/", label: "Docs" },
   { href: "/changelog/", label: "Changelog" },
 ];
