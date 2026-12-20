@@ -39,9 +39,9 @@ export const STUDIO_PALETTES: StudioPalettePreset[] = [
     accent: '#18181B'
   },
   {
-    id: 'vice',
-    name: 'Vice',
-    subtitle: 'Midnight plum & sunset pink',
+    id: 'sakura',
+    name: 'Sakura Night',
+    subtitle: 'Midnight plum & neon sakura',
     background: '#120916',
     surface: '#211228',
     foreground: '#FAF5FF',
@@ -57,9 +57,9 @@ export const STUDIO_PALETTES: StudioPalettePreset[] = [
     accent: '#14B8A6'
   },
   {
-    id: 'leonida',
-    name: 'Leonida',
-    subtitle: 'Tropical dusk & amber gold',
+    id: 'kitsune',
+    name: 'Kitsune',
+    subtitle: 'Volcanic dusk & amber gold',
     background: '#120A0D',
     surface: '#28171E',
     foreground: '#FFF5EE',
