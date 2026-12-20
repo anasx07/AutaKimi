@@ -46,7 +46,7 @@ const FAQS = [
 
 export default function Home() {
   const [openFaq, setOpenFaq] = useState<number | null>(0);
-  const [version, setVersion] = useState("2.5.0");
+  const [version, setVersion] = useState("3.0.0");
 
   useEffect(() => {
     fetch("https://api.github.com/repos/anasx07/AutaKimi/releases/latest")
@@ -94,7 +94,7 @@ export default function Home() {
           <div className="flex flex-wrap items-center justify-center gap-3 pt-2">
             <MediaButton
               label="Download for Windows"
-              href="https://github.com/anasx07/AutaKimi/releases/latest/download/AutaKimi.exe"
+              href="https://github.com/anasx07/AutaKimi/releases/latest/download/AutaKimi-Desktop-Windows-x64.exe"
               icon={<Download className="w-4 h-4" />}
               mediaUrl="/AutaKimi/assets/videos/installer-preview.mp4"
               variant="primary"
@@ -114,14 +114,30 @@ export default function Home() {
           </div>
 
           <div className="pt-4 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-xs font-mono text-zinc-500">
-            <span>Windows 10 / 11 (.exe)</span>
+            <span>Rust + Tauri v2 (.exe)</span>
             <span className="hidden sm:inline text-zinc-700">/</span>
             <span>Android 7.0+ (arm64-v8a)</span>
             <span className="hidden sm:inline text-zinc-700">/</span>
             <span>Arabic (RTL) &amp; English</span>
             <span className="hidden sm:inline text-zinc-700">/</span>
-            <span>Local SQLite</span>
+            <span>Shared Rust Core</span>
           </div>
+        </div>
+
+        {/* WINTER V3 RUST BANNER */}
+        <div className="mt-12 max-w-4xl mx-auto">
+          <a
+            href="https://github.com/anasx07/AutaKimi/releases"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="block group rounded-2xl overflow-hidden border border-white/[0.10] hover:border-cyan-400/40 transition-all shadow-2xl shadow-black/60"
+          >
+            <img
+              src="/AutaKimi/images/winter-v3-banner.jpg"
+              alt="AutaKimi v3.0 — Winter Rust Edition (Rebuilt in Rust + Tauri v2)"
+              className="w-full h-auto object-cover group-hover:scale-[1.01] transition-transform duration-500"
+            />
+          </a>
         </div>
       </section>
 
@@ -138,8 +154,7 @@ export default function Home() {
             </h2>
           </div>
           <p className="text-sm text-zinc-400 max-w-md">
-            Identical TypeScript SDK engine across Electron Desktop and React
-            Native Android—backed by local SQLite storage.
+            Shared Rust core (<code className="text-zinc-200 font-mono text-xs">autakimi-core</code>) powering Tauri v2 Desktop and React Native Android via UniFFI—backed by local SQLite storage.
           </p>
         </div>
 

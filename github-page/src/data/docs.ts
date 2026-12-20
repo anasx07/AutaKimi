@@ -194,7 +194,7 @@ export const DOC_PAGES: DocPage[] = [
           "AutaKimi runs natively on Windows 10 and Windows 11 (64-bit) with hardware-accelerated playback and local SQLite storage—no Android emulator required.",
         ],
         steps: [
-          "Download AutaKimi.exe from the latest GitHub Release or Changelog.",
+          "Download AutaKimi-Desktop-Windows-x64.exe from the latest GitHub Release or Changelog.",
           "Launch the installer (or run it directly) and wait for first-time initialization.",
           "Open Settings to choose English or Arabic (native RTL), pick your studio or character theme, and confirm auto-update checks.",
         ],
@@ -211,7 +211,7 @@ export const DOC_PAGES: DocPage[] = [
         id: "android-install",
         title: "Installing on Android",
         paragraphs: [
-          "The Android companion app shares the same TypeScript extension runtime and SQLite data model as Desktop.",
+          "The Android companion app shares the same Rust core engine (via UniFFI) and SQLite data model as Desktop.",
         ],
         steps: [
           "Download app-arm64-v8a-release.apk (approx. 51 MB, built specifically for modern 64-bit ARM devices).",

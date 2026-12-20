@@ -5,7 +5,6 @@ import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Menu, X, Github, Coffee } from "lucide-react";
-import GitHubButton from "@/components/ui/github-button";
 
 const NAV_LINKS = [
   { href: "/#features", label: "Features" },
@@ -112,9 +111,16 @@ export function Navbar() {
             <span>Ko-fi</span>
           </a>
 
-          <div className="hidden sm:inline-flex">
-            <GitHubButton />
-          </div>
+          <a
+            href="https://github.com/anasx07/AutaKimi"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="View AutaKimi on GitHub"
+            className="hidden sm:inline-flex items-center gap-1.5 h-8 px-2.5 rounded-lg border border-white/[0.08] bg-white/[0.03] text-xs font-medium text-zinc-300 hover:text-white hover:border-white/20 transition-colors"
+          >
+            <Github className="w-3.5 h-3.5" />
+            <span>GitHub</span>
+          </a>
 
           <button
             type="button"
