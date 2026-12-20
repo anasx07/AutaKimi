@@ -26,6 +26,7 @@ import { DataService } from '@renderer/shared/api'
 import { resolveExtensionBadge } from '@common/services/repoIdentity'
 
 import { useInfiniteLibraryItems, mediaKeys } from '@renderer/entities/media/api/useMediaQueries'
+import { ContinueWatchingStrip } from './ContinueWatchingStrip'
 
 export default function LibraryPage() {
   const { libraryMediaType: activeTab, setLibraryMediaType: setActiveTab } = useSettingsStore()
@@ -87,6 +88,7 @@ export default function LibraryPage() {
       }
     >
       <div className="flex-1 flex flex-col">
+        <ContinueWatchingStrip mediaType={activeTab === 'anime' ? 'anime' : 'manga'} />
         {isLoading && allManga.length === 0 ? (
           <div className="flex-1 pb-6">
             <MediaGrid>
