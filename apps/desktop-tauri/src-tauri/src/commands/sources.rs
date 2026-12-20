@@ -204,6 +204,7 @@ pub async fn refresh_catalog(state: &AppState) -> usize {
                                 .or_insert_with(|| json!(color));
                         }
                     }
+                    normalize_catalog_entry(item);
                 }
                 catalog.extend(items);
             }
@@ -252,6 +253,66 @@ fn save_catalog_snapshot(state: &AppState, catalog: &[Value]) {
     }
 }
 
+/// Normalizes catalog entries across manifest formats (`id` <-> `pkg`, `language` -> `lang`, `url` -> `baseUrl`)
+/// so the frontend extension catalog never drops valid entries from `MangaCatalogs/*.json` or `manga_sources.json`.
+fn normalize_catalog_entry(item: &mut Value) {
+    let Some(obj) = item.as_object_mut() else {
+        return;
+    };
+
+    let pkg_val = obj
+        .get("pkg")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.trim().is_empty())
+        .map(str::to_string);
+    let id_val = obj
+        .get("id")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.trim().is_empty())
+        .map(str::to_string);
+
+    if pkg_val.is_none() {
+        if let Some(id) = id_val.as_ref() {
+            obj.insert("pkg".to_string(), json!(id));
+        }
+    }
+    if id_val.is_none() {
+        if let Some(pkg) = pkg_val.as_ref() {
+            obj.insert("id".to_string(), json!(pkg));
+        }
+    }
+
+    let lang_val = obj
+        .get("lang")
+        .and_then(|v| v.as_str())
+        .filter(|s| !s.trim().is_empty())
+        .map(|s| s.trim().to_ascii_lowercase())
+        .or_else(|| {
+            obj.get("language")
+                .and_then(|v| v.as_str())
+                .filter(|s| !s.trim().is_empty())
+                .map(|s| s.trim().to_ascii_lowercase())
+        });
+    if let Some(lang) = lang_val {
+        obj.insert("lang".to_string(), json!(lang));
+    }
+
+    let has_base_url = obj
+        .get("baseUrl")
+        .and_then(|v| v.as_str())
+        .is_some_and(|s| !s.trim().is_empty());
+    if !has_base_url {
+        if let Some(url) = obj
+            .get("url")
+            .and_then(|v| v.as_str())
+            .filter(|s| !s.trim().is_empty())
+            .map(str::to_string)
+        {
+            obj.insert("baseUrl".to_string(), json!(url));
+        }
+    }
+}
+
 /// Loads a fresh-enough on-disk catalog snapshot (instant startup).
 fn load_catalog_snapshot(state: &AppState) -> Option<Vec<Value>> {
     let path = catalog_snapshot_path(state);
@@ -259,7 +320,10 @@ fn load_catalog_snapshot(state: &AppState) -> Option<Vec<Value>> {
     if age > CATALOG_SNAPSHOT_TTL {
         return None;
     }
-    let items: Vec<Value> = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
+    let mut items: Vec<Value> = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
+    for item in &mut items {
+        normalize_catalog_entry(item);
+    }
     (!items.is_empty()).then_some(items)
 }
 

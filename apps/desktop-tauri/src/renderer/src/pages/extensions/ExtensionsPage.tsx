@@ -117,7 +117,10 @@ export default function ExtensionsPage({
     const activeLangs =
       Array.isArray(selectedLangs) && selectedLangs.length > 0 ? selectedLangs : ['all']
     if (!activeLangs.includes('all')) {
-      filtered = filtered.filter((ext) => ext && ext.lang && activeLangs.includes(ext.lang))
+      const normalizedLangs = activeLangs.map((l) => l.toLowerCase())
+      filtered = filtered.filter(
+        (ext) => ext && ext.lang && normalizedLangs.includes(ext.lang.toLowerCase())
+      )
     }
 
     return filtered
