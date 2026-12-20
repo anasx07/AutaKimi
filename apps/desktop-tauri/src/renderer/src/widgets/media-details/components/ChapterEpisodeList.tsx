@@ -324,9 +324,16 @@ export const ChapterEpisodeList = ({
       )}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 shrink-0">
         <div className="flex items-center gap-3">
-          <h2 className="text-lg font-semibold">
-            {(items || []).length} {isAnime ? 'Episodes' : 'Chapters'}
-          </h2>
+          {isLoading && (!items || items.length === 0) ? (
+            <div className="flex items-center gap-2.5">
+              <div className="h-6 w-28 rounded-md bg-muted/45 animate-pulse" />
+              <div className="h-7 w-32 rounded-xl bg-muted/30 animate-pulse" />
+            </div>
+          ) : (
+            <h2 className="text-lg font-semibold">
+              {(items || []).length} {isAnime ? 'Episodes' : 'Chapters'}
+            </h2>
+          )}
 
           {/* Quick Filter Chips: All, Unread, Downloaded */}
           {items && items.length > 0 && (
@@ -472,11 +479,11 @@ export const ChapterEpisodeList = ({
       {isLoading && (!items || items.length === 0) && (
         <div
           className={cn(
-            'divide-y divide-border/40 border border-border rounded-xl bg-card overflow-hidden',
+            'divide-y divide-border/40 border border-border/80 rounded-2xl bg-card/85 overflow-hidden shadow-sm',
             fillHeight && 'flex-1 min-h-0 overflow-y-auto custom-scrollbar'
           )}
         >
-          {Array.from({ length: 8 }).map((_, i) => (
+          {Array.from({ length: 10 }).map((_, i) => (
             <ChapterItemSkeleton key={i} />
           ))}
         </div>
