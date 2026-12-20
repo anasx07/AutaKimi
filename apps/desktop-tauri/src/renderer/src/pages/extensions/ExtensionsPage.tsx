@@ -496,8 +496,10 @@ export default function ExtensionsPage({
                     installMutation.mutate(ext)
                   }}
                   className={cn(
-                    'h-8 px-4 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all',
-                    updateAvailable && 'bg-primary shadow-lg shadow-primary/20 animate-pulse'
+                    'h-8 px-4 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all duration-200',
+                    updateAvailable
+                      ? 'bg-primary shadow-lg shadow-primary/20 animate-pulse hover:animate-none hover:brightness-110 hover:scale-[1.04] hover:shadow-xl hover:shadow-primary/35 active:scale-[0.97]'
+                      : 'hover:brightness-110 hover:scale-[1.03] active:scale-[0.97]'
                   )}
                 >
                   {isInstalling ? (
