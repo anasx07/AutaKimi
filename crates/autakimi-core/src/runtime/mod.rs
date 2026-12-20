@@ -21,6 +21,10 @@ pub struct RuntimeOptions {
     pub timeout: Duration,
     /// Optional domain allowlist (if non-empty, `fetch` only allows these hosts or subdomains).
     pub allowed_hosts: Vec<String>,
+    /// Optional per-domain Cookie headers (e.g. `cf_clearance=...` captured from WebView bypass).
+    pub cookies: HashMap<String, String>,
+    /// Optional User-Agent override (used to match WebView UA when replaying CF cookies).
+    pub user_agent: Option<String>,
 }
 
 impl Default for RuntimeOptions {
@@ -29,8 +33,37 @@ impl Default for RuntimeOptions {
             memory_limit_bytes: DEFAULT_MEMORY_LIMIT_BYTES,
             timeout: DEFAULT_TIMEOUT,
             allowed_hosts: Vec::new(),
+            cookies: HashMap::new(),
+            user_agent: None,
         }
     }
+}
+
+/// Looks up a Cookie header for `host`, matching exact domain or any parent suffix
+/// (e.g. `api.mangasid.com` matches a cookie stored under `mangasid.com`).
+pub fn lookup_cookie_for_host<'a>(
+    cookies: &'a HashMap<String, String>,
+    host: &str,
+) -> Option<&'a str> {
+    if cookies.is_empty() {
+        return None;
+    }
+    let lc = host.to_ascii_lowercase();
+    let trimmed = lc.trim_start_matches('.');
+    if let Some(v) = cookies.get(trimmed) {
+        return Some(v.as_str());
+    }
+    let mut best: Option<(&str, &str)> = None;
+    for (domain, value) in cookies {
+        let d = domain.trim_start_matches('.').to_ascii_lowercase();
+        if !d.is_empty()
+            && (trimmed == d || trimmed.ends_with(&format!(".{d}")))
+            && best.is_none_or(|(prev_d, _)| d.len() > prev_d.len())
+        {
+            best = Some((domain.as_str(), value.as_str()));
+        }
+    }
+    best.map(|(_, v)| v)
 }
 
 const DEFAULT_SANDBOX_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
@@ -663,6 +696,8 @@ pub async fn execute_extension_js(
             .map_err(|e| CoreError::InvalidInput(format!("Failed creating QuickJS context: {e}")))?;
 
         let allowed_hosts = allowed_for_redirects;
+        let cookies_map = Arc::new(options.cookies.clone());
+        let ua_override = Arc::new(options.user_agent.clone());
         let params_json = serde_json::to_string(&params)?;
 
         context.with(|ctx| -> CoreResult<()> {
@@ -687,6 +722,8 @@ pub async fn execute_extension_js(
             let allowed_clone = allowed_hosts.clone();
             let client_clone = client.clone();
             let handle_clone = handle.clone();
+            let cookies_clone = cookies_map.clone();
+            let ua_clone = ua_override.clone();
             globals
                 .set(
                     "__native_fetch",
@@ -713,12 +750,16 @@ pub async fn execute_extension_js(
                                 .unwrap_or(reqwest::Method::GET);
                             let mut hmap = HeaderMap::new();
                             let mut has_ua = false;
+                            let mut has_cookie = false;
                             if let Ok(parsed_headers) =
                                 serde_json::from_str::<HashMap<String, String>>(&headers_json)
                             {
                                 for (k, v) in parsed_headers {
                                     if k.eq_ignore_ascii_case("user-agent") {
                                         has_ua = true;
+                                    }
+                                    if k.eq_ignore_ascii_case("cookie") {
+                                        has_cookie = true;
                                     }
                                     if let (Ok(name), Ok(val)) = (
                                         HeaderName::from_bytes(k.as_bytes()),
@@ -728,8 +769,20 @@ pub async fn execute_extension_js(
                                     }
                                 }
                             }
+                            if !has_cookie {
+                                if let Some(host) = parsed.host_str() {
+                                    if let Some(cookie_val) =
+                                        lookup_cookie_for_host(&cookies_clone, host)
+                                    {
+                                        if let Ok(val) = HeaderValue::from_str(cookie_val) {
+                                            hmap.insert(reqwest::header::COOKIE, val);
+                                        }
+                                    }
+                                }
+                            }
                             if !has_ua {
-                                if let Ok(ua) = HeaderValue::from_str(DEFAULT_SANDBOX_UA) {
+                                let ua_str = ua_clone.as_deref().unwrap_or(DEFAULT_SANDBOX_UA);
+                                if let Ok(ua) = HeaderValue::from_str(ua_str) {
                                     hmap.insert(reqwest::header::USER_AGENT, ua);
                                 }
                             }

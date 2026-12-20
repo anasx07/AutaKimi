@@ -21,6 +21,7 @@ pub struct AppState {
     pub core: Arc<AutaKimiCore>,
     pub http: reqwest::Client,
     pub catalog_cache: Arc<RwLock<Vec<Value>>>,
+    pub cf_cookies: Arc<RwLock<HashMap<String, String>>>,
     pub proxy_base_url: String,
     pub proxy_state: ProxyState,
     pub download_cancels: Arc<RwLock<HashMap<String, Arc<AtomicBool>>>>,
@@ -383,10 +384,12 @@ fn main() {
             let tracker = TrackerClient::new(http.clone());
             let discord = commands::discord::new_discord_state();
             let sync = commands::sync::new_sync_state();
+            let cf_cookies = commands::cf_bypass::load_cf_cookies(&data_dir);
             app.manage(AppState {
                 core: core.clone(),
                 http,
                 catalog_cache: Arc::new(RwLock::new(Vec::new())),
+                cf_cookies: Arc::new(RwLock::new(cf_cookies)),
                 proxy_base_url,
                 proxy_state,
                 download_cancels: Arc::new(RwLock::new(HashMap::new())),

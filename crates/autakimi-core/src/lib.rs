@@ -26,7 +26,7 @@ pub use models::*;
 pub use proxy::{LocalProxyServer, ProxyState};
 pub use repos::{compare_versions, fetch_manifest, CatalogIndex, RepositoryManifest};
 #[cfg(feature = "js-runtime")]
-pub use runtime::{execute_extension_js, RuntimeOptions};
+pub use runtime::{execute_extension_js, lookup_cookie_for_host, RuntimeOptions};
 pub use security::ssrf::{is_private_or_loopback_host, validate_public_url};
 pub use sync::{
     compute_challenge_hmac, generate_challenge_nonce, verify_challenge_hmac,
