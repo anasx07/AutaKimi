@@ -160,9 +160,9 @@ export default function HistoryPage(): React.JSX.Element {
       <div className="flex-1 flex flex-col">
         {isLoading && allEntries.length === 0 ? (
           <div className="flex-1 pb-6">
-            <MediaGrid>
-              {Array.from({ length: 12 }).map((_, i) => (
-                <MediaCardSkeleton key={i} />
+            <MediaGrid mediaType={activeTab}>
+              {Array.from({ length: activeTab === 'anime' ? 8 : 12 }).map((_, i) => (
+                <MediaCardSkeleton key={i} mediaType={activeTab} />
               ))}
             </MediaGrid>
           </div>
@@ -177,7 +177,7 @@ export default function HistoryPage(): React.JSX.Element {
         ) : (
           <div className="flex-1 pb-6">
             {viewMode === 'grid' ? (
-              <MediaGrid>
+              <MediaGrid mediaType={activeTab}>
                 {sortedGroupedHistory.map((entry, idx) => {
                   const src = resolveExtensionBadge(entry.pkg, installedExtensions)
                   return (

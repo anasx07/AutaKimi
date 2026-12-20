@@ -91,9 +91,9 @@ export default function LibraryPage() {
         <ContinueWatchingStrip mediaType={activeTab === 'anime' ? 'anime' : 'manga'} />
         {isLoading && allManga.length === 0 ? (
           <div className="flex-1 pb-6">
-            <MediaGrid>
-              {Array.from({ length: 15 }).map((_, i) => (
-                <MediaCardSkeleton key={i} />
+            <MediaGrid mediaType={activeTab}>
+              {Array.from({ length: activeTab === 'anime' ? 9 : 15 }).map((_, i) => (
+                <MediaCardSkeleton key={i} mediaType={activeTab} />
               ))}
             </MediaGrid>
           </div>
@@ -108,7 +108,7 @@ export default function LibraryPage() {
         ) : (
           <div className="pb-6 flex-1">
             {viewMode === 'grid' ? (
-              <MediaGrid>
+              <MediaGrid mediaType={activeTab}>
                 {allManga.map((manga, idx) => {
                   const norm = normalizeManga(manga)
                   const src = resolveExtensionBadge(
