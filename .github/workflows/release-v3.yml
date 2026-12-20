@@ -91,6 +91,32 @@ jobs:
             echo "Prepared dist-release/$dest_name"
           done
 
+          if [ -f "dist-release/AutaKimi-Desktop-Windows-x64.exe" ]; then
+            node -e '
+              const fs = require("fs");
+              const crypto = require("crypto");
+              const pkg = JSON.parse(fs.readFileSync("apps/desktop-tauri/package.json", "utf8"));
+              const buf = fs.readFileSync("dist-release/AutaKimi-Desktop-Windows-x64.exe");
+              const sha512 = crypto.createHash("sha512").update(buf).digest("base64");
+              const size = buf.length;
+              const releaseDate = new Date().toISOString();
+              const fileName = "AutaKimi-Desktop-Windows-x64.exe";
+              const yml = [
+                `version: ${pkg.version}`,
+                `files:`,
+                `  - url: ${fileName}`,
+                `    sha512: ${sha512}`,
+                `    size: ${size}`,
+                `path: ${fileName}`,
+                `sha512: ${sha512}`,
+                `releaseDate: '\''${releaseDate}'\''`,
+                ``
+              ].join("\n");
+              fs.writeFileSync("dist-release/latest.yml", yml, "utf8");
+              console.log("Generated dist-release/latest.yml:\n" + yml);
+            '
+          fi
+
       - name: Upload build artifacts
         uses: actions/upload-artifact@v4
         with:

@@ -41,19 +41,63 @@ jobs:
           node-version: 22
           cache: 'npm'
 
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: '. -> target'
+
       - name: Install Dependencies
         shell: bash
         run: npm ci
 
-      - name: Rebuild Native Modules
-        working-directory: apps/desktop
-        run: npm run rebuild
-
-      - name: Build Desktop Application
-        working-directory: apps/desktop
+      - name: Run Rust Tests & Clippy
+        shell: bash
         run: |
-          npm run build
-          npx electron-builder --win --publish never
+          cargo test --workspace
+          cargo clippy --workspace -- -D warnings
+
+      - name: Build Desktop Application (Tauri v2 NSIS)
+        working-directory: apps/desktop-tauri
+        shell: bash
+        run: npm run build -- --bundles nsis
+
+      - name: Prepare Release Installer & Generate latest.yml (v2.5 -> v3.0 Auto-Update Bridge)
+        shell: bash
+        run: |
+          mkdir -p dist-release
+          SRC_EXE=$(ls target/release/bundle/nsis/AutaKimi_*_x64-setup.exe 2>/dev/null | head -n 1)
+          if [ -z "$SRC_EXE" ]; then
+            echo "::error::No NSIS installer found in target/release/bundle/nsis/"
+            exit 1
+          fi
+          DEST_EXE="dist-release/AutaKimi-Desktop-Windows-x64.exe"
+          cp "$SRC_EXE" "$DEST_EXE"
+          node -e '
+            const fs = require("fs");
+            const crypto = require("crypto");
+            const pkg = JSON.parse(fs.readFileSync("apps/desktop-tauri/package.json", "utf8"));
+            const buf = fs.readFileSync("dist-release/AutaKimi-Desktop-Windows-x64.exe");
+            const sha512 = crypto.createHash("sha512").update(buf).digest("base64");
+            const size = buf.length;
+            const releaseDate = new Date().toISOString();
+            const fileName = "AutaKimi-Desktop-Windows-x64.exe";
+            const yml = [
+              `version: ${pkg.version}`,
+              `files:`,
+              `  - url: ${fileName}`,
+              `    sha512: ${sha512}`,
+              `    size: ${size}`,
+              `path: ${fileName}`,
+              `sha512: ${sha512}`,
+              `releaseDate: '\''${releaseDate}'\''`,
+              ``
+            ].join("\n");
+            fs.writeFileSync("dist-release/latest.yml", yml, "utf8");
+            console.log("Generated dist-release/latest.yml:\n" + yml);
+          '
 
       - name: Upload Desktop Artifacts
         id: upload-desktop
@@ -61,9 +105,8 @@ jobs:
         with:
           name: desktop-artifacts
           path: |
-            apps/desktop/dist/*.exe
-            apps/desktop/dist/*.blockmap
-            apps/desktop/dist/latest.yml
+            dist-release/AutaKimi-Desktop-Windows-x64.exe
+            dist-release/latest.yml
 
   sign-desktop:
     name: Sign Desktop (SignPath)
@@ -93,7 +136,7 @@ jobs:
             const crypto = require("crypto");
             const path = require("path");
             const dir = "signed-desktop-artifacts";
-            const exePath = path.join(dir, "AutaKimi.exe");
+            const exePath = path.join(dir, "AutaKimi-Desktop-Windows-x64.exe");
             const ymlPath = path.join(dir, "latest.yml");
             if (!fs.existsSync(exePath) || !fs.existsSync(ymlPath)) process.exit(0);
             const buf = fs.readFileSync(exePath);
