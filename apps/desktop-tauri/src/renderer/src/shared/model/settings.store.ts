@@ -428,16 +428,15 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   },
 
   _init: (settings) => {
-    const { theme, colorTheme, customThemeConfig, appIcon } = settings.app
-    const safeIconId = isValidAppIconId(appIcon) ? appIcon : DEFAULT_APP_ICON_ID
+    const { theme, colorTheme, customThemeConfig } = settings.app
 
     // Apply theme and color theme logic via extracted utility
+    // Desktop always uses the canonical Crimson Classic app icon to stay consistent with OS shortcuts
     applyTheme(theme, colorTheme, customThemeConfig)
-    DataService.window.setIcon(safeIconId).catch(() => {})
 
     set({
       ...settings.app,
-      appIcon: safeIconId,
+      appIcon: DEFAULT_APP_ICON_ID,
       customThemeConfig: customThemeConfig || DEFAULT_CUSTOM_THEME,
       ...settings.network,
       ...settings.download,
