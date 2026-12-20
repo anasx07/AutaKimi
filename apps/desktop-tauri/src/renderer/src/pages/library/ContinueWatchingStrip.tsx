@@ -62,7 +62,7 @@ export function ContinueWatchingStrip({
         </div>
       </div>
 
-      <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar">
+      <div className="flex gap-3 overflow-x-auto pt-1 pb-3 px-0.5 no-scrollbar">
         {uniqueRecent.map((entry) => {
           const savedPos = pageProgress[entry.mangaId]?.[entry.chapterId] || 0
           const progressPct = isAnime
@@ -88,7 +88,7 @@ export function ContinueWatchingStrip({
                   mediaType
                 } as any)
               }
-              className="group relative w-[276px] sm:w-[296px] h-[104px] shrink-0 rounded-2xl overflow-hidden border border-white/[0.08] bg-card/85 hover:border-primary/45 transition-all duration-200 text-left shadow-[0_10px_30px_-14px_rgba(0,0,0,0.6)] hover:-translate-y-0.5"
+              className="group relative w-[276px] sm:w-[296px] h-[104px] shrink-0 rounded-2xl overflow-hidden border border-border/80 bg-card/90 hover:border-primary/50 transition-all duration-200 text-left shadow-sm dark:shadow-[0_8px_22px_-10px_rgba(0,0,0,0.55)] hover:-translate-y-0.5"
             >
               {/* Blurred cover ambient backdrop */}
               {entry.mangaCover && (
