@@ -6,7 +6,7 @@ import {
   useUIStore,
   useExtensionStore
 } from '@renderer/shared/model'
-import { Download, Loader2, Play, Trash2 } from 'lucide-react'
+import { Download, Loader2, Trash2 } from 'lucide-react'
 import { DataService } from '@renderer/shared/api'
 import { Manga } from '@common/types'
 import { resolveExtensionBadge } from '@common/services/repoIdentity'
@@ -153,13 +153,7 @@ export default function DownloadsPage(): React.JSX.Element {
         ) : downloads.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center py-20 pb-40">
             <EmptyState
-              icon={
-                activeTab === 'anime' ? (
-                  <Play className="h-8 w-8 text-primary ml-1" />
-                ) : (
-                  <Download className="h-8 w-8 text-primary" />
-                )
-              }
+              mascot="sleeping"
               title={`No ${activeTab} downloaded`}
               description={`You haven't downloaded any ${activeTab} yet. Go to a title to start downloading ${activeTab === 'anime' ? 'episodes' : 'chapters'}.`}
             />

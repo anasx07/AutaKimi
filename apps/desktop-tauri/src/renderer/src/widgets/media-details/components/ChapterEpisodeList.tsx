@@ -13,7 +13,14 @@ import {
   ArrowUpDown
 } from 'lucide-react'
 import { Virtuoso } from 'react-virtuoso'
-import { Button, Input, ErrorState, ChapterItemSkeleton, SeasonSelector } from '@renderer/shared/ui'
+import {
+  Button,
+  Input,
+  ErrorState,
+  ChapterItemSkeleton,
+  SeasonSelector,
+  NinjaCatMascot
+} from '@renderer/shared/ui'
 import { DataService } from '@renderer/shared/api'
 import { sortSequencesByNumber } from '@common/utils/chapterSort'
 import { cn } from '@renderer/shared/lib/utils'
@@ -493,14 +500,28 @@ export const ChapterEpisodeList = ({
           )}
         >
         {filteredItems.length === 0 ? (
-          <div className="text-center py-12 text-muted-foreground text-sm">
-            {search
-              ? `No ${isAnime ? 'episodes' : 'chapters'} matching "${search}"`
-              : filterMode === 'unread'
-                ? `All ${isAnime ? 'episodes' : 'chapters'} are marked as ${isAnime ? 'watched' : 'read'}!`
-                : filterMode === 'downloaded'
-                  ? `No downloaded ${isAnime ? 'episodes' : 'chapters'}.`
-                  : `No ${isAnime ? 'episodes' : 'chapters'} available.`}
+          <div className="flex flex-col items-center justify-center gap-3 text-center py-12 px-4 text-muted-foreground text-sm">
+            <NinjaCatMascot
+              mood={
+                search
+                  ? 'searching'
+                  : filterMode === 'unread'
+                    ? 'happy'
+                    : filterMode === 'downloaded'
+                      ? 'sleeping'
+                      : 'crying'
+              }
+              size="sm"
+            />
+            <p>
+              {search
+                ? `No ${isAnime ? 'episodes' : 'chapters'} matching "${search}"`
+                : filterMode === 'unread'
+                  ? `All ${isAnime ? 'episodes' : 'chapters'} are marked as ${isAnime ? 'watched' : 'read'}!`
+                  : filterMode === 'downloaded'
+                    ? `No downloaded ${isAnime ? 'episodes' : 'chapters'}.`
+                    : `No ${isAnime ? 'episodes' : 'chapters'} available.`}
+            </p>
           </div>
         ) : filteredItems.length <= 100 ? (
           <div

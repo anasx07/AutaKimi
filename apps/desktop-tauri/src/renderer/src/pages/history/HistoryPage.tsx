@@ -1,4 +1,4 @@
-import { Clock, Trash2, Loader2, X } from 'lucide-react'
+import { Trash2, Loader2, X } from 'lucide-react'
 import { useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -169,7 +169,7 @@ export default function HistoryPage(): React.JSX.Element {
         ) : sortedGroupedHistory.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center py-20 pb-40">
             <EmptyState
-              icon={<Clock className="h-8 w-8 text-primary" />}
+              mascot="sleeping"
               title={`No ${activeTab} history`}
               description={`Your recently ${activeTab === 'anime' ? 'watched anime' : 'read manga'} will appear here. Browse sources to discover and ${activeTab === 'anime' ? 'watch' : 'read'} to add ${activeTab === 'anime' ? 'anime' : 'manga'} to your history.`}
             />
