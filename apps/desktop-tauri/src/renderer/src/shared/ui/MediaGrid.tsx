@@ -73,44 +73,44 @@ export function MediaGridItem({
           }
         }}
         className={cn(
-          'group relative h-[212px] cursor-pointer p-[1px] bg-white/[0.12] hover:bg-primary/75 transition-all duration-300 ease-out hover:-translate-y-1 hover:drop-shadow-[0_14px_24px_hsl(var(--primary)/0.32)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+          'group relative h-[212px] cursor-pointer p-[1px] bg-border hover:bg-primary/80 transition-all duration-300 ease-out hover:-translate-y-1 hover:drop-shadow-[0_14px_24px_hsl(var(--primary)/0.28)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
           className
         )}
         style={{ clipPath: 'polygon(18px 0, 100% 0, 100% 100%, 0 100%)' }}
       >
         <div
-          className="relative w-full h-full overflow-hidden bg-[#0b0b0e] flex items-stretch"
+          className="relative w-full h-full overflow-hidden bg-card flex items-stretch"
           style={{ clipPath: 'polygon(17px 0, 100% 0, 100% 100%, 0 100%)' }}
         >
-          {/* Blurred Atmospheric Cover Backdrop (fills left info zone with matching anime palette) */}
+          {/* Blurred Atmospheric Cover Backdrop (subtly tints both dark and light cards!) */}
           {coverUrl && !imgError && (
             <img
               src={coverUrl}
               alt=""
               aria-hidden="true"
               referrerPolicy="no-referrer"
-              className="pointer-events-none absolute inset-0 w-full h-full object-cover scale-125 blur-2xl opacity-35 group-hover:opacity-50 transition-opacity duration-500 saturate-150"
+              className="pointer-events-none absolute inset-0 w-full h-full object-cover scale-125 blur-2xl opacity-20 dark:opacity-35 group-hover:opacity-30 dark:group-hover:opacity-50 transition-opacity duration-500 saturate-150"
               loading="lazy"
             />
           )}
 
-          {/* Deep Cinema Left-to-Right Scrim */}
+          {/* Theme-Adaptive Left-to-Right Scrim (uses --card so Paper/Light/Dark/Custom all harmonize!) */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#09090c]/95 via-[#09090c]/88 to-[#09090c]/55 z-0"
+            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-card/95 via-card/88 to-card/60 z-0"
           />
 
           {/* Glowing Slanted Katana Blade Edge following the physical diagonal left edge */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 left-0 w-[22px] bg-primary/80 group-hover:bg-primary z-20 transition-colors duration-300"
+            className="pointer-events-none absolute inset-y-0 left-0 w-[22px] bg-primary/85 group-hover:bg-primary z-20 transition-colors duration-300"
             style={{ clipPath: 'polygon(17px 0, 21px 0, 4px 100%, 0 100%)' }}
           />
 
           {/* Subtle diagonal light sheen gliding across the card on hover */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-y-0 -left-24 w-20 -skew-x-12 bg-gradient-to-r from-transparent via-white/[0.12] to-transparent group-hover:translate-x-[560px] transition-transform duration-700 ease-out z-20"
+            className="pointer-events-none absolute inset-y-0 -left-24 w-20 -skew-x-12 bg-gradient-to-r from-transparent via-primary/15 to-transparent group-hover:translate-x-[560px] transition-transform duration-700 ease-out z-20"
           />
 
           {/* Left Cinema Metadata & Action Panel (extra left padding to clear diagonal slash) */}
@@ -118,7 +118,7 @@ export function MediaGridItem({
             {/* Top row: Source Pill or single Anime/footerBadge */}
             <div className="flex items-center gap-1.5 min-w-0">
               {sourceName ? (
-                <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/[0.07] backdrop-blur-md px-2 py-0.5 text-[10px] font-semibold text-zinc-200 border border-white/10">
+                <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-secondary/80 backdrop-blur-md px-2 py-0.5 text-[10px] font-semibold text-foreground border border-border/80">
                   <span
                     className="h-1.5 w-1.5 shrink-0 rounded-full"
                     style={{ backgroundColor: sourceColor || 'hsl(var(--primary))' }}
@@ -136,14 +136,14 @@ export function MediaGridItem({
             {/* Center: Title + Optional 1-line Synopsis */}
             <div className="min-w-0 my-1">
               <h3
-                className="font-bold text-[14.5px] text-white line-clamp-2 leading-snug tracking-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] group-hover:text-primary-foreground transition-colors"
+                className="font-bold text-[14.5px] text-foreground line-clamp-2 leading-snug tracking-tight group-hover:text-primary transition-colors"
                 dir="auto"
               >
                 {title}
               </h3>
               {description && (
                 <p
-                  className="text-[11px] text-zinc-400 line-clamp-1 leading-snug mt-0.5"
+                  className="text-[11px] text-muted-foreground line-clamp-1 leading-snug mt-0.5"
                   dir="auto"
                 >
                   {description}
@@ -153,7 +153,7 @@ export function MediaGridItem({
 
             {/* Bottom row: Status / Episode Badge + Watch Pill */}
             <div className="flex items-center justify-between gap-2 min-w-0">
-              <div className="flex items-center gap-1.5 text-[11px] text-zinc-300 font-medium overflow-hidden truncate">
+              <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground font-medium overflow-hidden truncate">
                 {badge ||
                   (status ? (
                     <span className="inline-flex items-center gap-1.5 truncate">
@@ -161,11 +161,11 @@ export function MediaGridItem({
                       <span className="truncate">{status}</span>
                     </span>
                   ) : (
-                    <span className="text-[10.5px] text-zinc-500 font-medium">Series</span>
+                    <span className="text-[10.5px] text-muted-foreground/80 font-medium">Series</span>
                   ))}
               </div>
 
-              <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-white/[0.06] text-zinc-300 border border-white/10 group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary transition-all duration-200 shrink-0">
+              <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-secondary/80 text-foreground border border-border/80 group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary transition-all duration-200 shrink-0">
                 <Play className="h-2.5 w-2.5 fill-current" />
                 Watch
               </span>
@@ -173,7 +173,7 @@ export function MediaGridItem({
           </div>
 
           {/* Right Cover Frame — 100% UNCUT, Flush Edge-to-Edge 2:3 Anime Poster (zero gaps!) */}
-          <div className="relative z-20 h-full aspect-[2/3] shrink-0 overflow-hidden bg-zinc-900 border-l border-white/10">
+          <div className="relative z-20 h-full aspect-[2/3] shrink-0 overflow-hidden bg-secondary/40 border-l border-border/60">
             {coverUrl && !imgError ? (
               <img
                 src={coverUrl}
