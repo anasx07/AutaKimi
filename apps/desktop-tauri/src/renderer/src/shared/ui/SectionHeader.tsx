@@ -16,22 +16,42 @@ export const SectionHeader = ({
   className,
   variant = 'primary'
 }: SectionHeaderProps) => {
-  const variantClasses = {
-    primary: 'text-primary',
+  const iconVariantClasses = {
+    primary: 'text-primary bg-primary/10 border-primary/20',
+    destructive: 'text-destructive bg-destructive/10 border-destructive/20',
+    yellow: 'text-yellow-500 bg-yellow-500/10 border-yellow-500/20'
+  }
+
+  const titleVariantClasses = {
+    primary: 'text-foreground',
     destructive: 'text-destructive',
-    yellow: 'text-yellow-500'
+    yellow: 'text-foreground'
   }
 
   return (
-    <div className={cn('flex items-center justify-between px-1', className)}>
-      <div
-        className={cn(
-          'flex items-center gap-3 font-black text-xl uppercase tracking-tight italic pr-2',
-          variantClasses[variant]
-        )}
-      >
-        <Icon className="h-6 w-6 shrink-0" />
-        <span className="pr-1">{title}</span>
+    <div
+      className={cn(
+        'flex items-center justify-between pb-3 border-b border-border/60',
+        className
+      )}
+    >
+      <div className="flex items-center gap-2.5 min-w-0">
+        <span
+          className={cn(
+            'inline-flex items-center justify-center w-7 h-7 rounded-lg border shrink-0',
+            iconVariantClasses[variant]
+          )}
+        >
+          <Icon className="h-4 w-4 shrink-0" />
+        </span>
+        <h2
+          className={cn(
+            'text-xs font-semibold uppercase tracking-[0.14em] truncate',
+            titleVariantClasses[variant]
+          )}
+        >
+          {title}
+        </h2>
       </div>
       {children}
     </div>
