@@ -1,7 +1,5 @@
 import { useId } from 'react'
-import { getAppIconVariant } from '@common/config/appIcons'
 import { cn } from '@renderer/shared/lib/utils'
-import { useSettingsStore } from '@renderer/shared/model'
 import { NinjaCatMood, resolveErrorMascotMood } from './ninjaCatMood'
 
 export type { NinjaCatMood }
@@ -15,14 +13,14 @@ interface NinjaCatMascotProps {
 }
 
 const SIZE_CLASS: Record<NonNullable<NinjaCatMascotProps['size']>, string> = {
-  sm: 'w-20 h-[74px]',
-  md: 'w-28 h-[104px]',
-  lg: 'w-36 h-[132px]'
+  sm: 'w-28 h-[92px]',
+  md: 'w-40 h-[132px]',
+  lg: 'w-48 h-[158px]'
 }
 
-// Signature AutaKimi Shinobi Cat head silhouette (shifted +20x, +12y into 240x220 canvas)
+// Signature AutaKimi Shinobi Cat head silhouette (clean geometric vector in 240x195 canvas)
 const HEAD_PATH =
-  'M72 144 C64 126 65 98 72 67 C73 61 78 59 83 63 L103 80 C114 77 126 77 137 80 L157 63 C162 59 167 61 168 67 C175 98 176 126 168 144 C159 161 140 169 120 169 C100 169 81 161 72 144 Z'
+  'M72 132 C64 114 65 86 72 56 C73 50 78 48 83 52 L103 68 C114 65 126 65 137 68 L157 52 C162 48 167 50 168 56 C175 86 176 114 168 132 C159 149 140 156 120 156 C100 156 81 149 72 132 Z'
 
 const MOOD_LABELS: Record<NinjaCatMood, string> = {
   angry: 'AutaKimi Ninja Cat is frustrated',
@@ -40,202 +38,281 @@ export function NinjaCatMascot({
   label
 }: NinjaCatMascotProps): React.JSX.Element {
   const uid = useId().replace(/:/g, '_')
-  const appIconId = useSettingsStore((s) => s.appIcon)
-  const variant = getAppIconVariant(appIconId)
+  const clipId = `ncs_clip_${uid}`
 
-  const bgId = `nc_bg_${uid}`
-  const bandId = `nc_band_${uid}`
-  const glowId = `nc_glow_${uid}`
-  const clipId = `nc_clip_${uid}`
-
-  // Mood-specific ambient glow & accent tint
-  const auraColor =
-    mood === 'angry'
-      ? '#ef4444'
-      : mood === 'crying'
-        ? '#38bdf8'
-        : mood === 'happy'
-          ? '#22c55e'
-          : variant.band0
-
-  // Headband tail geometry adapts to mood (flared up when angry, drooping when crying/sleeping)
+  // Headband ribbon tail adapts cleanly to mood
   const tailPath =
     mood === 'angry'
-      ? 'M162 96 L198 76 C201 74 203 78 200 81 L187 95 L202 103 C205 105 203 109 199 108 L161 106 Z'
+      ? 'M164 82 L198 64 L187 80 L202 88 L164 93'
       : mood === 'crying' || mood === 'sleeping' || mood === 'offline'
-        ? 'M162 100 L191 112 C194 113 193 117 190 117 L177 117 L184 129 C186 132 182 134 180 132 L159 111 Z'
-        : 'M162 98 L194 87 C197 86 198 89 196 91 L184 102 L196 111 C198 113 196 116 193 115 L161 108 Z'
+        ? 'M165 88 L194 102 L182 106 L190 118 L163 99'
+        : 'M165 84 L196 74 L186 86 L197 95 L164 94'
 
   return (
     <div
       className={cn(
-        'relative inline-flex items-center justify-center select-none shrink-0',
+        'relative inline-flex items-center justify-center select-none shrink-0 text-foreground',
         SIZE_CLASS[size],
         className
       )}
     >
-      {/* Soft themed ambient halo behind mascot */}
-      <div
-        aria-hidden="true"
-        className={cn(
-          'absolute inset-2 rounded-full blur-2xl opacity-25 pointer-events-none transition-opacity duration-500',
-          mood === 'angry' && 'opacity-35'
-        )}
-        style={{ background: auraColor }}
-      />
-
       <svg
-        viewBox="0 0 240 220"
+        viewBox="0 0 240 195"
         role="img"
         aria-label={label ?? MOOD_LABELS[mood]}
-        className="relative w-full h-full overflow-visible drop-shadow-[0_12px_24px_rgba(0,0,0,0.45)]"
+        className="w-full h-full overflow-visible"
+        fill="none"
         xmlns="http://www.w3.org/2000/svg"
       >
         <defs>
-          <linearGradient id={bgId} x1="15%" y1="10%" x2="85%" y2="90%">
-            <stop offset="0%" stopColor={variant.bg0} />
-            <stop offset="100%" stopColor={variant.bg1} />
-          </linearGradient>
-          <linearGradient id={bandId} x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor={variant.band0} />
-            <stop offset="100%" stopColor={variant.band1} />
-          </linearGradient>
-          <radialGradient id={glowId} cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor={auraColor} stopOpacity="0.28" />
-            <stop offset="100%" stopColor={auraColor} stopOpacity="0" />
-          </radialGradient>
           <clipPath id={clipId}>
             <path d={HEAD_PATH} />
           </clipPath>
         </defs>
 
-        {/* Ground shadow */}
-        <ellipse cx="120" cy="204" rx="54" ry="8" fill="rgba(0,0,0,0.28)" />
-
-        {/* Subtle circular emblem backdrop */}
-        <circle cx="120" cy="112" r="88" fill={`url(#${glowId})`} />
+        {/* Subtle editorial dashed orbit & horizon baseline (Linear / GitHub aesthetic) */}
         <circle
           cx="120"
-          cy="112"
-          r="82"
-          fill={`url(#${bgId})`}
-          stroke="rgba(255,255,255,0.08)"
-          strokeWidth="2"
+          cy="104"
+          r="76"
+          stroke="currentColor"
+          strokeOpacity="0.08"
+          strokeWidth="1.5"
+          strokeDasharray="4 6"
+        />
+        <line
+          x1="28"
+          y1="166"
+          x2="212"
+          y2="166"
+          stroke="currentColor"
+          strokeOpacity="0.16"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+        />
+        <line
+          x1="14"
+          y1="166"
+          x2="21"
+          y2="166"
+          stroke="currentColor"
+          strokeOpacity="0.12"
+          strokeWidth="1.75"
+          strokeLinecap="round"
+        />
+        <line
+          x1="219"
+          y1="166"
+          x2="226"
+          y2="166"
+          stroke="currentColor"
+          strokeOpacity="0.12"
+          strokeWidth="1.75"
+          strokeLinecap="round"
         />
 
-        {/* Headband fluttering tail */}
-        <path d={tailPath} fill={`url(#${bandId})`} />
+        {/* Subtle theme-tinted aura glow (very understated, matches active theme) */}
+        <ellipse
+          cx="120"
+          cy="112"
+          rx="62"
+          ry="44"
+          className="fill-primary/[0.06]"
+        />
 
-        {/* Shinobi Cat head silhouette */}
-        <path d={HEAD_PATH} fill={variant.catColor} />
+        {/* Ninja headband ribbon tails (duotone primary stroke + subtle fill) */}
+        <path
+          d={tailPath}
+          className="fill-primary/15 stroke-primary"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
 
-        {/* Forehead headband clipped to head */}
+        {/* Inner ear subtle stroke accents */}
+        <path
+          d="M78 64 L82 77 L93 72"
+          stroke="currentColor"
+          strokeOpacity="0.22"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M162 64 L158 77 L147 72"
+          stroke="currentColor"
+          strokeOpacity="0.22"
+          strokeWidth="2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+
+        {/* Shinobi Cat head silhouette: crisp monochrome stroke + subtle translucent fill */}
+        <path
+          d={HEAD_PATH}
+          fill="currentColor"
+          fillOpacity="0.045"
+          stroke="currentColor"
+          strokeOpacity="0.78"
+          strokeWidth="2.75"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+
+        {/* Forehead Ninja Headband (clipped cleanly to head silhouette) */}
         <g clipPath={`url(#${clipId})`}>
           <path
-            d="M60 96 Q120 85 180 96 L180 111 Q120 100 60 111 Z"
-            fill={`url(#${bandId})`}
+            d="M58 84 Q120 73 182 84 L182 99 Q120 88 58 99 Z"
+            className="fill-primary/20 stroke-primary"
+            strokeWidth="2.4"
+            strokeLinejoin="round"
           />
-          {/* Subtle headband metallic sheen */}
-          <path
-            d="M104 93 Q120 90 136 93 L134 103 Q120 100 106 103 Z"
-            fill="rgba(255,255,255,0.18)"
+          {/* Minimalist forehead shinobi plate */}
+          <rect
+            x="105"
+            y="80"
+            width="30"
+            height="12"
+            rx="3.5"
+            className="fill-primary/25 stroke-primary"
+            strokeWidth="1.8"
+          />
+          <line
+            x1="114"
+            y1="86"
+            x2="126"
+            y2="86"
+            className="stroke-primary"
+            strokeWidth="1.8"
+            strokeLinecap="round"
           />
         </g>
 
-        {/* === MOOD-SPECIFIC FACIAL EXPRESSIONS === */}
+        {/* Little paws resting cleanly on the horizon line */}
+        <path
+          d="M84 166 C84 157 92 153 98 156 C103 158 105 162 105 166"
+          fill="hsl(var(--background))"
+          stroke="currentColor"
+          strokeOpacity="0.7"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
+        <path
+          d="M135 166 C135 162 137 158 142 156 C148 153 156 157 156 166"
+          fill="hsl(var(--background))"
+          stroke="currentColor"
+          strokeOpacity="0.7"
+          strokeWidth="2.5"
+          strokeLinecap="round"
+        />
+
+        {/* Subtle whiskers */}
+        <g stroke="currentColor" strokeOpacity="0.28" strokeWidth="1.8" strokeLinecap="round">
+          <line x1="52" y1="118" x2="64" y2="120" />
+          <line x1="50" y1="127" x2="64" y2="127" />
+          <line x1="176" y1="120" x2="188" y2="118" />
+          <line x1="176" y1="127" x2="190" y2="127" />
+        </g>
+
+        {/* === MOOD-SPECIFIC LINE-ART EXPRESSIONS === */}
 
         {mood === 'angry' && (
           <g>
-            {/* Narrowed intense glowing eyes */}
+            {/* Sharp angled ninja eyes */}
             <path
-              d="M87 124 L106 130 C106 138 100 142 93 141 C87 140 85 132 87 124 Z"
-              fill="#ef4444"
+              d="M88 113 L107 119 C106 126 100 129 94 128 C89 127 87 120 88 113 Z"
+              className="fill-primary/25 stroke-primary"
+              strokeWidth="2.4"
+              strokeLinejoin="round"
             />
             <path
-              d="M153 124 L134 130 C134 138 140 142 147 141 C153 140 155 132 153 124 Z"
-              fill="#ef4444"
+              d="M152 113 L133 119 C134 126 140 129 146 128 C151 127 153 120 152 113 Z"
+              className="fill-primary/25 stroke-primary"
+              strokeWidth="2.4"
+              strokeLinejoin="round"
             />
-            {/* Sharp white eye glints */}
-            <circle cx="98" cy="133" r="2.2" fill="#fff" opacity="0.9" />
-            <circle cx="142" cy="133" r="2.2" fill="#fff" opacity="0.9" />
-            {/* Furrowed ninja eyebrows */}
+            {/* Tense zigzag mouth */}
             <path
-              d="M83 118 L110 128"
-              stroke={variant.catColor}
-              strokeWidth="6"
-              strokeLinecap="round"
-            />
-            <path
-              d="M157 118 L130 128"
-              stroke={variant.catColor}
-              strokeWidth="6"
-              strokeLinecap="round"
-            />
-            {/* Tense zigzag cat mouth */}
-            <path
-              d="M111 151 L116 147 L120 151 L124 147 L129 151"
-              fill="none"
-              stroke="rgba(255,255,255,0.45)"
-              strokeWidth="2.5"
+              d="M111 140 L115.5 136.5 L120 140 L124.5 136.5 L129 140"
+              stroke="currentColor"
+              strokeOpacity="0.72"
+              strokeWidth="2.2"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
-            {/* Anime anger vein mark (💢) top-right */}
-            <g className="animate-pulse" transform="translate(172 34)">
+            {/* Crisp stroked anime anger mark (💢) top-right */}
+            <g className="animate-pulse stroke-primary" transform="translate(174 28)">
               <path
-                d="M4 12 C10 12 12 10 12 4 M24 12 C18 12 16 10 16 4 M4 16 C10 16 12 18 12 24 M24 16 C18 16 16 18 16 24"
-                fill="none"
-                stroke="#ef4444"
-                strokeWidth="3.2"
+                d="M3 10 C8 10 10 8 10 3 M21 10 C16 10 14 8 14 3 M3 14 C8 14 10 16 10 21 M21 14 C16 14 14 16 14 21"
+                strokeWidth="2.4"
                 strokeLinecap="round"
               />
             </g>
+            {/* Little frustation spark line top-left */}
+            <path
+              d="M48 48 L56 54 M44 60 L52 62"
+              stroke="currentColor"
+              strokeOpacity="0.3"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
           </g>
         )}
 
         {mood === 'crying' && (
           <g>
-            {/* Big watery eyes */}
-            <ellipse cx="97" cy="131" rx="9" ry="11" fill={`url(#${bandId})`} />
-            <ellipse cx="143" cy="131" rx="9" ry="11" fill={`url(#${bandId})`} />
-            {/* Teary shimmer highlights */}
-            <circle cx="94" cy="127" r="3" fill="#ffffff" opacity="0.95" />
-            <circle cx="100" cy="135" r="1.8" fill="#bae6fd" opacity="0.9" />
-            <circle cx="140" cy="127" r="3" fill="#ffffff" opacity="0.95" />
-            <circle cx="146" cy="135" r="1.8" fill="#bae6fd" opacity="0.9" />
-            {/* Sad upward-tilted inner brows */}
+            {/* Sad upward-tilted brows */}
             <path
-              d="M84 123 Q96 121 106 115"
-              fill="none"
-              stroke="rgba(255,255,255,0.4)"
-              strokeWidth="2.8"
+              d="M86 108 Q96 106 105 101"
+              stroke="currentColor"
+              strokeOpacity="0.45"
+              strokeWidth="2.2"
               strokeLinecap="round"
             />
             <path
-              d="M156 123 Q144 121 134 115"
-              fill="none"
-              stroke="rgba(255,255,255,0.4)"
-              strokeWidth="2.8"
+              d="M154 108 Q144 106 135 101"
+              stroke="currentColor"
+              strokeOpacity="0.45"
+              strokeWidth="2.2"
               strokeLinecap="round"
             />
-            {/* Glistening falling teardrops */}
+            {/* Expressive teary eyes */}
+            <ellipse
+              cx="97"
+              cy="120"
+              rx="7.5"
+              ry="8.5"
+              className="fill-primary/15 stroke-primary"
+              strokeWidth="2.4"
+            />
+            <ellipse
+              cx="143"
+              cy="120"
+              rx="7.5"
+              ry="8.5"
+              className="fill-primary/15 stroke-primary"
+              strokeWidth="2.4"
+            />
+            <circle cx="94.5" cy="117" r="2" fill="currentColor" fillOpacity="0.85" />
+            <circle cx="140.5" cy="117" r="2" fill="currentColor" fillOpacity="0.85" />
+            {/* Falling stroked teardrops */}
             <path
-              d="M91 144 C91 144 86 152 86 155 A5 5 0 0 0 96 155 C96 152 91 144 91 144 Z"
-              fill="#38bdf8"
-              className="animate-bounce"
+              d="M91 132 C91 132 87 139 87 142 A4 4 0 0 0 95 142 C95 139 91 132 91 132 Z"
+              className="fill-primary/30 stroke-primary animate-bounce"
+              strokeWidth="1.8"
             />
             <path
-              d="M149 144 C149 144 144 152 144 155 A5 5 0 0 0 154 155 C154 152 149 144 149 144 Z"
-              fill="#38bdf8"
-              className="animate-bounce"
+              d="M149 132 C149 132 145 139 145 142 A4 4 0 0 0 153 142 C153 139 149 132 149 132 Z"
+              className="fill-primary/30 stroke-primary animate-bounce"
+              strokeWidth="1.8"
               style={{ animationDelay: '220ms' }}
             />
             {/* Little wobbly frown */}
             <path
-              d="M113 153 Q120 147 127 153"
-              fill="none"
-              stroke="rgba(255,255,255,0.45)"
-              strokeWidth="2.5"
+              d="M113 141 Q120 135 127 141"
+              stroke="currentColor"
+              strokeOpacity="0.65"
+              strokeWidth="2.2"
               strokeLinecap="round"
             />
           </g>
@@ -245,31 +322,41 @@ export function NinjaCatMascot({
           <g>
             {/* Peaceful closed sleeping eyes (︶  ︶) */}
             <path
-              d="M86 131 Q96 140 106 131"
-              fill="none"
-              stroke={`url(#${bandId})`}
-              strokeWidth="4.2"
+              d="M87 118 Q96 127 105 118"
+              stroke="currentColor"
+              strokeOpacity="0.8"
+              strokeWidth="2.75"
               strokeLinecap="round"
             />
             <path
-              d="M134 131 Q144 140 154 131"
-              fill="none"
-              stroke={`url(#${bandId})`}
-              strokeWidth="4.2"
+              d="M135 118 Q144 127 153 118"
+              stroke="currentColor"
+              strokeOpacity="0.8"
+              strokeWidth="2.75"
               strokeLinecap="round"
             />
-            {/* Tiny serene snooze mouth */}
-            <circle cx="120" cy="149" r="3" fill="rgba(255,255,255,0.35)" />
-            {/* Floating Z z z */}
-            <g fill={variant.band0} fontFamily="ui-sans-serif, system-ui, sans-serif" fontWeight="800">
-              <text x="166" y="72" fontSize="13" opacity="0.7" className="animate-pulse">
+            {/* Tiny calm snooze mouth */}
+            <path
+              d="M116 138 Q120 142 124 138"
+              stroke="currentColor"
+              strokeOpacity="0.45"
+              strokeWidth="2"
+              strokeLinecap="round"
+            />
+            {/* Crisp visible floating Z z z in primary accent */}
+            <g
+              className="fill-primary"
+              fontFamily="ui-sans-serif, system-ui, sans-serif"
+              fontWeight="700"
+            >
+              <text x="166" y="60" fontSize="12" opacity="0.65" className="animate-pulse">
                 z
               </text>
               <text
                 x="178"
-                y="55"
-                fontSize="17"
-                opacity="0.85"
+                y="45"
+                fontSize="16"
+                opacity="0.82"
                 className="animate-pulse"
                 style={{ animationDelay: '250ms' }}
               >
@@ -277,8 +364,8 @@ export function NinjaCatMascot({
               </text>
               <text
                 x="194"
-                y="37"
-                fontSize="21"
+                y="29"
+                fontSize="20"
                 opacity="0.95"
                 className="animate-pulse"
                 style={{ animationDelay: '500ms' }}
@@ -287,32 +374,43 @@ export function NinjaCatMascot({
               </text>
             </g>
 
-            {/* Offline badge with crossed Wi-Fi waves */}
+            {/* Sleeping crescent moon accent (when not offline) */}
+            {mood === 'sleeping' && (
+              <path
+                d="M52 46 A10 10 0 1 0 64 58 A8 8 0 1 1 52 46 Z"
+                stroke="currentColor"
+                strokeOpacity="0.32"
+                strokeWidth="2"
+                strokeLinejoin="round"
+              />
+            )}
+
+            {/* Offline crossed Wi-Fi badge */}
             {mood === 'offline' && (
-              <g transform="translate(166 144)">
+              <g transform="translate(174 122)">
                 <circle
-                  cx="22"
-                  cy="22"
-                  r="20"
-                  fill="#18181b"
-                  stroke="#ef4444"
-                  strokeWidth="2.5"
+                  cx="18"
+                  cy="18"
+                  r="17"
+                  fill="hsl(var(--background))"
+                  className="stroke-primary"
+                  strokeWidth="2"
                 />
                 <path
-                  d="M12 18 C17 13 27 13 32 18 M15.5 22.5 C19 19 25 19 28.5 22.5"
-                  fill="none"
-                  stroke="#94a3b8"
-                  strokeWidth="2.4"
+                  d="M10 15 C14.5 11 21.5 11 26 15 M13 19 C16 16.5 20 16.5 23 19"
+                  stroke="currentColor"
+                  strokeOpacity="0.55"
+                  strokeWidth="2"
                   strokeLinecap="round"
                 />
-                <circle cx="22" cy="27.5" r="2" fill="#94a3b8" />
+                <circle cx="18" cy="23.5" r="1.5" fill="currentColor" fillOpacity="0.6" />
                 <line
-                  x1="12"
-                  y1="31"
-                  x2="32"
-                  y2="12"
-                  stroke="#ef4444"
-                  strokeWidth="2.8"
+                  x1="10"
+                  y1="26"
+                  x2="26"
+                  y2="10"
+                  className="stroke-primary"
+                  strokeWidth="2.2"
                   strokeLinecap="round"
                 />
               </g>
@@ -322,62 +420,67 @@ export function NinjaCatMascot({
 
         {mood === 'searching' && (
           <g>
-            {/* Curious alert eyes looking toward the magnifying glass */}
+            {/* Alert curious eyes looking toward the magnifying glass */}
             <rect
               x="92"
-              y="121"
-              width="14"
-              height="20"
-              rx="7"
-              fill={`url(#${bandId})`}
-              transform="rotate(-3 99 131)"
+              y="110"
+              width="11"
+              height="16"
+              rx="5.5"
+              className="fill-primary/20 stroke-primary"
+              strokeWidth="2.4"
             />
             <rect
               x="138"
-              y="121"
-              width="14"
-              height="20"
-              rx="7"
-              fill={`url(#${bandId})`}
-              transform="rotate(3 145 131)"
-            />
-            <circle cx="102" cy="127" r="2.6" fill="#fff" opacity="0.9" />
-            <circle cx="148" cy="127" r="2.6" fill="#fff" opacity="0.9" />
-            {/* Curious little 'o' mouth */}
-            <path
-              d="M115 150 Q120 154 125 150"
-              fill="none"
-              stroke="rgba(255,255,255,0.45)"
+              y="110"
+              width="11"
+              height="16"
+              rx="5.5"
+              className="fill-primary/20 stroke-primary"
               strokeWidth="2.4"
+            />
+            <circle cx="99" cy="115" r="2" fill="currentColor" fillOpacity="0.9" />
+            <circle cx="145" cy="115" r="2" fill="currentColor" fillOpacity="0.9" />
+            {/* Small curious mouth */}
+            <path
+              d="M115 138 Q120 142 125 138"
+              stroke="currentColor"
+              strokeOpacity="0.6"
+              strokeWidth="2.2"
               strokeLinecap="round"
             />
-            {/* Sleek magnifying glass badge */}
-            <g transform="translate(162 138)">
+            {/* Crisp stroked magnifying glass */}
+            <g transform="translate(168 112)">
               <circle
-                cx="20"
-                cy="20"
-                r="17"
-                fill="rgba(24,24,27,0.92)"
-                stroke={`url(#${bandId})`}
-                strokeWidth="3.5"
+                cx="18"
+                cy="18"
+                r="15"
+                fill="hsl(var(--background))"
+                className="stroke-primary"
+                strokeWidth="2.6"
               />
               <path
-                d="M13 15 C15 12 19 11 22 12"
-                fill="none"
-                stroke="rgba(255,255,255,0.45)"
-                strokeWidth="2.2"
+                d="M12 14 C14 11 17 10 20 11"
+                stroke="currentColor"
+                strokeOpacity="0.4"
+                strokeWidth="2"
                 strokeLinecap="round"
               />
               <line
-                x1="33"
-                y1="33"
-                x2="45"
-                y2="45"
-                stroke={`url(#${bandId})`}
-                strokeWidth="5"
+                x1="29"
+                y1="29"
+                x2="40"
+                y2="40"
+                className="stroke-primary"
+                strokeWidth="3.2"
                 strokeLinecap="round"
               />
             </g>
+            {/* Subtle sparkle dot top-left */}
+            <path
+              d="M49 52 L51 57 L56 59 L51 61 L49 66 L47 61 L42 59 L47 57 Z"
+              className="fill-primary/50"
+            />
           </g>
         )}
 
@@ -385,41 +488,34 @@ export function NinjaCatMascot({
           <g>
             {/* Joyful smiling arch eyes (◠  ◠) */}
             <path
-              d="M86 134 Q96 121 106 134"
-              fill="none"
-              stroke={`url(#${bandId})`}
-              strokeWidth="4.6"
+              d="M87 122 Q96 111 105 122"
+              className="stroke-primary"
+              strokeWidth="3"
               strokeLinecap="round"
             />
             <path
-              d="M134 134 Q144 121 154 134"
-              fill="none"
-              stroke={`url(#${bandId})`}
-              strokeWidth="4.6"
+              d="M135 122 Q144 111 153 122"
+              className="stroke-primary"
+              strokeWidth="3"
               strokeLinecap="round"
             />
-            {/* Subtle warm blush cheeks */}
-            <ellipse cx="85" cy="143" rx="6" ry="3.2" fill="#fb7185" opacity="0.45" />
-            <ellipse cx="155" cy="143" rx="6" ry="3.2" fill="#fb7185" opacity="0.45" />
             {/* Cute cat smile (:3) */}
             <path
-              d="M112 148 Q116 154 120 149 Q124 154 128 148"
-              fill="none"
-              stroke="rgba(255,255,255,0.65)"
-              strokeWidth="2.4"
+              d="M112 136 Q116 142 120 137 Q124 142 128 136"
+              stroke="currentColor"
+              strokeOpacity="0.75"
+              strokeWidth="2.2"
               strokeLinecap="round"
               strokeLinejoin="round"
             />
-            {/* Twinkling four-point sparkles */}
+            {/* Crisp four-point sparkles */}
             <path
-              d="M46 56 L49 64 L57 67 L49 70 L46 78 L43 70 L35 67 L43 64 Z"
-              fill={variant.band0}
-              className="animate-pulse"
+              d="M48 48 L50.5 55 L57.5 57.5 L50.5 60 L48 67 L45.5 60 L38.5 57.5 L45.5 55 Z"
+              className="fill-primary/70 animate-pulse"
             />
             <path
-              d="M192 44 L194 50 L200 52 L194 54 L192 60 L190 54 L184 52 L190 50 Z"
-              fill="#fbbf24"
-              className="animate-pulse"
+              d="M192 38 L194 43.5 L199.5 45.5 L194 47.5 L192 53 L190 47.5 L184.5 45.5 L190 43.5 Z"
+              className="fill-primary/55 animate-pulse"
               style={{ animationDelay: '300ms' }}
             />
           </g>
