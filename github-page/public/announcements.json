@@ -2,13 +2,14 @@
   {
     "id": "winter-v3-rust-rewrite",
     "active": true,
-    "kind": "release",
+    "kind": "feature",
     "badge": "❄️ Winter v3.0",
     "title": "AutaKimi v3.0 — The Winter Rust Rewrite",
     "body": "We retired Electron and rebuilt AutaKimi Desktop on Rust + Tauri v2 with a shared autakimi-core engine, isolated QuickJS sandbox, per-episode watch progress bars, and automatic v2.5 database migration.",
+    "imageUrl": "https://anasx07.github.io/AutaKimi/images/winter-v3-banner.jpg",
     "platforms": ["desktop", "mobile"],
     "minVersion": "2.0.0",
-    "ctaLabel": "Explore Releases",
-    "ctaAction": "releases"
+    "ctaLabel": "Download v3.0",
+    "ctaUrl": "https://github.com/anasx07/AutaKimi/releases"
   }
 ]
