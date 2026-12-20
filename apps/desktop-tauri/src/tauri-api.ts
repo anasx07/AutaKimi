@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
+import desktopPkg from '../package.json'
 import type {
   Chapter,
   ElectronApi,
@@ -33,7 +34,7 @@ async function tauriCall<T>(cmd: string, args?: Record<string, unknown>): Promis
  */
 export function createTauriApi(): Partial<ElectronApi> {
   return {
-    version: '3.0.0-alpha.1',
+    version: desktopPkg.version,
     platform: 'win32',
     init: () => tauriCall<void>('core_init'),
     db: {

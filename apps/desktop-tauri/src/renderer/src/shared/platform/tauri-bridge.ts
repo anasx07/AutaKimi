@@ -1,4 +1,5 @@
 import { setPlatformApi } from '@common/client'
+import desktopPkg from '../../../../../package.json'
 import type {
   Chapter,
   ElectronApi,
@@ -152,7 +153,7 @@ export function initTauriBridgeIfNeeded(): boolean {
   })
 
   const api: ElectronApi = {
-    version: '3.0.0-alpha.1',
+    version: desktopPkg.version,
     platform: 'win32',
     init: async () => {
       const res = await tauriCall<string>('proxy_get_base_url')
