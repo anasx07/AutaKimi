@@ -59,15 +59,12 @@ export function MediaCardSkeleton({
 
 export function ChapterItemSkeleton() {
   return (
-    <div className="flex items-center justify-between p-4 border-b border-border/10">
-      <div className="flex-1 space-y-2">
-        <Skeleton variant="text" className="w-1/4 h-3" />
-        <Skeleton variant="text" className="w-1/3 h-2 opacity-50" />
+    <div className="flex items-center justify-between px-4 py-3.5">
+      <div className="flex items-center gap-3 flex-1 min-w-0">
+        <Skeleton variant="text" className="w-28 h-3.5" />
+        <Skeleton variant="text" className="w-16 h-2.5 opacity-45" />
       </div>
-      <div className="flex gap-2">
-        <Skeleton variant="circular" className="w-8 h-8" />
-        <Skeleton variant="circular" className="w-8 h-8 opacity-50" />
-      </div>
+      <Skeleton variant="circular" className="w-7 h-7 opacity-60 shrink-0" />
     </div>
   )
 }

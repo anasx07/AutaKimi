@@ -808,7 +808,15 @@ export function MediaDetailsView({
             {/* Left Fixed Info Column */}
             <div className="flex flex-col lg:min-h-0 lg:overflow-y-auto no-scrollbar gap-3">
               {isLoading ? (
-                <div className="h-80 rounded-xl bg-card border border-border animate-pulse shrink-0" />
+                <div className="rounded-2xl border border-border/80 bg-card/85 p-4 shrink-0 flex flex-col items-center gap-3 shadow-sm">
+                  <div className="w-44 sm:w-48 aspect-[2/3] rounded-xl bg-muted/45 animate-pulse" />
+                  <div className="w-full flex flex-col items-center gap-2 pt-0.5">
+                    <div className="h-4 w-4/5 rounded-md bg-muted/50 animate-pulse" />
+                    <div className="h-4 w-3/5 rounded-md bg-muted/40 animate-pulse" />
+                    <div className="h-3 w-1/2 rounded-md bg-muted/35 animate-pulse mt-0.5" />
+                    <div className="h-3 w-3/4 rounded-md bg-muted/30 animate-pulse" />
+                  </div>
+                </div>
               ) : (
                 <HeroSection
                   layout="sidebar"
@@ -844,14 +852,18 @@ export function MediaDetailsView({
             {/* Right Episodes Stack */}
             <div className="flex flex-col min-h-[420px] lg:min-h-0 gap-3.5">
               <div className="shrink-0">
-                <ContinueBanner
-                  nextToRead={nextItem}
-                  mediaId={mergedMedia.id}
-                  pageProgress={pageProgress}
-                  readChapterIds={readIds}
-                  mediaType={mediaType}
-                  onContinue={setActiveChapter}
-                />
+                {isLoading && !nextItem ? (
+                  <div className="h-14 w-full rounded-xl bg-primary/15 border border-primary/20 animate-pulse" />
+                ) : (
+                  <ContinueBanner
+                    nextToRead={nextItem}
+                    mediaId={mergedMedia.id}
+                    pageProgress={pageProgress}
+                    readChapterIds={readIds}
+                    mediaType={mediaType}
+                    onContinue={setActiveChapter}
+                  />
+                )}
               </div>
 
               {episodesListNode}
