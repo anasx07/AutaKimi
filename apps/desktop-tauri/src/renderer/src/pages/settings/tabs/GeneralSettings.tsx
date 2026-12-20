@@ -146,7 +146,7 @@ export function GeneralSettings({ onThemeSelect }: GeneralSettingsProps): React.
           <h3 className="text-xs font-semibold flex items-center gap-2 uppercase tracking-[0.14em] text-muted-foreground pl-0.5">
             <Sparkles className="h-3.5 w-3.5 text-amber-500" /> Anime Premium Themes
           </h3>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 px-2">
             {PREMIUM_THEMES.map((opt) => (
               <ThemeCard
                 key={opt.id}
