@@ -42,15 +42,15 @@ describe('App Icon Variants', () => {
     for (const v of APP_ICON_VARIANTS) {
       const desktopRes = path.resolve(
         process.cwd(),
-        `apps/desktop/resources/app-icons/${v.id}.png`
+        `apps/desktop-tauri/resources/app-icons/${v.id}.png`
       )
       const desktopIco = path.resolve(
         process.cwd(),
-        `apps/desktop/resources/app-icons/${v.id}.ico`
+        `apps/desktop-tauri/resources/app-icons/${v.id}.ico`
       )
       const desktopRenderer = path.resolve(
         process.cwd(),
-        `apps/desktop/src/renderer/src/app/assets/app-icons/${v.id}.png`
+        `apps/desktop-tauri/src/renderer/src/app/assets/app-icons/${v.id}.png`
       )
       const mobileAsset = path.resolve(process.cwd(), `apps/mobile/assets/app-icons/${v.id}.png`)
 

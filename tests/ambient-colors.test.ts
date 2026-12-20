@@ -4,7 +4,7 @@ import {
   AMBIENT_SAMPLE_HEIGHT,
   extractAmbientPaletteFromPixels,
   buildAmbientGradientStyle,
-} from "../apps/desktop/src/renderer/src/shared/lib/ambientColors";
+} from "../apps/desktop-tauri/src/renderer/src/shared/lib/ambientColors";
 
 function createBuffer(
   width: number,

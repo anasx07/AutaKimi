@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   TabNavigationMemory,
   resolveBrowseNavTarget,
-} from "../apps/desktop/src/renderer/src/app/components/navigationMemory";
+} from "../apps/desktop-tauri/src/renderer/src/app/components/navigationMemory";
 
 describe("TabNavigationMemory & resolveBrowseNavTarget", () => {
   it("remembers /browse/:pkg across tab switches and steps back to /browse when clicked again", () => {

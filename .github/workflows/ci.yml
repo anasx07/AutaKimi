@@ -29,11 +29,11 @@ jobs:
       - name: Run Unit Tests (Vitest)
         run: npm test
 
-      - name: Typecheck Desktop & App Packages
-        run: npm run typecheck -w apps/desktop
+      - name: Typecheck Desktop (Tauri Web)
+        run: npm run typecheck -w apps/desktop-tauri
 
-      - name: Build Electron Desktop
-        run: npm run build -w apps/desktop
+      - name: Build Desktop Frontend (Vite)
+        run: npm run build:web -w apps/desktop-tauri
 
   rust:
     runs-on: ubuntu-22.04

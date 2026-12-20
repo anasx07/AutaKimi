@@ -3,7 +3,7 @@ import {
   computeSmartDownloadPlan,
   SMART_DOWNLOAD_PREFETCH_COUNT,
 } from "@common/utils/smartDownloads";
-import { SettingsMapper } from "../apps/desktop/src/renderer/src/shared/lib/settings.mapper";
+import { SettingsMapper } from "../apps/desktop-tauri/src/renderer/src/shared/lib/settings.mapper";
 
 describe("Netflix-Style Smart Downloads", () => {
   const chapters = [

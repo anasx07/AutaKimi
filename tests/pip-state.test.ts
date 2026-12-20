@@ -8,7 +8,7 @@ import {
   clearChapterStartPaused,
   shouldAutoEnterPip,
   shouldTriggerAutoOsPipOnBlur,
-} from "../apps/desktop/src/renderer/src/app/components/pipPlayerStore";
+} from "../apps/desktop-tauri/src/renderer/src/app/components/pipPlayerStore";
 
 describe("pipPlayerStore helpers", () => {
   it("stores and consumes exact playback seconds cleanly across transitions", () => {
