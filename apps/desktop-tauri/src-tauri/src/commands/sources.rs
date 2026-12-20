@@ -123,7 +123,7 @@ pub async fn refresh_catalog(state: &AppState) -> usize {
     let repos = read_repo_urls(state);
     let client = state.http.clone();
     let mut catalog: Vec<Value> = Vec::new();
-    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
+    let mut seen: std::collections::HashMap<String, usize> = std::collections::HashMap::new();
 
     for repo_url in repos {
         let manifest = match fetch_manifest(&client, &repo_url).await {
@@ -179,17 +179,8 @@ pub async fn refresh_catalog(state: &AppState) -> usize {
             }
             results.sort_by_key(|(idx, _)| *idx);
 
-            for (_, mut items) in results {
-                items.retain(|item| {
-                    let id = item
-                        .get("id")
-                        .or_else(|| item.get("pkg"))
-                        .and_then(|v| v.as_str())
-                        .unwrap_or_default();
-                    id.is_empty() || seen.insert(format!("{media_type}:{repo_url}:{id}"))
-                });
-
-                for item in &mut items {
+            for (_, items) in results {
+                for mut item in items {
                     if let Some(obj) = item.as_object_mut() {
                         obj.entry("type".to_string())
                             .or_insert_with(|| json!(media_type));
@@ -204,9 +195,30 @@ pub async fn refresh_catalog(state: &AppState) -> usize {
                                 .or_insert_with(|| json!(color));
                         }
                     }
-                    normalize_catalog_entry(item);
+                    normalize_catalog_entry(&mut item);
+
+                    let id = item
+                        .get("pkg")
+                        .or_else(|| item.get("id"))
+                        .and_then(|v| v.as_str())
+                        .unwrap_or_default()
+                        .to_string();
+
+                    if id.is_empty() {
+                        catalog.push(item);
+                        continue;
+                    }
+
+                    let key = format!("{media_type}:{repo_url}:{id}");
+                    if let Some(&existing_idx) = seen.get(&key) {
+                        if should_replace_catalog_entry(&catalog[existing_idx], &item) {
+                            catalog[existing_idx] = item;
+                        }
+                    } else {
+                        seen.insert(key, catalog.len());
+                        catalog.push(item);
+                    }
                 }
-                catalog.extend(items);
             }
         }
     }
@@ -221,7 +233,48 @@ pub async fn refresh_catalog(state: &AppState) -> usize {
 }
 
 const CATALOG_FETCH_CONCURRENCY: usize = 8;
-const CATALOG_SNAPSHOT_TTL: Duration = Duration::from_secs(6 * 60 * 60);
+const CATALOG_SNAPSHOT_TTL: Duration = Duration::from_secs(15 * 60);
+
+/// Decides whether a newer catalog entry should overwrite an earlier duplicate
+/// (e.g. compiled `extensions/Arabic.json` overriding legacy stub `Arabic.json`).
+fn should_replace_catalog_entry(existing: &Value, candidate: &Value) -> bool {
+    let ver_existing = existing
+        .get("version")
+        .and_then(|v| v.as_str())
+        .unwrap_or("0.0.0");
+    let ver_candidate = candidate
+        .get("version")
+        .and_then(|v| v.as_str())
+        .unwrap_or("0.0.0");
+    let cmp = autakimi_core::compare_versions(ver_candidate, ver_existing);
+    if cmp > 0 {
+        return true;
+    }
+    if cmp < 0 {
+        return false;
+    }
+
+    // Same version: prefer Native compiled extensions over legacy stubs
+    let existing_native = existing
+        .get("baseClass")
+        .and_then(|v| v.as_str())
+        .is_some_and(|b| b.eq_ignore_ascii_case("Native"));
+    let candidate_native = candidate
+        .get("baseClass")
+        .and_then(|v| v.as_str())
+        .is_some_and(|b| b.eq_ignore_ascii_case("Native"));
+    if candidate_native && !existing_native {
+        return true;
+    }
+    if existing_native && !candidate_native {
+        return false;
+    }
+
+    // Otherwise prefer entries that explicitly declare a status
+    let existing_has_status = existing.get("status").and_then(|v| v.as_str()).is_some();
+    let candidate_has_status = candidate.get("status").and_then(|v| v.as_str()).is_some();
+    candidate_has_status && !existing_has_status
+}
 
 async fn fetch_catalog_file(
     client: reqwest::Client,
