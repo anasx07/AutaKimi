@@ -1,5 +1,4 @@
 import { ReactNode, useState, useEffect } from 'react'
-import { Card, CardContent } from './'
 import { cn } from '@renderer/shared/lib/utils'
 import { BookOpen, Play } from 'lucide-react'
 
@@ -57,27 +56,35 @@ export function MediaGridItem({
   }, [coverUrl])
 
   return (
-    <Card
+    <div
+      role="button"
+      tabIndex={0}
       onClick={onClick}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault()
+          onClick()
+        }
+      }}
       className={cn(
-        'group relative cursor-pointer overflow-hidden rounded-xl border border-border bg-card hover:border-primary/50 hover:shadow-md transition-colors duration-150',
+        'group relative cursor-pointer overflow-hidden rounded-2xl border border-border/80 bg-card transition-all duration-300 ease-out hover:-translate-y-1.5 hover:border-primary/60 hover:shadow-[0_14px_30px_-10px_hsl(var(--primary)/0.32)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
         className
       )}
     >
-      <div className="aspect-[3/4] relative overflow-hidden bg-secondary/40">
+      <div className="aspect-[2/3] relative overflow-hidden bg-secondary/40">
         {coverUrl && !imgError ? (
           <img
             src={coverUrl}
             alt={title}
             referrerPolicy="no-referrer"
             onError={() => setImgError(true)}
-            className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-300 ease-out"
+            className="w-full h-full object-cover group-hover:scale-[1.06] transition-transform duration-500 ease-out"
             loading="lazy"
           />
         ) : (
-          <div className="w-full h-full flex flex-col items-center justify-center p-3 bg-secondary/30 select-none text-center">
-            <div className="w-10 h-10 rounded-xl bg-secondary border border-border flex items-center justify-center mb-2">
-              <Icon className="h-5 w-5 text-muted-foreground" />
+          <div className="w-full h-full flex flex-col items-center justify-center p-4 bg-gradient-to-br from-secondary/70 via-card to-background select-none text-center">
+            <div className="w-11 h-11 rounded-2xl bg-primary/10 border border-primary/20 flex items-center justify-center mb-2.5 text-primary">
+              <Icon className="h-5 w-5" />
             </div>
             <span
               className="text-xs font-medium line-clamp-2 text-muted-foreground leading-snug px-1"
@@ -88,12 +95,18 @@ export function MediaGridItem({
           </div>
         )}
 
-        {/* Top-left Extension Source Pill */}
+        {/* Crisp inner rim highlight */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 rounded-2xl ring-1 ring-inset ring-white/10 group-hover:ring-primary/35 transition-colors duration-300 z-20"
+        />
+
+        {/* Top-left Frosted Glass Source Pill */}
         {sourceName && (
-          <div className="pointer-events-none absolute top-2 left-2 right-2 z-20 flex items-center">
-            <span className="inline-flex max-w-full items-center gap-1.5 rounded-md bg-black/75 px-1.5 py-0.5 text-[10px] font-medium text-white/95 border border-white/10">
+          <div className="pointer-events-none absolute top-2.5 left-2.5 right-2.5 z-20 flex items-center">
+            <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-black/60 backdrop-blur-md px-2 py-0.5 text-[10px] font-semibold text-white/95 border border-white/15 shadow-sm">
               <span
-                className="h-1.5 w-1.5 shrink-0 rounded-full"
+                className="h-1.5 w-1.5 shrink-0 rounded-full shadow-[0_0_6px_currentColor]"
                 style={{ backgroundColor: sourceColor || 'hsl(var(--primary))' }}
               />
               <span className="truncate">{sourceName}</span>
@@ -101,36 +114,56 @@ export function MediaGridItem({
           </div>
         )}
 
-        {/* Subtle description reveal on hover */}
-        {description && (
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/90 via-black/65 to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex flex-col justify-end p-3 pt-8">
-            <p className="text-[11px] text-white/90 line-clamp-3 leading-snug" dir="auto">
+        {/* Floating Center Play / Read Quick-Action Orb on Hover */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 z-10 flex items-center justify-center bg-black/15 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+        >
+          <span className="w-11 h-11 rounded-full bg-primary/90 backdrop-blur-md text-primary-foreground shadow-[0_8px_24px_hsl(var(--primary)/0.55)] border border-white/20 flex items-center justify-center scale-75 group-hover:scale-100 transition-transform duration-300 ease-out">
+            <Icon className={cn('h-5 w-5', mediaType === 'anime' && 'ml-0.5 fill-current')} />
+          </span>
+        </div>
+
+        {/* Full-Bleed Cinematic Bottom Overlay (Title + Metadata + Optional Hover Synopsis) */}
+        <div className="absolute inset-x-0 bottom-0 z-20 bg-gradient-to-t from-black/95 via-black/75 to-transparent pt-14 pb-3 px-3 flex flex-col justify-end">
+          {description && (
+            <p
+              className="text-[10.5px] text-zinc-200/90 line-clamp-2 leading-snug mb-1.5 max-h-0 opacity-0 group-hover:max-h-10 group-hover:opacity-100 transition-all duration-300 overflow-hidden"
+              dir="auto"
+            >
               {description}
             </p>
-          </div>
-        )}
-      </div>
+          )}
 
-      <CardContent className="p-3 bg-card border-t border-border/50 relative z-10">
-        <h3
-          className="font-semibold text-[13px] line-clamp-1 group-hover:text-primary transition-colors leading-snug"
-          dir="auto"
-        >
-          {title}
-        </h3>
-        <div className="flex items-center justify-between mt-1 min-h-[1.1rem]">
-          <div className="flex items-center gap-1.5 text-[11px] text-muted-foreground font-medium overflow-hidden truncate">
-            {badge ||
-              (status && (
-                <div className="flex items-center gap-1">
-                  <span className="w-1.5 h-1.5 rounded-full bg-primary/60 shrink-0" />
-                  <span className="truncate">{status}</span>
-                </div>
-              ))}
-          </div>
-          {footerBadge && <div className="shrink-0">{footerBadge}</div>}
+          <h3
+            className="font-bold text-[13px] text-white line-clamp-2 leading-snug drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)] group-hover:text-white transition-colors"
+            dir="auto"
+          >
+            {title}
+          </h3>
+
+          {(badge || status || footerBadge) && (
+            <div className="flex items-center justify-between gap-1.5 mt-1.5 min-h-[1rem]">
+              <div className="flex items-center gap-1.5 text-[10.5px] text-zinc-300 font-medium overflow-hidden truncate">
+                {badge ||
+                  (status && (
+                    <div className="flex items-center gap-1">
+                      <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
+                      <span className="truncate">{status}</span>
+                    </div>
+                  ))}
+              </div>
+              {footerBadge && <div className="shrink-0">{footerBadge}</div>}
+            </div>
+          )}
         </div>
-      </CardContent>
-    </Card>
+
+        {/* Sleek bottom accent shimmer line on hover */}
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute bottom-0 inset-x-0 h-[2.5px] bg-primary scale-x-0 group-hover:scale-x-100 transition-transform duration-300 ease-out origin-left z-30"
+        />
+      </div>
+    </div>
   )
 }
