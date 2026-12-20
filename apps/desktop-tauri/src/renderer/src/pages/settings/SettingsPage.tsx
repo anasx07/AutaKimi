@@ -4,7 +4,7 @@ import { ThemeType, ColorThemeType } from '@common/types'
 import { isMobile } from '@renderer/shared/platform'
 import { cn } from '@renderer/shared/lib/utils'
 import { useSettingsStore } from '@renderer/shared/model'
-import { Badge, Card, CardContent, MobilePage } from '@renderer/shared/ui'
+import { Badge, MobilePage } from '@renderer/shared/ui'
 import { ThemeOption } from '@renderer/shared/config/themes'
 import { GeneralSettings } from './tabs/GeneralSettings'
 import { ReadingSettings } from './tabs/ReadingSettings'
@@ -177,17 +177,6 @@ export default function SettingsPage(): React.JSX.Element {
           ))}
         </nav>
 
-        <Card className="border-border bg-card shadow-none">
-          <CardContent className="p-3.5 flex flex-col gap-2">
-            <div className="flex items-center gap-2">
-              <div className="w-2 h-2 rounded-full bg-emerald-500 shrink-0" />
-              <span className="text-xs font-medium text-foreground">Core Engine Active</span>
-            </div>
-            <p className="text-[11px] text-muted-foreground leading-relaxed">
-              Reading state and library are stored locally in SQLite.
-            </p>
-          </CardContent>
-        </Card>
       </aside>
 
       <main className="flex-1 overflow-y-auto custom-scrollbar scroll-smooth">
