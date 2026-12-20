@@ -485,36 +485,45 @@ export default function ExtensionsPage({
               )}
             </div>
 
-            <Button
-              size="sm"
-              disabled={isInstalling}
-              variant={isInstalled && !updateAvailable ? 'secondary' : 'primary'}
-              onClick={(e) => {
-                e.stopPropagation()
-                if (updateAvailable || !isInstalled) {
-                  installMutation.mutate(ext)
-                } else {
-                  uninstallExtension(actionPkg)
-                }
-              }}
-              className={cn(
-                'h-8 px-4 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all',
-                updateAvailable && 'bg-primary shadow-lg shadow-primary/20 animate-pulse',
-                isInstalled &&
-                  !updateAvailable &&
-                  'hover:bg-destructive/10 hover:text-destructive hover:border-destructive/20'
+            <div className="flex items-center gap-1.5">
+              {(!isInstalled || updateAvailable) && (
+                <Button
+                  size="sm"
+                  disabled={isInstalling}
+                  variant="primary"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    installMutation.mutate(ext)
+                  }}
+                  className={cn(
+                    'h-8 px-4 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all',
+                    updateAvailable && 'bg-primary shadow-lg shadow-primary/20 animate-pulse'
+                  )}
+                >
+                  {isInstalling ? (
+                    <Loader2 className="h-3 w-3 animate-spin" />
+                  ) : updateAvailable ? (
+                    'Update'
+                  ) : (
+                    'Install'
+                  )}
+                </Button>
               )}
-            >
-              {isInstalling ? (
-                <Loader2 className="h-3 w-3 animate-spin" />
-              ) : updateAvailable ? (
-                'Update'
-              ) : isInstalled ? (
-                'Uninstall'
-              ) : (
-                'Install'
+              {isInstalled && (
+                <Button
+                  size="sm"
+                  disabled={isInstalling}
+                  variant="secondary"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    uninstallExtension(actionPkg)
+                  }}
+                  className="h-8 px-4 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all hover:bg-destructive/10 hover:text-destructive hover:border-destructive/20"
+                >
+                  Uninstall
+                </Button>
               )}
-            </Button>
+            </div>
           </div>
         </Card>
       </div>
