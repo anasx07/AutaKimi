@@ -17,7 +17,7 @@ import {
 } from 'lucide-react'
 import { useExtensionStore, useSettingsStore } from '@renderer/shared/model'
 import { DataService } from '@renderer/shared/api'
-import { Button, Input, Card, Badge, MobilePage } from '@renderer/shared/ui'
+import { Button, Input, Card, Badge, MobilePage, Dialog } from '@renderer/shared/ui'
 import { cn } from '@renderer/shared/lib/utils'
 import { isAnimeExtension } from '@renderer/shared/lib/constants'
 import {
@@ -54,6 +54,9 @@ export default function BrowseIndexPage(): React.JSX.Element {
   const [repoCount, setRepoCount] = useState<number>(0)
   const [pluginUpdatesCount, setPluginUpdatesCount] = useState<number>(0)
   const [extensionsSubTab, setExtensionsSubTab] = useState<'catalog' | 'updates'>('catalog')
+  const [confirmUninstall, setConfirmUninstall] = useState<{ pkg: string; name: string } | null>(
+    null
+  )
 
   React.useEffect(() => {
     DataService.sources
@@ -620,15 +623,12 @@ export default function BrowseIndexPage(): React.JSX.Element {
                                 className="h-8 w-8 rounded-xl text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors shrink-0"
                                 onClick={(e) => {
                                   e.stopPropagation()
-                                  if (
-                                    window.confirm(
-                                      `Are you sure you want to uninstall ${ext.name}?`
-                                    )
-                                  ) {
-                                    uninstallExtension(ext.pkg)
-                                  }
+                                  setConfirmUninstall({
+                                    pkg: ext.pkg,
+                                    name: getCleanSourceName(ext)
+                                  })
                                 }}
-                                title={`Uninstall ${ext.name}`}
+                                title={`Uninstall ${getCleanSourceName(ext)}`}
                               >
                                 <Trash2 className="h-4 w-4" />
                               </Button>
@@ -663,6 +663,42 @@ export default function BrowseIndexPage(): React.JSX.Element {
           </div>
         )}
       </div>
+
+      <Dialog
+        isOpen={Boolean(confirmUninstall)}
+        onClose={() => setConfirmUninstall(null)}
+        title="Uninstall Extension"
+      >
+        <p className="text-sm text-muted-foreground leading-relaxed">
+          Are you sure you want to uninstall{' '}
+          <span className="font-semibold text-foreground">{confirmUninstall?.name}</span>? You can
+          reinstall it anytime from the Discover tab.
+        </p>
+        <div className="flex items-center justify-end gap-2 pt-2">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => setConfirmUninstall(null)}
+            className="rounded-xl px-4"
+          >
+            Cancel
+          </Button>
+          <Button
+            variant="destructive"
+            size="sm"
+            onClick={() => {
+              if (confirmUninstall) {
+                uninstallExtension(confirmUninstall.pkg)
+              }
+              setConfirmUninstall(null)
+            }}
+            className="rounded-xl px-4 font-bold gap-1.5"
+          >
+            <Trash2 className="h-3.5 w-3.5" />
+            Uninstall
+          </Button>
+        </div>
+      </Dialog>
     </MobilePage>
   )
 }
