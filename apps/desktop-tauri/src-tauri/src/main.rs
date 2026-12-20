@@ -36,7 +36,7 @@ struct UpdateProgressArgs {
     chapter_id: String,
     is_read: bool,
     #[serde(default)]
-    last_page: i64,
+    last_page: Option<i64>,
 }
 
 #[derive(Deserialize)]
