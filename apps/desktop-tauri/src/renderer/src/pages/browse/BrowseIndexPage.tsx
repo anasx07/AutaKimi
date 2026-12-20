@@ -42,13 +42,18 @@ export default function BrowseIndexPage(): React.JSX.Element {
 
   const { installedExtensions, pinnedExtensions, togglePin, uninstallExtension } =
     useExtensionStore()
-  const { refetch: refreshCatalog, isRefetching } = useExtensionsCatalog()
+  const {
+    data: catalog = [],
+    refetch: refreshCatalog,
+    isRefetching
+  } = useExtensionsCatalog()
   const { data: updates = [] } = useExtensionUpdates()
 
   const [sourceSearch, setSourceSearch] = useState('')
   const [isGlobalSearchActive, setIsGlobalSearchActive] = useState(false)
   const [repoCount, setRepoCount] = useState<number>(0)
   const [pluginUpdatesCount, setPluginUpdatesCount] = useState<number>(0)
+  const [extensionsSubTab, setExtensionsSubTab] = useState<'catalog' | 'updates'>('catalog')
 
   React.useEffect(() => {
     DataService.sources
@@ -82,12 +87,45 @@ export default function BrowseIndexPage(): React.JSX.Element {
 
   const activeInstalledSources = browseMediaType === 'manga' ? mangaInstalled : animeInstalled
 
+  // Catalog counts & display-name lookup for the active media type
+  const catalogByBasePkg = useMemo(() => {
+    const map = new Map<string, (typeof catalog)[number]>()
+    for (const entry of catalog || []) {
+      if (!entry) continue
+      const key = extractBasePkg(entry.pkg || (entry as { id?: string }).id || '')
+      if (key && !map.has(key)) map.set(key, entry)
+    }
+    return map
+  }, [catalog])
+
+  const getCleanSourceName = (ext: { pkg?: string; name?: string }) => {
+    const raw = (ext.name || '').trim()
+    const looksLikeSlug = !raw || /^[a-z]{2,3}\.[a-z0-9._-]+$/i.test(raw)
+    if (!looksLikeSlug) return raw
+    const catalogMatch = catalogByBasePkg.get(extractBasePkg(ext.pkg || ''))
+    if (catalogMatch?.name && !/^[a-z]{2,3}\.[a-z0-9._-]+$/i.test(catalogMatch.name)) {
+      return catalogMatch.name
+    }
+    const fallback = (raw || extractBasePkg(ext.pkg || '')).split('.').pop() || raw
+    return fallback ? fallback.charAt(0).toUpperCase() + fallback.slice(1) : 'Source'
+  }
+
+  const availableCount = useMemo(() => {
+    return (catalog || []).filter((ext) =>
+      browseMediaType === 'anime' ? isAnimeExtension(ext) : !isAnimeExtension(ext)
+    ).length
+  }, [catalog, browseMediaType])
+
   // Updates counts
   const mediaUpdates = useMemo(() => {
     return (updates || []).filter((ext) =>
       browseMediaType === 'anime' ? isAnimeExtension(ext) : !isAnimeExtension(ext)
     )
   }, [updates, browseMediaType])
+
+  const updatePkgsSet = useMemo(() => {
+    return new Set(mediaUpdates.map((u) => u.pkg))
+  }, [mediaUpdates])
 
   // Filtered sources for the sources view (unified for manga and anime)
   const filteredSources = useMemo(() => {
@@ -124,9 +162,11 @@ export default function BrowseIndexPage(): React.JSX.Element {
       title="Browse"
       subtitle={
         browseSection === 'sources'
-          ? `${activeInstalledSources.length} ${browseMediaType === 'manga' ? 'Manga' : 'Anime'} sources installed`
+          ? `${activeInstalledSources.length} ${browseMediaType === 'manga' ? 'Manga' : 'Anime'} installed`
           : browseSection === 'extensions'
-            ? `${browseMediaType === 'manga' ? 'Manga' : 'Anime'} Extensions Catalog & Updates`
+            ? extensionsSubTab === 'updates'
+              ? `${mediaUpdates.length} ${browseMediaType === 'manga' ? 'Manga' : 'Anime'} updates available`
+              : `Discover ${browseMediaType === 'manga' ? 'Manga' : 'Anime'} extensions from your repositories`
             : 'Community Repositories & System Plugins'
       }
       actions={
@@ -204,56 +244,105 @@ export default function BrowseIndexPage(): React.JSX.Element {
               </div>
             )}
 
-            {/* 2. Section Switcher (Sources vs Extensions vs Repositories) */}
-            <div className="flex bg-secondary/60 p-1 rounded-lg border border-border shrink-0">
+            {/* 2. Flat Section Switcher: Installed | Discover | Updates | Repos */}
+            <div className="flex bg-secondary/60 p-1 rounded-lg border border-border shrink-0 overflow-x-auto no-scrollbar">
               <button
                 type="button"
                 onClick={() => setBrowseSection('sources')}
                 className={cn(
-                  'flex items-center justify-center gap-1.5 py-1.5 px-3.5 rounded-md text-xs font-medium transition-colors',
+                  'flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-md text-xs font-medium transition-colors whitespace-nowrap',
                   browseSection === 'sources'
                     ? 'bg-card text-foreground shadow-sm border border-border font-semibold'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
                 <Compass className={cn('h-3.5 w-3.5', browseSection === 'sources' && 'text-primary')} />
-                <span>Sources</span>
+                <span>Installed</span>
+                <Badge
+                  variant={browseSection === 'sources' ? 'default' : 'secondary'}
+                  className="h-4 px-1.5 text-[10px]"
+                >
+                  {activeInstalledSources.length}
+                </Badge>
               </button>
 
               <button
                 type="button"
-                onClick={() => setBrowseSection('extensions')}
+                onClick={() => {
+                  setBrowseSection('extensions')
+                  setExtensionsSubTab('catalog')
+                }}
                 className={cn(
-                  'flex items-center justify-center gap-1.5 py-1.5 px-3.5 rounded-md text-xs font-medium transition-colors relative',
-                  browseSection === 'extensions'
+                  'flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-md text-xs font-medium transition-colors whitespace-nowrap',
+                  browseSection === 'extensions' && extensionsSubTab === 'catalog'
                     ? 'bg-card text-foreground shadow-sm border border-border font-semibold'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
-                <Package className={cn('h-3.5 w-3.5', browseSection === 'extensions' && 'text-primary')} />
-                <span>Extensions</span>
-                {mediaUpdates.length > 0 && (
-                  <Badge
-                    variant="default"
-                    className="h-4 min-w-[16px] px-1 text-[10px] bg-primary"
-                  >
-                    {mediaUpdates.length}
-                  </Badge>
+                <Package
+                  className={cn(
+                    'h-3.5 w-3.5',
+                    browseSection === 'extensions' && extensionsSubTab === 'catalog' && 'text-primary'
+                  )}
+                />
+                <span>Discover</span>
+                <Badge
+                  variant={
+                    browseSection === 'extensions' && extensionsSubTab === 'catalog'
+                      ? 'default'
+                      : 'secondary'
+                  }
+                  className="h-4 px-1.5 text-[10px]"
+                >
+                  {availableCount}
+                </Badge>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setBrowseSection('extensions')
+                  setExtensionsSubTab('updates')
+                }}
+                className={cn(
+                  'flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-md text-xs font-medium transition-colors whitespace-nowrap',
+                  browseSection === 'extensions' && extensionsSubTab === 'updates'
+                    ? 'bg-card text-foreground shadow-sm border border-border font-semibold'
+                    : 'text-muted-foreground hover:text-foreground'
                 )}
+              >
+                <RefreshCw
+                  className={cn(
+                    'h-3.5 w-3.5',
+                    browseSection === 'extensions' && extensionsSubTab === 'updates'
+                      ? 'text-primary'
+                      : mediaUpdates.length > 0 && 'text-primary animate-pulse'
+                  )}
+                />
+                <span>Updates</span>
+                <Badge
+                  variant={mediaUpdates.length > 0 ? 'default' : 'secondary'}
+                  className={cn(
+                    'h-4 min-w-[16px] px-1 text-[10px]',
+                    mediaUpdates.length > 0 && 'bg-primary'
+                  )}
+                >
+                  {mediaUpdates.length}
+                </Badge>
               </button>
 
               <button
                 type="button"
                 onClick={() => setBrowseSection('repositories')}
                 className={cn(
-                  'flex items-center justify-center gap-1.5 py-1.5 px-3.5 rounded-md text-xs font-medium transition-colors relative',
+                  'flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-md text-xs font-medium transition-colors whitespace-nowrap',
                   browseSection === 'repositories'
                     ? 'bg-card text-foreground shadow-sm border border-border font-semibold'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
                 <Globe className={cn('h-3.5 w-3.5', browseSection === 'repositories' && 'text-primary')} />
-                <span>Repositories</span>
+                <span>Repos</span>
                 {pluginUpdatesCount > 0 ? (
                   <span className="h-4 px-1.5 text-[10px] rounded-full bg-amber-500 text-black font-semibold flex items-center justify-center">
                     {pluginUpdatesCount} {pluginUpdatesCount === 1 ? 'update' : 'updates'}
@@ -433,7 +522,7 @@ export default function BrowseIndexPage(): React.JSX.Element {
                           <div className="flex-1 min-w-0 pt-0.5">
                             <div className="flex items-center justify-between gap-2">
                               <h3 className="font-bold text-base truncate group-hover:text-primary transition-colors">
-                                {ext.name}
+                                {getCleanSourceName(ext)}
                               </h3>
                               <div className="flex items-center gap-1.5 shrink-0">
                                 {extStatus === 'supported' ? (
@@ -480,9 +569,22 @@ export default function BrowseIndexPage(): React.JSX.Element {
                                   {repoName}
                                 </Badge>
                               )}
-                              <p className="text-xs text-muted-foreground font-mono opacity-50 truncate">
-                                {extractBasePkg(ext.pkg)}
+                              <p className="text-xs text-muted-foreground opacity-60 truncate">
+                                {ext.version ? `v${ext.version}` : extractBasePkg(ext.pkg)}
                               </p>
+                              {updatePkgsSet.has(ext.pkg) && (
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    setBrowseSection('extensions')
+                                    setExtensionsSubTab('updates')
+                                  }}
+                                  className="text-[9px] font-bold uppercase tracking-wider px-1.5 h-4 rounded bg-primary/15 text-primary border border-primary/30 hover:bg-primary hover:text-primary-foreground transition-colors shrink-0"
+                                >
+                                  Update
+                                </button>
+                              )}
                             </div>
                             <div className="mt-3 flex items-center gap-1.5">
                               <Button
@@ -543,7 +645,12 @@ export default function BrowseIndexPage(): React.JSX.Element {
         ) : browseSection === 'extensions' ? (
           /* Extensions View (strictly filtered by Manga or Anime) */
           <div className="flex-1 min-h-0 flex flex-col">
-            <ExtensionsPage filterType={browseMediaType} hideHeader />
+            <ExtensionsPage
+              filterType={browseMediaType}
+              hideHeader
+              hideSubTabs
+              forcedSubTab={extensionsSubTab}
+            />
           </div>
         ) : (
           /* Repositories View */

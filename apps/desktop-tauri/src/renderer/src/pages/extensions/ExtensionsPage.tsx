@@ -35,11 +35,15 @@ import { getExtensionStatus, isFullySupported } from '@renderer/shared/api/sourc
 export interface ExtensionsPageProps {
   filterType?: 'manga' | 'anime'
   hideHeader?: boolean
+  hideSubTabs?: boolean
+  forcedSubTab?: 'catalog' | 'updates'
 }
 
 export default function ExtensionsPage({
   filterType,
-  hideHeader = false
+  hideHeader = false,
+  hideSubTabs = false,
+  forcedSubTab
 }: ExtensionsPageProps = {}): React.JSX.Element {
   const navigate = useNavigate()
   const mobile = isMobile()
@@ -66,7 +70,8 @@ export default function ExtensionsPage({
   const bulkUpdateMutation = useBulkUpdate()
 
   // --- UI State & Persistent Settings ---
-  const [activeSubTab, setActiveSubTab] = useState<'catalog' | 'updates' | 'global'>('catalog')
+  const [internalSubTab, setActiveSubTab] = useState<'catalog' | 'updates' | 'global'>('catalog')
+  const activeSubTab = forcedSubTab ?? internalSubTab
   const {
     showNsfw,
     setShowNsfw,
@@ -534,55 +539,57 @@ export default function ExtensionsPage({
 
   const headerExtraContent = (
     <div className="space-y-4">
-      {/* Main Tabs */}
-      <div className="flex bg-secondary/30 p-1 rounded-2xl border border-border/40 overflow-x-auto no-scrollbar relative w-fit">
-        {[
-          {
-            id: 'catalog',
-            label: 'Available',
-            icon: Globe,
-            count: availableCount
-          },
-          {
-            id: 'updates',
-            label: 'Updates',
-            icon: RefreshCw,
-            count: updatesCount,
-            highlight: updatesCount > 0
-          }
-        ].map((tab) => (
-          <button
-            key={tab.id}
-            onClick={() => setActiveSubTab(tab.id as any)}
-            className={cn(
-              'flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold transition-all min-w-fit relative z-10',
-              activeSubTab === tab.id
-                ? 'text-primary'
-                : 'text-muted-foreground hover:text-foreground'
-            )}
-          >
-            {activeSubTab === tab.id && (
-              <motion.div
-                layoutId="activeTab"
-                className="absolute inset-0 bg-background shadow-md ring-1 ring-border/20 rounded-xl z-[-1]"
-                transition={{ type: 'spring', bounce: 0.2, duration: 0.6 }}
+      {/* Main Tabs (hidden when BrowseIndexPage renders the unified flat tab bar) */}
+      {!hideSubTabs && (
+        <div className="flex bg-secondary/30 p-1 rounded-2xl border border-border/40 overflow-x-auto no-scrollbar relative w-fit">
+          {[
+            {
+              id: 'catalog',
+              label: 'Available',
+              icon: Globe,
+              count: availableCount
+            },
+            {
+              id: 'updates',
+              label: 'Updates',
+              icon: RefreshCw,
+              count: updatesCount,
+              highlight: updatesCount > 0
+            }
+          ].map((tab) => (
+            <button
+              key={tab.id}
+              onClick={() => setActiveSubTab(tab.id as any)}
+              className={cn(
+                'flex-1 flex items-center justify-center gap-2 py-2.5 px-4 rounded-xl text-xs font-bold transition-all min-w-fit relative z-10',
+                activeSubTab === tab.id
+                  ? 'text-primary'
+                  : 'text-muted-foreground hover:text-foreground'
+              )}
+            >
+              {activeSubTab === tab.id && (
+                <motion.div
+                  layoutId="activeTab"
+                  className="absolute inset-0 bg-background shadow-md ring-1 ring-border/20 rounded-xl z-[-1]"
+                  transition={{ type: 'spring', bounce: 0.2, duration: 0.6 }}
+                />
+              )}
+              <tab.icon
+                className={cn('h-3.5 w-3.5', tab.highlight && 'text-primary animate-pulse')}
               />
-            )}
-            <tab.icon
-              className={cn('h-3.5 w-3.5', tab.highlight && 'text-primary animate-pulse')}
-            />
-            <span>{tab.label}</span>
-            {tab.count !== undefined && (
-              <Badge
-                variant={tab.highlight ? 'default' : 'secondary'}
-                className="h-4 min-w-[18px] px-1 text-[9px]"
-              >
-                {tab.count}
-              </Badge>
-            )}
-          </button>
-        ))}
-      </div>
+              <span>{tab.label}</span>
+              {tab.count !== undefined && (
+                <Badge
+                  variant={tab.highlight ? 'default' : 'secondary'}
+                  className="h-4 min-w-[18px] px-1 text-[9px]"
+                >
+                  {tab.count}
+                </Badge>
+              )}
+            </button>
+          ))}
+        </div>
+      )}
 
       {activeSubTab !== 'global' && (
         <motion.div
