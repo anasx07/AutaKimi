@@ -195,13 +195,26 @@ export function PaletteStudioDrawer({
                         : 'border-border/70 bg-secondary/25 hover:bg-secondary/50 hover:border-border'
                     )}
                   >
-                    {/* Split Dual-Tone Swatch Pill (Base | Accent) */}
+                    {/* Original 3-Layer AutaKimi Miniature Swatch (Base canvas + Surface sidebar + Accent bar) */}
                     <span
-                      className="w-7 h-7 rounded-lg border border-white/15 overflow-hidden flex shrink-0 shadow-sm"
+                      className="w-9 h-7 rounded-lg border border-white/15 overflow-hidden flex p-1 gap-0.5 shrink-0 shadow-sm"
+                      style={{ backgroundColor: preset.background }}
                       aria-hidden="true"
                     >
-                      <span className="w-1/2 h-full" style={{ backgroundColor: preset.background }} />
-                      <span className="w-1/2 h-full" style={{ backgroundColor: preset.accent }} />
+                      <span
+                        className="w-2.5 h-full rounded-[2px]"
+                        style={{ backgroundColor: preset.surface }}
+                      />
+                      <span className="flex-1 h-full flex flex-col justify-between py-0.5">
+                        <span
+                          className="h-1 w-full rounded-full"
+                          style={{ backgroundColor: preset.accent }}
+                        />
+                        <span
+                          className="h-1 w-2/3 rounded-full opacity-40"
+                          style={{ backgroundColor: preset.foreground }}
+                        />
+                      </span>
                     </span>
                     <div className="min-w-0 flex-1">
                       <div className="text-xs font-semibold text-foreground truncate">

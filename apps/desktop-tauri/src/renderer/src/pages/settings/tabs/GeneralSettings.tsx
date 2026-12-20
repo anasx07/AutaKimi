@@ -3,6 +3,7 @@ import {
   Palette,
   Monitor,
   Sparkles,
+  SlidersHorizontal,
   Gamepad2,
   ExternalLink,
   RefreshCw
@@ -10,7 +11,6 @@ import {
 import { useSettingsStore } from '@renderer/shared/model'
 import { DataService } from '@renderer/shared/api'
 import type { DiscordRpcStatus } from '@common/utils/discordPresence'
-import { cn } from '@renderer/shared/lib/utils'
 import {
   Badge,
   Button,
@@ -28,6 +28,7 @@ import {
   type StudioPalettePreset
 } from '@renderer/shared/config/studioPalettes'
 import { ThemeCard } from '../components/ThemeCard'
+import { StudioPaletteCard } from '../components/StudioPaletteCard'
 import { PaletteStudioDrawer } from '../components/PaletteStudioDrawer'
 
 interface GeneralSettingsProps {
@@ -101,99 +102,42 @@ export function GeneralSettings({ onThemeSelect }: GeneralSettingsProps): React.
     <div className="space-y-10 animate-in fade-in slide-in-from-bottom-4 duration-500">
       <section className="space-y-6">
         <SectionHeader title="Appearance & Theme" icon={Palette}>
-          <Button
-            variant={theme === 'system' ? 'primary' : 'outline'}
-            size="sm"
-            onClick={() => setTheme('system')}
-            className="gap-2 h-8 text-xs font-semibold border-border bg-secondary/50 text-foreground"
-          >
-            <Monitor className="h-3.5 w-3.5" /> System Sync
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => setIsStudioOpen(true)}
+              className="gap-2 h-8 text-xs font-semibold border-primary/30 bg-primary/10 hover:bg-primary/15 text-foreground"
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5 text-primary" />
+              <span>
+                {colorTheme === 'custom' && !activeStudioPalette
+                  ? 'Theme Studio · Custom'
+                  : 'Theme Studio'}
+              </span>
+            </Button>
+            <Button
+              variant={theme === 'system' ? 'primary' : 'outline'}
+              size="sm"
+              onClick={() => setTheme('system')}
+              className="gap-2 h-8 text-xs font-semibold border-border bg-secondary/50 text-foreground"
+            >
+              <Monitor className="h-3.5 w-3.5" /> System Sync
+            </Button>
+          </div>
         </SectionHeader>
 
-        {/* Studio Palettes Quick Dual-Tone Swatch Strip + Palette Studio Drawer Trigger */}
-        <Card className="border-border bg-card divide-y divide-border overflow-hidden">
-          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 px-4 py-3.5">
-            <div>
-              <div className="text-sm font-medium text-foreground">Studio Palettes</div>
-              <p className="text-xs text-muted-foreground">
-                Curated dark &amp; editorial light palettes with harmonious surfaces.
-              </p>
-            </div>
-            <div className="flex items-center gap-2 flex-wrap">
-              {STUDIO_PALETTES.map((preset) => {
-                const isSelected = activeStudioPalette?.id === preset.id
-                return (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => void handleSelectStudioPalette(preset)}
-                    title={`${preset.name} — ${preset.subtitle}`}
-                    aria-label={`Select ${preset.name} palette`}
-                    className={cn(
-                      'group relative w-9 h-7 rounded-lg overflow-hidden flex border transition-all duration-150 cursor-pointer',
-                      isSelected
-                        ? 'ring-2 ring-primary ring-offset-2 ring-offset-card border-white/40 scale-105'
-                        : 'border-white/15 opacity-80 hover:opacity-100 hover:scale-105'
-                    )}
-                  >
-                    <span className="w-1/2 h-full" style={{ backgroundColor: preset.background }} />
-                    <span className="w-1/2 h-full" style={{ backgroundColor: preset.accent }} />
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => setIsStudioOpen(true)}
-            className="w-full flex items-center justify-between gap-3 px-4 py-3.5 hover:bg-secondary/35 transition-colors text-left cursor-pointer"
-          >
-            <div>
-              <div className="text-sm font-medium text-foreground">Palette Studio</div>
-              <p className="text-xs text-muted-foreground">
-                Live slide-over editor for Base, Surface, Text, Accent &amp; Typography.
-              </p>
-            </div>
-            <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg border border-border bg-secondary/50 text-xs font-medium text-foreground shrink-0">
-              <span className="inline-flex items-center gap-1" aria-hidden="true">
-                <span
-                  className="w-2.5 h-2.5 rounded-full border border-white/20"
-                  style={{
-                    backgroundColor:
-                      colorTheme === 'custom'
-                        ? customThemeConfig?.background || '#0E0B0D'
-                        : '#09090B'
-                  }}
-                />
-                <span
-                  className="w-2.5 h-2.5 rounded-full border border-white/20"
-                  style={{
-                    backgroundColor:
-                      colorTheme === 'custom'
-                        ? customThemeConfig?.surface || '#1B1519'
-                        : '#18181B'
-                  }}
-                />
-                <span
-                  className="w-2.5 h-2.5 rounded-full border border-white/20"
-                  style={{
-                    backgroundColor:
-                      colorTheme === 'custom'
-                        ? customThemeConfig?.accent || '#E11D48'
-                        : 'hsl(var(--primary))'
-                  }}
-                />
-              </span>
-              <span>
-                {colorTheme === 'custom'
-                  ? activeStudioPalette?.name || 'Custom'
-                  : 'Customize'}
-              </span>
-            </div>
-          </button>
-        </Card>
+        {/* Creative Mini-App-Preview Studio Palettes Deck */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          {STUDIO_PALETTES.map((preset) => (
+            <StudioPaletteCard
+              key={preset.id}
+              preset={preset}
+              isActive={activeStudioPalette?.id === preset.id}
+              onSelect={(p) => void handleSelectStudioPalette(p)}
+            />
+          ))}
+        </div>
 
         {/* Live Slide-Over Palette Studio Drawer */}
         <PaletteStudioDrawer isOpen={isStudioOpen} onClose={() => setIsStudioOpen(false)} />
