@@ -23,11 +23,12 @@ export interface ServerSelectorProps {
 
 function getServerMeta(srv: ServerItem | string, idx: number) {
   const isObj = typeof srv === 'object' && srv !== null
-  const name = isObj ? srv.name : `Server ${idx + 1}`
+  const rawName = isObj ? srv.name : `Server ${idx + 1}`
+  const name = rawName.replace(/\s*⚡\s*Direct\s*/gi, '').replace(/\s*Direct\s*$/i, '').trim() || rawName
   const status = isObj ? srv.status : 'untested'
   const type = isObj ? srv.type : undefined
   const pingMs = isObj ? srv.pingMs : undefined
-  const isDirect = type === 'hls' || type === 'mp4'
+  const isDirect = type === 'hls' || type === 'mp4' || /direct/i.test(rawName)
   return { name, status, isDirect, pingMs }
 }
 
@@ -134,10 +135,10 @@ export const ServerSelector = memo(function ServerSelector({
           role="listbox"
           onClick={(e) => e.stopPropagation()}
           className={cn(
-            'absolute right-0 top-full mt-2 z-50 w-72 max-h-80 overflow-y-auto custom-scrollbar rounded-2xl p-1.5 border shadow-2xl animate-in fade-in slide-in-from-top-1 duration-150',
+            'absolute right-0 z-50 w-72 max-h-80 overflow-y-auto custom-scrollbar rounded-2xl p-1.5 border shadow-2xl animate-in fade-in duration-150',
             isSurface
-              ? 'bg-popover border-border text-popover-foreground'
-              : 'bg-zinc-950/92 backdrop-blur-xl border-white/15 text-white'
+              ? 'bottom-full mb-2 slide-in-from-bottom-1 bg-popover border-border text-popover-foreground'
+              : 'top-full mt-2 slide-in-from-top-1 bg-zinc-950/92 backdrop-blur-xl border-white/15 text-white'
           )}
         >
           <div
