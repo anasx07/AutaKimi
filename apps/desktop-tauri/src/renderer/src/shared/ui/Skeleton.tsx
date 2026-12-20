@@ -27,7 +27,7 @@ export function MediaCardSkeleton({
   if (mediaType === 'anime') {
     return (
       <div
-        className="relative h-[176px] w-full overflow-hidden border border-border/60 bg-card/70 flex items-stretch"
+        className="relative h-[212px] w-full overflow-hidden border border-border/60 bg-card/70 flex items-stretch"
         style={{ clipPath: 'polygon(18px 0, 100% 0, 100% 100%, 0 100%)' }}
       >
         <div className="flex-1 pl-7 pr-4 py-4 flex flex-col justify-between">

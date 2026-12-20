@@ -73,7 +73,7 @@ export function MediaGridItem({
           }
         }}
         className={cn(
-          'group relative h-[176px] cursor-pointer p-[1px] bg-white/[0.12] hover:bg-primary/75 transition-all duration-300 ease-out hover:-translate-y-1 hover:drop-shadow-[0_14px_24px_hsl(var(--primary)/0.32)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+          'group relative h-[212px] cursor-pointer p-[1px] bg-white/[0.12] hover:bg-primary/75 transition-all duration-300 ease-out hover:-translate-y-1 hover:drop-shadow-[0_14px_24px_hsl(var(--primary)/0.32)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
           className
         )}
         style={{ clipPath: 'polygon(18px 0, 100% 0, 100% 100%, 0 100%)' }}
