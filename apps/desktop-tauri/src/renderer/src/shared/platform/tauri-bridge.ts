@@ -73,6 +73,50 @@ function subscribeTauriEvent<T>(eventName: string, callback: (payload: T) => voi
   }
 }
 
+type AppUpdateCallback = Parameters<ElectronApi['onAppUpdate']>[0]
+const appUpdateListeners = new Set<AppUpdateCallback>()
+let latestReleaseUrl: string | null = null
+
+function emitAppUpdate(payload: Parameters<AppUpdateCallback>[0]): void {
+  for (const cb of appUpdateListeners) {
+    try {
+      cb(payload)
+    } catch {}
+  }
+}
+
+interface UpdaterCheckResponse {
+  updateAvailable?: boolean
+  currentVersion?: string
+  version?: string
+  releaseUrl?: string
+}
+
+async function runUpdateCheck(manual: boolean): Promise<IpcResult<UpdaterCheckResponse>> {
+  emitAppUpdate({ status: 'checking', manual })
+  const res = await tauriCall<UpdaterCheckResponse>('updater_check_for_updates')
+  if (!res.ok) {
+    emitAppUpdate({ status: 'error', error: res.error, manual })
+    return res
+  }
+  const data = res.value || {}
+  if (data.updateAvailable && data.version) {
+    latestReleaseUrl = data.releaseUrl || 'https://github.com/anasx07/AutaKimi/releases/latest'
+    emitAppUpdate({ status: 'downloaded', version: data.version, manual })
+  } else {
+    emitAppUpdate({ status: 'idle', manual })
+  }
+  return res
+}
+
+if (typeof window !== 'undefined') {
+  window.setTimeout(() => {
+    if (appUpdateListeners.size > 0) {
+      void runUpdateCheck(false)
+    }
+  }, 6000)
+}
+
 let cachedProxyBaseUrl: string | null = null
 
 export function getTauriProxyBaseUrl(): string | null {
@@ -220,19 +264,24 @@ export function initTauriBridgeIfNeeded(): boolean {
       },
       openInternalBrowser: (url: string) => tauriCall<void>('cf_bypass', { url, silent: false })
     },
-    onAppUpdate: noopUnsub,
+    onAppUpdate: (cb) => {
+      appUpdateListeners.add(cb)
+      return () => {
+        appUpdateListeners.delete(cb)
+      }
+    },
     onDownloadEvent: (cb) => subscribeTauriEvent('download-event', cb),
     onCfStatus: noopUnsub,
     onCacheInvalidate: noopUnsub,
     installUpdate: () => {
       window.open(
-        'https://github.com/anasx07/AutaKimi/releases/latest',
+        latestReleaseUrl || 'https://github.com/anasx07/AutaKimi/releases/latest',
         '_blank',
         'noopener,noreferrer'
       )
       return Promise.resolve({ ok: true, value: undefined })
     },
-    checkForUpdates: () => tauriCall('updater_check_for_updates'),
+    checkForUpdates: () => runUpdateCheck(true),
     cfBypass: (url: string, silent = false) => tauriCall('cf_bypass', { url, silent }),
     cfFetchHtml: (url: string, silent = false) => tauriCall<string>('cf_fetch_html', { url, silent }),
     setStreamHeaders: (args) => tauriCall<void>('proxy_set_stream_headers', { args }),
