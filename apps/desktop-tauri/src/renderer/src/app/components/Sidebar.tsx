@@ -8,7 +8,8 @@ import {
   Clock,
   Download,
   ChevronLeft,
-  ChevronRight
+  ChevronRight,
+  Search
 } from 'lucide-react'
 import { cn } from '@renderer/shared/lib/utils'
 import { DataService } from '@renderer/shared/api'
@@ -16,6 +17,7 @@ import { useLibraryStore, useSettingsStore, useUIStore } from '@renderer/shared/
 import { AppIconGraphic } from '@renderer/shared/ui/AppIconGraphic'
 import { SIDEBAR_COLLAPSE_STORAGE_KEY, resolveSidebarCollapsedState } from './sidebarState'
 import { resolveBrowseNavTarget, sharedTabNavigationMemory } from './navigationMemory'
+import { openCommandPalette } from './CommandPalette'
 
 interface SidebarProps {
   autoCollapsed?: boolean
@@ -127,6 +129,43 @@ export function Sidebar({
         </button>
       </div>
 
+      {/* Quick Jump / Command Palette Trigger (Ctrl+K) */}
+      <div className="px-2.5 pb-2.5">
+        <button
+          type="button"
+          onClick={openCommandPalette}
+          onMouseEnter={(e) => {
+            if (!isSidebarCollapsed || !asideRef.current) return
+            const rect = e.currentTarget.getBoundingClientRect()
+            const asideRect = asideRef.current.getBoundingClientRect()
+            setHoveredCapsule({
+              id: '__quick_jump__',
+              label: 'Quick Jump (Ctrl+K)',
+              top: rect.top - asideRect.top + rect.height / 2,
+              isActive: false
+            })
+          }}
+          onMouseLeave={() => {
+            setHoveredCapsule((prev) => (prev?.id === '__quick_jump__' ? null : prev))
+          }}
+          title="Quick Jump (Ctrl+K)"
+          className={cn(
+            'group flex items-center w-full h-9 rounded-lg border border-border/70 bg-secondary/35 hover:bg-secondary/70 hover:border-primary/35 text-muted-foreground hover:text-foreground transition-all duration-150',
+            isSidebarCollapsed ? 'justify-center px-0' : 'px-2.5 gap-2'
+          )}
+        >
+          <Search className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:scale-105 group-hover:text-primary" />
+          {!isSidebarCollapsed && (
+            <>
+              <span className="text-xs font-medium truncate flex-1 text-left">Quick Jump...</span>
+              <kbd className="inline-flex items-center gap-0.5 rounded bg-background/80 border border-border/80 px-1.5 py-0.5 text-[10px] font-mono font-semibold text-muted-foreground/90 shrink-0">
+                Ctrl K
+              </kbd>
+            </>
+          )}
+        </button>
+      </div>
+
       <nav
         onScroll={() => setHoveredCapsule(null)}
         className="flex-1 px-2.5 space-y-1 overflow-y-auto no-scrollbar"
@@ -174,23 +213,28 @@ export function Sidebar({
               }}
               className={({ isActive }) =>
                 cn(
-                  'flex items-center w-full rounded-lg text-[13px] font-medium transition-colors duration-150 group relative border',
-                  isSidebarCollapsed ? 'justify-center py-2.5' : 'px-3 py-2 gap-3',
+                  'flex items-center w-full h-10 rounded-lg text-[13px] font-medium transition-all duration-150 group relative border',
+                  isSidebarCollapsed ? 'justify-center px-0' : 'px-3 gap-3',
                   isActive
-                    ? 'bg-secondary/80 border-border text-foreground font-semibold'
-                    : 'border-transparent text-muted-foreground hover:bg-secondary/40 hover:text-foreground'
+                    ? 'bg-primary/10 border-primary/25 text-foreground font-semibold shadow-sm'
+                    : 'border-transparent text-muted-foreground hover:bg-secondary/45 hover:text-foreground'
                 )
               }
             >
               {({ isActive }) => (
                 <>
-                  {isActive && !isSidebarCollapsed && (
-                    <div className="absolute left-0 w-[3px] h-4 bg-primary rounded-r-full" />
+                  {isActive && (
+                    <div
+                      className={cn(
+                        'absolute left-0 w-[3px] h-5 bg-primary rounded-r-full shadow-[0_0_8px_hsl(var(--primary)/0.6)] transition-all duration-200',
+                        isSidebarCollapsed && 'h-4'
+                      )}
+                    />
                   )}
                   <div className="relative shrink-0">
                     <Icon
                       className={cn(
-                        'h-[18px] w-[18px] shrink-0 transition-colors duration-150',
+                        'h-[18px] w-[18px] shrink-0 transition-all duration-150 group-hover:scale-105',
                         isActive
                           ? 'text-primary'
                           : 'text-muted-foreground group-hover:text-foreground'
