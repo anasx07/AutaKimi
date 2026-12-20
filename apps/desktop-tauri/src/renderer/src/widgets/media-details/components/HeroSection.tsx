@@ -41,7 +41,7 @@ export const HeroSection = ({
 
   if (layout === 'sidebar') {
     return (
-      <div className="relative overflow-hidden rounded-2xl border border-white/[0.08] bg-card/75 backdrop-blur-md p-4 shrink-0 shadow-[0_12px_40px_-15px_rgba(0,0,0,0.6)]">
+      <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-card/85 backdrop-blur-md p-4 shrink-0 shadow-sm dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.55)]">
         {manga.coverUrl && (
           <div className="absolute inset-0 z-0 pointer-events-none">
             <img
