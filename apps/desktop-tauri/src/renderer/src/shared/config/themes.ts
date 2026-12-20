@@ -96,7 +96,7 @@ export const PREMIUM_THEMES: ThemeOption[] = [
   },
   {
     id: 'dark-itachi',
-    name: 'Itachi Theme',
+    name: 'Itachi Uchiha',
     desc: 'Tsukuyomi',
     theme: 'dark',
     colorTheme: 'itachi',
@@ -110,7 +110,7 @@ export const PREMIUM_THEMES: ThemeOption[] = [
   },
   {
     id: 'dark-dabi',
-    name: 'Dabi Theme',
+    name: 'Dabi',
     desc: 'Crimson Flames',
     theme: 'dark',
     colorTheme: 'dabi',
