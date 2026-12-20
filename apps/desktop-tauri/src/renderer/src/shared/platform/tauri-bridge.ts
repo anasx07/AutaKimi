@@ -87,10 +87,13 @@ function emitAppUpdate(payload: Parameters<AppUpdateCallback>[0]): void {
 
 interface UpdaterCheckResponse {
   updateAvailable?: boolean
+  nativeUpdater?: boolean
   currentVersion?: string
   version?: string
   releaseUrl?: string
 }
+
+let latestHasNativeUpdater = false
 
 async function runUpdateCheck(manual: boolean): Promise<IpcResult<UpdaterCheckResponse>> {
   emitAppUpdate({ status: 'checking', manual })
@@ -102,8 +105,10 @@ async function runUpdateCheck(manual: boolean): Promise<IpcResult<UpdaterCheckRe
   const data = res.value || {}
   if (data.updateAvailable && data.version) {
     latestReleaseUrl = data.releaseUrl || 'https://github.com/anasx07/AutaKimi/releases/latest'
+    latestHasNativeUpdater = Boolean(data.nativeUpdater)
     emitAppUpdate({ status: 'downloaded', version: data.version, manual })
   } else {
+    latestHasNativeUpdater = false
     emitAppUpdate({ status: 'idle', manual })
   }
   return res
@@ -266,20 +271,31 @@ export function initTauriBridgeIfNeeded(): boolean {
     },
     onAppUpdate: (cb) => {
       appUpdateListeners.add(cb)
+      const unsubNative = subscribeTauriEvent<Parameters<AppUpdateCallback>[0]>(
+        'app-update-progress',
+        (payload) => emitAppUpdate(payload)
+      )
       return () => {
         appUpdateListeners.delete(cb)
+        unsubNative()
       }
     },
     onDownloadEvent: (cb) => subscribeTauriEvent('download-event', cb),
     onCfStatus: noopUnsub,
     onCacheInvalidate: noopUnsub,
-    installUpdate: () => {
+    installUpdate: async () => {
+      if (latestHasNativeUpdater) {
+        const res = await tauriCall<void>('updater_download_and_install')
+        if (res.ok) return res
+        emitAppUpdate({ status: 'error', error: res.error, manual: true })
+        return res
+      }
       window.open(
         latestReleaseUrl || 'https://github.com/anasx07/AutaKimi/releases/latest',
         '_blank',
         'noopener,noreferrer'
       )
-      return Promise.resolve({ ok: true, value: undefined })
+      return { ok: true, value: undefined }
     },
     checkForUpdates: () => runUpdateCheck(true),
     cfBypass: (url: string, silent = false) => tauriCall('cf_bypass', { url, silent }),

@@ -19,3 +19,6 @@ axum.workspace = true
 url.workspace = true
 chrono.workspace = true
 discord-rich-presence.workspace = true
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-updater = "2"

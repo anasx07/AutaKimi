@@ -62,9 +62,12 @@ jobs:
       - name: Build Desktop Application (Tauri v2 NSIS)
         working-directory: apps/desktop-tauri
         shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: npm run build -- --bundles nsis
 
-      - name: Prepare Release Installer & Generate latest.yml (v2.5 -> v3.0 Auto-Update Bridge)
+      - name: Prepare Release Installer & Generate latest.yml + latest.json (Auto-Update)
         shell: bash
         run: |
           mkdir -p dist-release
@@ -75,6 +78,10 @@ jobs:
           fi
           DEST_EXE="dist-release/AutaKimi-Desktop-Windows-x64.exe"
           cp "$SRC_EXE" "$DEST_EXE"
+          SRC_SIG="${SRC_EXE}.sig"
+          if [ -f "$SRC_SIG" ]; then
+            cp "$SRC_SIG" "${DEST_EXE}.sig"
+          fi
           node -e '
             const fs = require("fs");
             const crypto = require("crypto");
@@ -97,6 +104,26 @@ jobs:
             ].join("\n");
             fs.writeFileSync("dist-release/latest.yml", yml, "utf8");
             console.log("Generated dist-release/latest.yml:\n" + yml);
+
+            const sigPath = "dist-release/" + fileName + ".sig";
+            if (fs.existsSync(sigPath)) {
+              const signature = fs.readFileSync(sigPath, "utf8").trim();
+              const latestJson = {
+                version: `v${pkg.version}`,
+                notes: `AutaKimi Desktop v${pkg.version}`,
+                pub_date: releaseDate,
+                platforms: {
+                  "windows-x86_64": {
+                    signature,
+                    url: `https://github.com/anasx07/AutaKimi/releases/download/v${pkg.version}/${fileName}`
+                  }
+                }
+              };
+              fs.writeFileSync("dist-release/latest.json", JSON.stringify(latestJson, null, 2) + "\n", "utf8");
+              console.log("Generated dist-release/latest.json");
+            } else {
+              console.log("No .sig file found; skipping latest.json generation.");
+            }
           '
 
       - name: Upload Desktop Artifacts
@@ -106,7 +133,9 @@ jobs:
           name: desktop-artifacts
           path: |
             dist-release/AutaKimi-Desktop-Windows-x64.exe
+            dist-release/AutaKimi-Desktop-Windows-x64.exe.sig
             dist-release/latest.yml
+            dist-release/latest.json
 
   sign-desktop:
     name: Sign Desktop (SignPath)
