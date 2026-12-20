@@ -72,6 +72,18 @@ const MASCOT_MOODS: {
   },
 ];
 
+const SHINOBIDEX_EDITIONS = [
+  {
+    number: "#001",
+    name: "Winter Shinobi",
+    edition: "v3.0 Winter Rust",
+    image: "/AutaKimi/images/shinobidex/001-winter-shinobi.jpg",
+    filename: "autakimi-001-winter-shinobi.jpg",
+    description:
+      "Commemorating the v3.0 Tauri + Rust rewrite — cozy fur-trimmed haori, crimson knit scarf, and a frosty lantern.",
+  },
+];
+
 const BRAND_COLORS = [
   { name: "AutaKimi Crimson", role: "Primary Signature", hex: "#E11D48" },
   { name: "Winter Rust Ice", role: "v3.0 Accent", hex: "#38BDF8" },
@@ -631,6 +643,66 @@ export default function BrandArtPage() {
             with clean vector strokes. Preview all moods below or download the
             official assets.
           </p>
+        </section>
+
+        {/* Shinobidex Collectibles (Octodex-style Editions) */}
+        <section className="space-y-6">
+          <div className="border-b border-white/[0.08] pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div>
+              <h2 className="text-xl font-semibold text-white">
+                Shinobidex Collectibles
+              </h2>
+              <p className="text-sm text-zinc-400">
+                Limited seasonal &amp; milestone editions of the AutaKimi Shinobi Cat.
+              </p>
+            </div>
+            <span className="text-xs font-mono text-zinc-500">
+              {SHINOBIDEX_EDITIONS.length} Edition{SHINOBIDEX_EDITIONS.length === 1 ? "" : "s"}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
+            {SHINOBIDEX_EDITIONS.map((item) => (
+              <div
+                key={item.number}
+                className="group rounded-2xl border border-white/[0.08] bg-[#111114] overflow-hidden hover:border-white/[0.18] transition-all flex flex-col"
+              >
+                <div className="aspect-square bg-[#0e131f] overflow-hidden relative">
+                  <img
+                    src={item.image}
+                    alt={`${item.number} ${item.name}`}
+                    className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                  />
+                  <span className="absolute top-3 left-3 px-2.5 py-1 rounded-full bg-black/60 backdrop-blur-md border border-white/10 text-[11px] font-medium text-sky-300">
+                    {item.edition}
+                  </span>
+                </div>
+                <div className="p-4 flex flex-col gap-3 flex-1 justify-between">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-baseline gap-2 min-w-0">
+                      <span className="text-xs font-mono text-zinc-500 shrink-0">
+                        {item.number}:
+                      </span>
+                      <h3 className="text-sm font-semibold text-white truncate">
+                        {item.name}
+                      </h3>
+                    </div>
+                    <a
+                      href={item.image}
+                      download={item.filename}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-white/[0.08] bg-white/[0.03] hover:bg-white/[0.09] text-xs font-medium text-zinc-300 hover:text-white transition-colors shrink-0"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Art</span>
+                    </a>
+                  </div>
+                  <p className="text-xs text-zinc-400 leading-relaxed">
+                    {item.description}
+                  </p>
+                </div>
+              </div>
+            ))}
+          </div>
         </section>
 
         {/* Mascot Gallery */}
