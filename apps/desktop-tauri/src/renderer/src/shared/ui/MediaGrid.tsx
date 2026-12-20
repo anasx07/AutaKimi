@@ -73,11 +73,11 @@ export function MediaGridItem({
           }
         }}
         className={cn(
-          'group relative h-[172px] cursor-pointer overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0b0b0e] transition-all duration-300 ease-out hover:-translate-y-1 hover:border-primary/60 hover:shadow-[0_16px_34px_-12px_hsl(var(--primary)/0.38)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+          'group relative h-[176px] cursor-pointer overflow-hidden rounded-2xl border border-white/[0.08] bg-[#0b0b0e] flex items-stretch transition-all duration-300 ease-out hover:-translate-y-1 hover:border-primary/60 hover:shadow-[0_16px_34px_-12px_hsl(var(--primary)/0.38)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
           className
         )}
       >
-        {/* Blurred Atmospheric Cover Backdrop (gives cinema palette without stretching) */}
+        {/* Blurred Atmospheric Cover Backdrop (fills left info zone with matching anime palette) */}
         {coverUrl && !imgError && (
           <img
             src={coverUrl}
@@ -92,45 +92,19 @@ export function MediaGridItem({
         {/* Deep Cinema Left-to-Right Scrim */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#09090c]/95 via-[#09090c]/85 to-[#09090c]/30 z-0"
+          className="pointer-events-none absolute inset-0 bg-gradient-to-r from-[#09090c]/95 via-[#09090c]/88 to-[#09090c]/55 z-0"
         />
 
-        {/* Right Artwork Slice — True-Portrait Ratio (~132x172) with Diagonal Katana Cut so full poster & logo stay visible */}
+        {/* Signature Slanted Katana Accent Slash on the LEFT edge of the card (never cuts into the cover!) */}
         <div
-          className="absolute inset-y-0 right-0 w-[134px] sm:w-[140px] overflow-hidden z-10"
-          style={{ clipPath: 'polygon(14% 0, 100% 0, 100% 100%, 0% 100%)' }}
-        >
-          {coverUrl && !imgError ? (
-            <img
-              src={coverUrl}
-              alt={title}
-              referrerPolicy="no-referrer"
-              onError={() => setImgError(true)}
-              className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500 ease-out"
-              loading="lazy"
-            />
-          ) : (
-            <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/20 via-zinc-900 to-zinc-950">
-              <Play className="h-7 w-7 text-primary/60" />
-            </div>
-          )}
-
-          {/* Soft inner left-edge shadow blending cleanly along the katana cut */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 bg-gradient-to-r from-black/55 via-transparent to-black/15"
-          />
-
-          {/* Floating Play Orb centered inside the artwork slice on hover */}
-          <div
-            aria-hidden="true"
-            className="pointer-events-none absolute inset-0 flex items-center justify-center pl-4 bg-black/20 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-          >
-            <span className="w-10 h-10 rounded-full bg-primary/90 backdrop-blur-md text-primary-foreground shadow-[0_8px_22px_hsl(var(--primary)/0.6)] border border-white/25 flex items-center justify-center scale-75 group-hover:scale-100 transition-transform duration-300 ease-out">
-              <Play className="h-4 w-4 ml-0.5 fill-current" />
-            </span>
-          </div>
-        </div>
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 w-10 bg-gradient-to-br from-primary/25 via-primary/10 to-transparent z-10"
+          style={{ clipPath: 'polygon(0 0, 100% 0, 32% 100%, 0 100%)' }}
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-y-0 left-0 w-[3px] bg-primary/80 group-hover:bg-primary shadow-[0_0_14px_hsl(var(--primary)/0.8)] z-20 transition-colors duration-300"
+        />
 
         {/* Subtle diagonal light sheen gliding across the card on hover */}
         <div
@@ -139,67 +113,89 @@ export function MediaGridItem({
         />
 
         {/* Left Cinema Metadata & Action Panel */}
-        <div className="relative z-20 h-full pr-[144px] sm:pr-[150px] pl-3.5 py-3.5 flex items-stretch gap-3">
-          {/* Glowing Vertical Katana Accent Bar */}
-          <span
-            aria-hidden="true"
-            className="w-1 self-center h-12 group-hover:h-16 rounded-full bg-primary shadow-[0_0_12px_hsl(var(--primary)/0.75)] transition-all duration-300 shrink-0"
-          />
+        <div className="relative z-20 flex-1 min-w-0 pl-4 pr-3 py-3.5 flex flex-col justify-between">
+          {/* Top row: Source Pill or single Anime/footerBadge */}
+          <div className="flex items-center gap-1.5 min-w-0">
+            {sourceName ? (
+              <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/[0.07] backdrop-blur-md px-2 py-0.5 text-[10px] font-semibold text-zinc-200 border border-white/10">
+                <span
+                  className="h-1.5 w-1.5 shrink-0 rounded-full"
+                  style={{ backgroundColor: sourceColor || 'hsl(var(--primary))' }}
+                />
+                <span className="truncate">{sourceName}</span>
+              </span>
+            ) : !footerBadge ? (
+              <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-primary border border-primary/25">
+                <Play className="h-2.5 w-2.5 fill-current" /> Anime
+              </span>
+            ) : null}
+            {footerBadge && <div className="shrink-0">{footerBadge}</div>}
+          </div>
 
-          <div className="flex flex-col justify-between min-w-0 flex-1">
-            {/* Top row: Source Pill or single Anime/footerBadge (no duplicate Anime pills) */}
-            <div className="flex items-center gap-1.5 min-w-0">
-              {sourceName ? (
-                <span className="inline-flex max-w-full items-center gap-1.5 rounded-full bg-white/[0.07] backdrop-blur-md px-2 py-0.5 text-[10px] font-semibold text-zinc-200 border border-white/10">
-                  <span
-                    className="h-1.5 w-1.5 shrink-0 rounded-full"
-                    style={{ backgroundColor: sourceColor || 'hsl(var(--primary))' }}
-                  />
-                  <span className="truncate">{sourceName}</span>
-                </span>
-              ) : !footerBadge ? (
-                <span className="inline-flex items-center gap-1 rounded-full bg-primary/15 px-2 py-0.5 text-[9.5px] font-bold uppercase tracking-wider text-primary border border-primary/25">
-                  <Play className="h-2.5 w-2.5 fill-current" /> Anime
-                </span>
-              ) : null}
-              {footerBadge && <div className="shrink-0">{footerBadge}</div>}
-            </div>
-
-            {/* Center: Title + Optional 1-line Synopsis */}
-            <div className="min-w-0 my-1">
-              <h3
-                className="font-bold text-[14.5px] text-white line-clamp-2 leading-snug tracking-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] group-hover:text-primary-foreground transition-colors"
+          {/* Center: Title + Optional 1-line Synopsis */}
+          <div className="min-w-0 my-1">
+            <h3
+              className="font-bold text-[14.5px] text-white line-clamp-2 leading-snug tracking-tight drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)] group-hover:text-primary-foreground transition-colors"
+              dir="auto"
+            >
+              {title}
+            </h3>
+            {description && (
+              <p
+                className="text-[11px] text-zinc-400 line-clamp-1 leading-snug mt-0.5"
                 dir="auto"
               >
-                {title}
-              </h3>
-              {description && (
-                <p
-                  className="text-[11px] text-zinc-400 line-clamp-1 leading-snug mt-0.5"
-                  dir="auto"
-                >
-                  {description}
-                </p>
-              )}
+                {description}
+              </p>
+            )}
+          </div>
+
+          {/* Bottom row: Status / Episode Badge + Watch Pill */}
+          <div className="flex items-center justify-between gap-2 min-w-0">
+            <div className="flex items-center gap-1.5 text-[11px] text-zinc-300 font-medium overflow-hidden truncate">
+              {badge ||
+                (status ? (
+                  <span className="inline-flex items-center gap-1.5 truncate">
+                    <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
+                    <span className="truncate">{status}</span>
+                  </span>
+                ) : (
+                  <span className="text-[10.5px] text-zinc-500 font-medium">Series</span>
+                ))}
             </div>
 
-            {/* Bottom row: Status / Episode Badge + Watch Pill */}
-            <div className="flex items-center justify-between gap-2 min-w-0">
-              <div className="flex items-center gap-1.5 text-[11px] text-zinc-300 font-medium overflow-hidden truncate">
-                {badge ||
-                  (status ? (
-                    <span className="inline-flex items-center gap-1.5 truncate">
-                      <span className="w-1.5 h-1.5 rounded-full bg-primary shrink-0" />
-                      <span className="truncate">{status}</span>
-                    </span>
-                  ) : (
-                    <span className="text-[10.5px] text-zinc-500 font-medium">Series</span>
-                  ))}
-              </div>
+            <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-white/[0.06] text-zinc-300 border border-white/10 group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary transition-all duration-200 shrink-0">
+              <Play className="h-2.5 w-2.5 fill-current" />
+              Watch
+            </span>
+          </div>
+        </div>
 
-              <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider bg-white/[0.06] text-zinc-300 border border-white/10 group-hover:bg-primary group-hover:text-primary-foreground group-hover:border-primary transition-all duration-200 shrink-0">
-                <Play className="h-2.5 w-2.5 fill-current" />
-                Watch
+        {/* Right Cover Frame — 100% UNCUT Full 2:3 Anime Poster (zero clipping of title/logo!) */}
+        <div className="relative z-20 p-2 shrink-0 flex items-center">
+          <div className="relative h-full aspect-[2/3] rounded-xl overflow-hidden bg-zinc-900 border border-white/10 shadow-lg">
+            {coverUrl && !imgError ? (
+              <img
+                src={coverUrl}
+                alt={title}
+                referrerPolicy="no-referrer"
+                onError={() => setImgError(true)}
+                className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500 ease-out"
+                loading="lazy"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/20 via-zinc-900 to-zinc-950">
+                <Play className="h-6 w-6 text-primary/60" />
+              </div>
+            )}
+
+            {/* Floating Play Orb centered cleanly on the uncut poster on hover */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+            >
+              <span className="w-9 h-9 rounded-full bg-primary/90 backdrop-blur-md text-primary-foreground shadow-[0_8px_22px_hsl(var(--primary)/0.6)] border border-white/25 flex items-center justify-center scale-75 group-hover:scale-100 transition-transform duration-300 ease-out">
+                <Play className="h-4 w-4 ml-0.5 fill-current" />
               </span>
             </div>
           </div>
