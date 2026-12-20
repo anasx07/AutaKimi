@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { X, ArrowUpRight, Star, Coffee } from 'lucide-react'
 import type { PlatformReleaseNotes, ReleaseNoteKind } from '@common/config/releaseNotes'
@@ -52,6 +52,12 @@ export function WhatsNewModal({
   onViewAllHistory
 }: WhatsNewModalProps): React.JSX.Element | null {
   const appIconId = useSettingsStore((s) => s.appIcon)
+  const [bannerFailed, setBannerFailed] = useState(false)
+  const heroBannerUrl = notes[0]?.bannerUrl
+
+  useEffect(() => {
+    setBannerFailed(false)
+  }, [heroBannerUrl, isOpen])
 
   useEffect(() => {
     if (!isOpen) return
@@ -79,8 +85,20 @@ export function WhatsNewModal({
         role="dialog"
         aria-modal="true"
         aria-labelledby="whats-new-title"
-        className="relative w-full max-w-[540px] bg-card border border-border/80 rounded-2xl shadow-[0_24px_70px_-15px_rgba(0,0,0,0.45)] overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col max-h-[82vh]"
+        className="relative w-full max-w-[540px] bg-card border border-border/80 rounded-2xl shadow-[0_24px_70px_-15px_rgba(0,0,0,0.45)] overflow-hidden animate-in zoom-in-95 duration-200 flex flex-col max-h-[84vh]"
       >
+        {/* Optional Release Hero Banner */}
+        {heroBannerUrl && !bannerFailed && (
+          <div className="w-full h-40 bg-secondary/40 border-b border-border/60 overflow-hidden shrink-0">
+            <img
+              src={heroBannerUrl}
+              alt={`AutaKimi v${cleanVersion} Banner`}
+              className="w-full h-full object-cover"
+              onError={() => setBannerFailed(true)}
+            />
+          </div>
+        )}
+
         {/* Clean Editorial Header */}
         <div className="px-6 pt-5 pb-4 border-b border-border/60 flex items-start justify-between gap-4 shrink-0">
           <div className="flex items-center gap-3.5 min-w-0">

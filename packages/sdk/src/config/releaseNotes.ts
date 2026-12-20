@@ -12,6 +12,7 @@ export interface ReleaseNoteEntry {
   version: string
   date: string
   summary?: string
+  bannerUrl?: string
   shared?: ReleaseNoteItem[]
   desktop?: ReleaseNoteItem[]
   mobile?: ReleaseNoteItem[]
@@ -21,6 +22,7 @@ export interface PlatformReleaseNotes {
   version: string
   date: string
   summary?: string
+  bannerUrl?: string
   items: ReleaseNoteItem[]
 }
 
@@ -51,6 +53,55 @@ export interface ResolveWhatsNewOptions {
  * showing stale notes from an older release.
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
+  {
+    version: '3.0.0',
+    date: '2026-12-20',
+    summary:
+      '❄️ Winter Rust Edition — Rebuilt from Electron to Rust + Tauri v2 with a featherweight native installer, cinematic UI overhaul, per-episode watch progress, and shared Rust core.',
+    bannerUrl: 'https://anasx07.github.io/AutaKimi/images/winter-v3-banner.jpg',
+    shared: [
+      {
+        kind: 'feature',
+        title: 'Shared Rust Core Engine (autakimi-core)',
+        description:
+          'Unified Rust SQLite storage, SSRF-guarded networking, CBZ reader, and constant-time HMAC-SHA256 LAN sync powering both Desktop and Android.'
+      }
+    ],
+    desktop: [
+      {
+        kind: 'feature',
+        title: 'Rebuilt on Rust + Tauri v2 (No More Electron)',
+        description:
+          'Dramatically smaller Windows installer, faster startup, and lower memory usage — with automatic migration of your v2.5 Library, History, and Progress on first launch.'
+      },
+      {
+        kind: 'feature',
+        title: 'Cinematic Media Details & Continue Watching Strip',
+        description:
+          'Full-bleed blurred cover backdrops on details pages and a 1-click Continue Watching / Reading strip at the top of your Library.'
+      },
+      {
+        kind: 'feature',
+        title: 'Per-Episode Watch Progress Bars & mm:ss Resume',
+        description:
+          'Track exact playback timestamps (mm:ss), individual episode progress bars, and overall series completion directly in the episode list.'
+      },
+      {
+        kind: 'improvement',
+        title: 'Isolated QuickJS Sandbox & Instant Catalogs',
+        description:
+          'Extensions run in a memory-capped QuickJS sandbox with native Rust HTML parsing, 8-way parallel catalog loading, and on-disk snapshots.'
+      }
+    ],
+    mobile: [
+      {
+        kind: 'feature',
+        title: 'Native Rust Core Module (UniFFI)',
+        description:
+          'Added Android Kotlin bindings bridging Expo directly to the shared Rust autakimi-core library for faster CBZ, SSRF, and sync crypto.'
+      }
+    ]
+  },
   {
     version: '2.5.0',
     date: '2026-11-28',
@@ -251,6 +302,7 @@ export function getAllReleaseNotesForPlatform(
       version: normalizeSemver(entry.version),
       date: entry.date,
       summary: entry.summary,
+      bannerUrl: entry.bannerUrl,
       items: getReleaseItemsForPlatform(entry, platform)
     }))
     .filter((entry) => entry.items.length > 0)
@@ -328,6 +380,7 @@ export function getWhatsNewNotes({
       version: normalizeSemver(entry.version),
       date: entry.date,
       summary: entry.summary,
+      bannerUrl: entry.bannerUrl,
       items: getReleaseItemsForPlatform(entry, platform)
     }))
     .filter((entry) => entry.items.length > 0)
