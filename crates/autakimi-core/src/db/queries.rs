@@ -183,13 +183,19 @@ impl Database {
 
             let mut stmt = conn.prepare(sql)?;
             let map_row = |r: &rusqlite::Row<'_>| -> rusqlite::Result<LibraryEntry> {
+                let metadata: Option<String> = r.get(4)?;
+                let extra = metadata
+                    .as_deref()
+                    .and_then(|s| serde_json::from_str::<HashMap<String, serde_json::Value>>(s).ok())
+                    .unwrap_or_default();
                 Ok(LibraryEntry {
                     id: r.get(0)?,
                     title: r.get(1)?,
                     cover_url: r.get(2)?,
                     status: r.get(3)?,
-                    metadata: r.get(4)?,
+                    metadata,
                     media_type: r.get(5)?,
+                    extra,
                 })
             };
 
@@ -222,6 +228,13 @@ impl Database {
                 conn.execute("DELETE FROM library WHERE id = ?1", params![entry.id])?;
                 Ok(ToggleLibraryResult { added: false })
             } else {
+                let packed_meta = entry.metadata.clone().or_else(|| {
+                    if entry.extra.is_empty() {
+                        None
+                    } else {
+                        serde_json::to_string(&entry.extra).ok()
+                    }
+                });
                 conn.execute(
                     "INSERT INTO library (id, title, cover_url, status, metadata, type)
                      VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
@@ -230,7 +243,7 @@ impl Database {
                         entry.title,
                         entry.cover_url,
                         entry.status,
-                        entry.metadata,
+                        packed_meta,
                         entry.media_type
                     ],
                 )?;
@@ -281,18 +294,29 @@ impl Database {
         manga_id: &str,
         chapter_id: &str,
         is_read: bool,
-        last_page: i64,
+        last_page: Option<i64>,
     ) -> CoreResult<()> {
         let now = Utc::now().to_rfc3339();
+        let initial_page = last_page.unwrap_or(0);
         self.with_conn(|conn| {
             conn.execute(
                 "INSERT INTO reading_progress (manga_id, chapter_id, is_read, last_page, updated_at)
                  VALUES (?1, ?2, ?3, ?4, ?5)
                  ON CONFLICT(manga_id, chapter_id) DO UPDATE SET
                     is_read = excluded.is_read,
-                    last_page = excluded.last_page,
+                    last_page = CASE
+                        WHEN ?6 IS NOT NULL AND ?6 > 0 THEN ?6
+                        ELSE reading_progress.last_page
+                    END,
                     updated_at = excluded.updated_at",
-                params![manga_id, chapter_id, i64::from(is_read), last_page, now],
+                params![
+                    manga_id,
+                    chapter_id,
+                    i64::from(is_read),
+                    initial_page,
+                    now,
+                    last_page
+                ],
             )?;
             Ok(())
         })
@@ -664,24 +688,34 @@ mod tests {
             .unwrap();
         assert_eq!(core.db.get_extensions().unwrap().len(), 1);
 
-        // Library toggle
+        // Library toggle (including extra metadata round-trip)
+        let mut extra = HashMap::new();
+        extra.insert("pkg".into(), serde_json::json!("ma.autakimi.extension.ar.ristoanime"));
         let entry = LibraryEntry {
             id: "m1".into(),
             title: Some("Test Manga".into()),
             cover_url: None,
             status: Some("reading".into()),
             metadata: None,
-            media_type: "manga".into(),
+            media_type: "anime".into(),
+            extra,
         };
         assert!(core.db.toggle_library(&entry).unwrap().added);
-        assert_eq!(core.db.get_library(&ListQueryArgs::default()).unwrap().len(), 1);
+        let saved = core.db.get_library(&ListQueryArgs::default()).unwrap();
+        assert_eq!(saved.len(), 1);
+        assert_eq!(saved[0].media_type, "anime");
+        assert_eq!(
+            saved[0].extra.get("pkg").and_then(|v| v.as_str()),
+            Some("ma.autakimi.extension.ar.ristoanime")
+        );
         assert!(!core.db.toggle_library(&entry).unwrap().added);
         assert!(core.db.get_library(&ListQueryArgs::default()).unwrap().is_empty());
 
-        // Batched progress transaction
+        // Batched progress transaction + preserve last_page when None
         core.db
             .update_progress_batch("m1", &["c1".into(), "c2".into()], true, 10)
             .unwrap();
+        core.db.update_progress("m1", "c1", true, None).unwrap();
         let prog = core.db.get_progress("m1").unwrap();
         assert_eq!(prog.len(), 2);
         assert!(prog.iter().all(|p| p.is_read && p.last_page == 10));

@@ -1,3 +1,4 @@
+use std::collections::HashMap;
 use serde::{Deserialize, Deserializer, Serialize};
 
 fn deserialize_opt_string_or_number<'de, D>(deserializer: D) -> Result<Option<String>, D::Error>
@@ -57,6 +58,8 @@ pub struct LibraryEntry {
     pub metadata: Option<String>,
     #[serde(rename = "type", default = "default_manga_type")]
     pub media_type: String,
+    #[serde(flatten, default)]
+    pub extra: HashMap<String, serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
