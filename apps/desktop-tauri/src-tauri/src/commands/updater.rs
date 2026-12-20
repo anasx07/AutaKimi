@@ -1,5 +1,6 @@
 use serde_json::{json, Value};
-use tauri::State;
+use tauri::{AppHandle, Emitter, State};
+use tauri_plugin_updater::UpdaterExt;
 
 use crate::AppState;
 
@@ -58,25 +59,28 @@ fn is_newer_version(candidate: &str, current: &str) -> bool {
     }
 }
 
-#[cfg(test)]
-mod tests {
-    use super::is_newer_version;
-
-    #[test]
-    fn semver_prerelease_ordering() {
-        assert!(is_newer_version("3.0.0-beta.2", "3.0.0-beta.1"));
-        assert!(is_newer_version("3.0.0", "3.0.0-beta.1"));
-        assert!(is_newer_version("3.0.1", "3.0.0"));
-        assert!(is_newer_version("3.0.0-beta.1", "2.5.0"));
-        assert!(!is_newer_version("3.0.0-beta.1", "3.0.0-beta.1"));
-        assert!(!is_newer_version("3.0.0-beta.1", "3.0.0"));
-        assert!(!is_newer_version("2.5.0", "3.0.0-beta.1"));
-    }
-}
-
 #[tauri::command]
-pub async fn updater_check_for_updates(state: State<'_, AppState>) -> Result<Value, String> {
+pub async fn updater_check_for_updates(
+    app: AppHandle,
+    state: State<'_, AppState>,
+) -> Result<Value, String> {
     let current = env!("CARGO_PKG_VERSION");
+
+    // 1. Prefer native signed Tauri updater (`latest.json`) when available
+    if let Ok(updater) = app.updater() {
+        if let Ok(Some(update)) = updater.check().await {
+            return Ok(json!({
+                "updateAvailable": true,
+                "nativeUpdater": true,
+                "currentVersion": current,
+                "version": update.version,
+                "releaseUrl": "https://github.com/anasx07/AutaKimi/releases/latest",
+                "releaseNotes": update.body.unwrap_or_default()
+            }));
+        }
+    }
+
+    // 2. Fallback to GitHub Releases API (handles transition releases without latest.json)
     let resp = state
         .http
         .get(RELEASES_API_URL)
@@ -89,6 +93,7 @@ pub async fn updater_check_for_updates(state: State<'_, AppState>) -> Result<Val
     if !resp.status().is_success() {
         return Ok(json!({
             "updateAvailable": false,
+            "nativeUpdater": false,
             "currentVersion": current
         }));
     }
@@ -108,9 +113,75 @@ pub async fn updater_check_for_updates(state: State<'_, AppState>) -> Result<Val
     let update_available = !tag.is_empty() && is_newer_version(tag, current);
     Ok(json!({
         "updateAvailable": update_available,
+        "nativeUpdater": false,
         "currentVersion": current,
         "version": tag,
         "releaseUrl": html_url,
         "releaseNotes": notes
     }))
+}
+
+#[tauri::command]
+pub async fn updater_download_and_install(app: AppHandle) -> Result<(), String> {
+    let updater = app.updater().map_err(|e| e.to_string())?;
+    let update = updater
+        .check()
+        .await
+        .map_err(|e| e.to_string())?
+        .ok_or_else(|| "No signed update package available".to_string())?;
+
+    let version = update.version.clone();
+    let app_for_progress = app.clone();
+    let mut downloaded: u64 = 0;
+
+    update
+        .download_and_install(
+            move |chunk_length, content_length| {
+                downloaded += chunk_length as u64;
+                let total = content_length.unwrap_or(0);
+                let percent = if total > 0 {
+                    (downloaded as f64 / total as f64) * 100.0
+                } else {
+                    0.0
+                };
+                let _ = app_for_progress.emit(
+                    "app-update-progress",
+                    json!({
+                        "status": "downloading",
+                        "version": version,
+                        "progress": {
+                            "percent": percent,
+                            "bytesPerSecond": 0,
+                            "total": total,
+                            "transferred": downloaded
+                        }
+                    }),
+                );
+            },
+            || {},
+        )
+        .await
+        .map_err(|e| e.to_string())?;
+
+    let _ = app.emit(
+        "app-update-progress",
+        json!({ "status": "downloaded" }),
+    );
+    app.restart();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_newer_version;
+
+    #[test]
+    fn semver_prerelease_ordering() {
+        assert!(is_newer_version("3.0.0-beta.2", "3.0.0-beta.1"));
+        assert!(is_newer_version("3.0.0", "3.0.0-beta.1"));
+        assert!(is_newer_version("3.0.1", "3.0.0"));
+        assert!(is_newer_version("3.0.0-beta.1", "2.5.0"));
+        assert!(!is_newer_version("3.0.0-beta.1", "3.0.0-beta.1"));
+        assert!(!is_newer_version("3.0.0-beta.1", "3.0.0"));
+        assert!(!is_newer_version("2.5.0", "3.0.0-beta.1"));
+    }
 }

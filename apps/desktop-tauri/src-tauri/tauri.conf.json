@@ -31,6 +31,7 @@
   "bundle": {
     "active": true,
     "targets": ["nsis"],
+    "createUpdaterArtifacts": true,
     "icon": [
       "../build/icon.png",
       "../build/icon.icns",
@@ -41,6 +42,14 @@
         "installerIcon": "../build/icon.ico",
         "installerHooks": "./nsis/hooks.nsh"
       }
+    }
+  },
+  "plugins": {
+    "updater": {
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDA3NTAyNzg5MzA5MURGMjAKUldRZzM1RXdpU2RRQjBJS0FacEVZSldhb3dOOUZZa3FBaGdrME9NbjlsS0hxNUJzaVJwTXNkMUsK",
+      "endpoints": [
+        "https://github.com/anasx07/AutaKimi/releases/latest/download/latest.json"
+      ]
     }
   }
 }

@@ -344,6 +344,10 @@ fn main() {
             });
         })
         .setup(|app| {
+            #[cfg(desktop)]
+            app.handle()
+                .plugin(tauri_plugin_updater::Builder::new().build())
+                .expect("failed to initialize tauri-plugin-updater");
             let data_dir = app
                 .path()
                 .app_data_dir()
@@ -476,6 +480,7 @@ fn main() {
             commands::sync::sync_get_status,
             commands::sync::sync_get_pairing_payload,
             commands::updater::updater_check_for_updates,
+            commands::updater::updater_download_and_install,
         ])
         .run(tauri::generate_context!())
         .expect("error while running AutaKimi Tauri v2 application");
