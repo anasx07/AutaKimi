@@ -58,6 +58,7 @@ export default function SyncPage() {
     if (!permission || !permission.granted) {
       requestPermission()
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [permission])
 
   const handleBarCodeScanned = async ({ data }: { data: string }) => {

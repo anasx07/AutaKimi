@@ -157,7 +157,8 @@ export const MobileApi: ElectronApi = {
     code: string;
     contextArgs?: Record<string, unknown>;
   }) => {
-    let { pkg, code, contextArgs } = args;
+    const { pkg, contextArgs } = args;
+    let { code } = args;
 
     // Reject corrupt package IDs (e.g. numeric-only IDs like "41" from old buggy catalog parsing)
     if (/^\d+$/.test(pkg)) {

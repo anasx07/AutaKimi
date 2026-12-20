@@ -127,7 +127,6 @@ export default function ExtensionsPage({
   }, [
     activeSubTab,
     catalog,
-    installedExtensions,
     updates,
     searchQuery,
     showNsfw,
@@ -157,8 +156,6 @@ export default function ExtensionsPage({
     })
   }, [
     baseFiltered,
-    activeSubTab,
-    pinnedExtensions,
     extensionSortBy,
     extensionSortOrder,
     installedExtensions
@@ -170,11 +167,11 @@ export default function ExtensionsPage({
     const activeLangs =
       Array.isArray(selectedLangs) && selectedLangs.length > 0 ? selectedLangs : ['all']
 
-    const triggerLabel = useMemo(() => {
-      if (activeLangs.includes('all')) return 'All Languages'
-      if (activeLangs.length === 1) return LANGUAGE_NAMES[activeLangs[0]] || activeLangs[0]
-      return `Languages (${activeLangs.length})`
-    }, [activeLangs])
+    const triggerLabel = activeLangs.includes('all')
+      ? 'All Languages'
+      : activeLangs.length === 1
+        ? LANGUAGE_NAMES[activeLangs[0]] || activeLangs[0]
+        : `Languages (${activeLangs.length})`
 
     if (!mobile) {
       return (

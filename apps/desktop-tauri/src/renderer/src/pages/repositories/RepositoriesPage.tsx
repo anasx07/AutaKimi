@@ -150,6 +150,7 @@ export default function RepositoriesPage({
   useEffect(() => {
     fetchRepos()
     loadPlugins()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
   const getGithubRawSuggestion = (url: string): string | null => {

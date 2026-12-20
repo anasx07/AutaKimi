@@ -270,7 +270,7 @@ export const MobileDownload = {
     const referer = buildEpisodeReferer(args.mangaId, args.chapterId)
     const headers = buildAnimeHeaders(streamUrl, referer, args.headers)
 
-    let hlsMode = isHlsStreamUrl(streamUrl)
+    const hlsMode = isHlsStreamUrl(streamUrl)
     let mediaPlaylistUrl = streamUrl
     let mediaPlaylistText: string | null = null
 

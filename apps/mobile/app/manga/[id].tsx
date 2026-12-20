@@ -144,7 +144,7 @@ export default function MangaDetailsScreen() {
 
   // --- Resolve metadata with comprehensive fallback waterfall ---
   let resolvedPkg = paramPkg || cachedManga?.pkg || libraryItem?.pkg || history?.pkg || null
-  let resolvedUrl = paramUrl || cachedManga?.url || libraryItem?.url || history?.mangaUrl || (id?.startsWith('http') ? id : '')
+  const resolvedUrl = paramUrl || cachedManga?.url || libraryItem?.url || history?.mangaUrl || (id?.startsWith('http') ? id : '')
 
   // If pkg is still missing, attempt domain match with installed extensions
   if (!resolvedPkg && resolvedUrl && installedExtensions?.length) {

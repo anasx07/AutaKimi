@@ -153,6 +153,7 @@ export function useMediaPagination({
     }
 
     fetchMedia()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contextKey, page, refreshKey])
 
   const refresh = useCallback(async () => {
@@ -162,6 +163,7 @@ export function useMediaPagination({
     setError(null)
     setPaginationError(null)
     setRefreshKey((prev) => prev + 1)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [contextKey])
 
   const retryPagination = useCallback(async () => {
