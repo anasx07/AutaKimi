@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
 import Hls from 'hls.js'
 import { DataService } from '@renderer/shared/api'
+import { buildTauriProxyUrl } from '@renderer/shared/platform/tauri-bridge'
 import { normalizeQualityLevels, matchSavedQualityLevel } from '@common/utils/videoQuality'
 import { QualityLevel } from '../components/VideoControls'
 
@@ -120,6 +121,14 @@ export function useHlsPlayer({
         }
       }
 
+      const refererEntry = headers
+        ? Object.entries(headers).find(([k]) => k.toLowerCase() === 'referer')
+        : undefined
+      const referer =
+        typeof refererEntry?.[1] === 'string' ? refererEntry[1] : undefined
+      const playbackUrl =
+        buildTauriProxyUrl('stream', activeServerUrl, referer) || activeServerUrl
+
       if (!isMounted) return
       const video = videoRef.current
       if (!video) return
@@ -153,7 +162,7 @@ export function useHlsPlayer({
             fragLoadingMaxRetry: 3
           })
           hlsRef.current = hls
-          hls.loadSource(activeServerUrl)
+          hls.loadSource(playbackUrl)
           hls.attachMedia(video)
 
           hls.on(Hls.Events.MANIFEST_PARSED, (_event, data) => {
@@ -249,7 +258,7 @@ export function useHlsPlayer({
             }
           })
         } else if (video.canPlayType('application/vnd.apple.mpegurl')) {
-          video.src = activeServerUrl
+          video.src = playbackUrl
           if (!startPausedRef.current) {
             video.play().catch(() => {})
           }
@@ -257,7 +266,7 @@ export function useHlsPlayer({
           failoverToNextServer('HLS playback is not supported on this browser.')
         }
       } else if (videoType === 'mp4') {
-        video.src = activeServerUrl
+        video.src = playbackUrl
         video.muted = isMutedRef.current
         video.volume = volumeRef.current > 0 ? volumeRef.current : 1
         video.playbackRate = playbackRateRef.current
