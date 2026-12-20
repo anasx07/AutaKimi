@@ -27,7 +27,7 @@ import {
 import ExtensionsPage from '@renderer/pages/extensions/ExtensionsPage'
 import GlobalSearch from '@renderer/widgets/global-search/GlobalSearch'
 import RepositoriesPage from '@renderer/pages/repositories/RepositoriesPage'
-import { isFullySupported } from '@renderer/shared/api/sources'
+import { getExtensionStatus } from '@renderer/shared/api/sources'
 import { extractBasePkg, getRepoMeta } from '@common/services/repoIdentity'
 
 export default function BrowseIndexPage(): React.JSX.Element {
@@ -390,7 +390,7 @@ export default function BrowseIndexPage(): React.JSX.Element {
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 pb-10">
                   {filteredSources.map((ext) => {
                     const isPinned = (pinnedExtensions || []).includes(ext.pkg)
-                    const isSupported = isFullySupported(ext)
+                    const extStatus = getExtensionStatus(ext)
                     const iconUrl =
                       (typeof ext.icon === 'string' && ext.icon.startsWith('http')
                         ? ext.icon
@@ -436,19 +436,26 @@ export default function BrowseIndexPage(): React.JSX.Element {
                                 {ext.name}
                               </h3>
                               <div className="flex items-center gap-1.5 shrink-0">
-                                {isSupported ? (
+                                {extStatus === 'supported' ? (
                                   <Badge
                                     variant="secondary"
                                     className="text-[9px] px-1.5 h-4 bg-emerald-500/10 text-emerald-500 border-emerald-500/20 uppercase font-black tracking-tighter"
                                   >
                                     Supported
                                   </Badge>
+                                ) : extStatus === 'broken' ? (
+                                  <Badge
+                                    variant="secondary"
+                                    className="text-[9px] px-1.5 h-4 bg-rose-500/10 text-rose-500 border-rose-500/20 uppercase font-bold tracking-tighter"
+                                  >
+                                    Broken
+                                  </Badge>
                                 ) : (
                                   <Badge
                                     variant="secondary"
-                                    className="text-[9px] px-1.5 h-4 bg-amber-500/10 text-amber-500/80 border-amber-500/20 uppercase font-bold tracking-tighter opacity-70"
+                                    className="text-[9px] px-1.5 h-4 bg-amber-500/10 text-amber-500/80 border-amber-500/20 uppercase font-bold tracking-tighter opacity-80"
                                   >
-                                    WIP
+                                    Partial
                                   </Badge>
                                 )}
                                 <Badge
