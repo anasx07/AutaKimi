@@ -47,6 +47,35 @@ export function ContinueWatchingStrip({
     return out
   }, [historyRows])
 
+  const mangaIdsKey = uniqueRecent.map((r) => r.mangaId).join('|')
+  const { data: dbProgressMap = {} } = useQuery({
+    queryKey: ['continue-strip-progress', mediaType, mangaIdsKey],
+    enabled: uniqueRecent.length > 0,
+    staleTime: 1000 * 15,
+    queryFn: async () => {
+      const map: Record<string, Record<string, number>> = {}
+      await Promise.all(
+        uniqueRecent.map(async (entry) => {
+          try {
+            const rows = (await DataService.db.getProgress(entry.mangaId)) as Array<{
+              chapterId?: string
+              lastPage?: number
+            }>
+            if (!Array.isArray(rows)) return
+            const chMap: Record<string, number> = {}
+            for (const p of rows) {
+              if (p?.chapterId && typeof p.lastPage === 'number') {
+                chMap[p.chapterId] = p.lastPage
+              }
+            }
+            map[entry.mangaId] = chMap
+          } catch {}
+        })
+      )
+      return map
+    }
+  })
+
   const handleDismiss = async (e: React.MouseEvent, mangaId: string): Promise<void> => {
     e.stopPropagation()
     try {
@@ -75,7 +104,9 @@ export function ContinueWatchingStrip({
 
       <div className="flex gap-3.5 overflow-x-auto pt-1 pb-3 px-0.5 no-scrollbar">
         {uniqueRecent.map((entry) => {
-          const savedPos = pageProgress[entry.mangaId]?.[entry.chapterId] || 0
+          const storePos = pageProgress[entry.mangaId]?.[entry.chapterId] || 0
+          const dbPos = dbProgressMap[entry.mangaId]?.[entry.chapterId] || 0
+          const savedPos = Math.max(storePos, dbPos)
           const hasProgress = savedPos > 1
           const progressPct = isAnime
             ? hasProgress
@@ -115,7 +146,7 @@ export function ContinueWatchingStrip({
                   } as any)
                 }
               }}
-              className="group relative w-[292px] sm:w-[320px] h-[112px] shrink-0 rounded-2xl overflow-hidden border border-border/80 bg-card hover:border-primary/50 transition-all duration-200 text-left cursor-pointer shadow-sm dark:shadow-[0_10px_28px_-12px_rgba(0,0,0,0.65)] hover:-translate-y-0.5"
+              className="group relative w-[300px] sm:w-[332px] h-[118px] shrink-0 rounded-2xl overflow-hidden border border-border/80 bg-card hover:border-primary/50 transition-all duration-200 text-left cursor-pointer shadow-sm dark:shadow-[0_10px_28px_-12px_rgba(0,0,0,0.65)] hover:-translate-y-0.5"
             >
               {/* Rich ambient cover backdrop */}
               {entry.mangaCover && (
@@ -125,7 +156,7 @@ export function ContinueWatchingStrip({
                     alt=""
                     className="w-full h-full object-cover blur-2xl opacity-35 dark:opacity-40 saturate-150 scale-125 group-hover:opacity-50 transition-opacity duration-300"
                   />
-                  <div className="absolute inset-0 bg-gradient-to-r from-card/90 via-card/75 to-card/55" />
+                  <div className="absolute inset-0 bg-gradient-to-r from-card/85 via-card/75 to-card/55" />
                 </div>
               )}
 
@@ -140,9 +171,9 @@ export function ContinueWatchingStrip({
                 <X className="h-3 w-3" />
               </button>
 
-              <div className="relative z-10 h-full flex items-center gap-3.5 p-2.5">
-                {/* Crisp Poster Thumbnail */}
-                <div className="relative h-full aspect-[2/3] rounded-xl overflow-hidden bg-secondary/60 shrink-0 ring-1 ring-border/50 dark:ring-white/10 shadow-sm">
+              <div className="relative z-10 h-full flex items-stretch">
+                {/* Flush full-height 2:3 Poster Thumbnail (zero gaps) */}
+                <div className="relative h-full w-[86px] bg-secondary/60 shrink-0 overflow-hidden">
                   {entry.mangaCover ? (
                     <img
                       src={entry.mangaCover}
@@ -157,7 +188,7 @@ export function ContinueWatchingStrip({
                 </div>
 
                 {/* Metadata + Action */}
-                <div className="flex-1 min-w-0 h-full flex flex-col justify-between py-1 pr-2">
+                <div className="flex-1 min-w-0 h-full flex flex-col justify-between p-3 pr-3.5">
                   <div className="space-y-0.5 pr-5">
                     <p
                       className="text-sm font-bold text-foreground group-hover:text-primary transition-colors line-clamp-1"
