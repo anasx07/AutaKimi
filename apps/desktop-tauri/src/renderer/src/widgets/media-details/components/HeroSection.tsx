@@ -60,10 +60,10 @@ export const HeroSection = ({
           </div>
         )}
 
-        <div className="relative z-10 flex flex-col items-center text-center gap-3">
+        <div className="relative z-10 flex flex-col items-center text-center gap-3.5">
           <Card
             className={cn(
-              'w-44 sm:w-48 aspect-[2/3] flex-shrink-0 overflow-hidden rounded-xl ring-1 ring-white/15 shadow-[0_20px_50px_rgba(0,0,0,0.65)] transition-transform duration-300 hover:scale-[1.02]',
+              'w-44 sm:w-48 aspect-[2/3] flex-shrink-0 overflow-hidden rounded-xl ring-1 ring-black/10 dark:ring-white/15 shadow-md dark:shadow-[0_14px_32px_-8px_rgba(0,0,0,0.6)] transition-transform duration-300 hover:scale-[1.02]',
               mediaType === 'manga' ? 'border-border/60' : 'border-primary/30'
             )}
           >
