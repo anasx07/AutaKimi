@@ -56,7 +56,12 @@ pub struct LibraryEntry {
         skip_serializing_if = "Option::is_none"
     )]
     pub metadata: Option<String>,
-    #[serde(rename = "type", default = "default_manga_type")]
+    #[serde(
+        rename = "type",
+        alias = "mediaType",
+        alias = "media_type",
+        default = "default_manga_type"
+    )]
     pub media_type: String,
     #[serde(flatten, default)]
     pub extra: HashMap<String, serde_json::Value>,
@@ -94,7 +99,12 @@ pub struct HistoryEntry {
     pub duration_seconds: i64,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub pkg: Option<String>,
-    #[serde(rename = "type", default = "default_manga_type")]
+    #[serde(
+        rename = "type",
+        alias = "mediaType",
+        alias = "media_type",
+        default = "default_manga_type"
+    )]
     pub media_type: String,
 }
 
@@ -192,7 +202,12 @@ pub struct DownloadEntry {
     pub error: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub updated_at: Option<String>,
-    #[serde(rename = "type", default = "default_manga_type")]
+    #[serde(
+        rename = "type",
+        alias = "mediaType",
+        alias = "media_type",
+        default = "default_manga_type"
+    )]
     pub media_type: String,
 }
 
