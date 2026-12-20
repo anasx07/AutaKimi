@@ -12,6 +12,7 @@ export function MediaGrid({ children, mediaType = 'manga', className }: MediaGri
   return (
     <div
       className={cn(
+        'pt-2',
         mediaType === 'anime'
           ? 'grid grid-cols-1 md:grid-cols-2 2xl:grid-cols-3 gap-4 items-stretch content-start'
           : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 gap-4 items-start content-start',
