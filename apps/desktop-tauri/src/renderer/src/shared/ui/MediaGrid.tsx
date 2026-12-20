@@ -73,13 +73,13 @@ export function MediaGridItem({
           }
         }}
         className={cn(
-          'group relative h-[176px] cursor-pointer p-[1px] rounded-r-2xl bg-white/[0.12] hover:bg-primary/75 transition-all duration-300 ease-out hover:-translate-y-1 hover:drop-shadow-[0_14px_24px_hsl(var(--primary)/0.32)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+          'group relative h-[176px] cursor-pointer p-[1px] bg-white/[0.12] hover:bg-primary/75 transition-all duration-300 ease-out hover:-translate-y-1 hover:drop-shadow-[0_14px_24px_hsl(var(--primary)/0.32)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
           className
         )}
         style={{ clipPath: 'polygon(18px 0, 100% 0, 100% 100%, 0 100%)' }}
       >
         <div
-          className="relative w-full h-full overflow-hidden rounded-r-[15px] bg-[#0b0b0e] flex items-stretch"
+          className="relative w-full h-full overflow-hidden bg-[#0b0b0e] flex items-stretch"
           style={{ clipPath: 'polygon(17px 0, 100% 0, 100% 100%, 0 100%)' }}
         >
           {/* Blurred Atmospheric Cover Backdrop (fills left info zone with matching anime palette) */}
@@ -172,33 +172,31 @@ export function MediaGridItem({
             </div>
           </div>
 
-          {/* Right Cover Frame — 100% UNCUT Full 2:3 Anime Poster (zero clipping of title/logo!) */}
-          <div className="relative z-20 p-2 shrink-0 flex items-center">
-            <div className="relative h-full aspect-[2/3] rounded-xl overflow-hidden bg-zinc-900 border border-white/10 shadow-lg">
-              {coverUrl && !imgError ? (
-                <img
-                  src={coverUrl}
-                  alt={title}
-                  referrerPolicy="no-referrer"
-                  onError={() => setImgError(true)}
-                  className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500 ease-out"
-                  loading="lazy"
-                />
-              ) : (
-                <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/20 via-zinc-900 to-zinc-950">
-                  <Play className="h-6 w-6 text-primary/60" />
-                </div>
-              )}
-
-              {/* Floating Play Orb centered cleanly on the uncut poster on hover */}
-              <div
-                aria-hidden="true"
-                className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
-              >
-                <span className="w-9 h-9 rounded-full bg-primary/90 backdrop-blur-md text-primary-foreground shadow-[0_8px_22px_hsl(var(--primary)/0.6)] border border-white/25 flex items-center justify-center scale-75 group-hover:scale-100 transition-transform duration-300 ease-out">
-                  <Play className="h-4 w-4 ml-0.5 fill-current" />
-                </span>
+          {/* Right Cover Frame — 100% UNCUT, Flush Edge-to-Edge 2:3 Anime Poster (zero gaps!) */}
+          <div className="relative z-20 h-full aspect-[2/3] shrink-0 overflow-hidden bg-zinc-900 border-l border-white/10">
+            {coverUrl && !imgError ? (
+              <img
+                src={coverUrl}
+                alt={title}
+                referrerPolicy="no-referrer"
+                onError={() => setImgError(true)}
+                className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500 ease-out"
+                loading="lazy"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-primary/20 via-zinc-900 to-zinc-950">
+                <Play className="h-6 w-6 text-primary/60" />
               </div>
+            )}
+
+            {/* Floating Play Orb centered cleanly on the uncut poster on hover */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/25 opacity-0 group-hover:opacity-100 transition-opacity duration-300"
+            >
+              <span className="w-9 h-9 rounded-full bg-primary/90 backdrop-blur-md text-primary-foreground shadow-[0_8px_22px_hsl(var(--primary)/0.6)] border border-white/25 flex items-center justify-center scale-75 group-hover:scale-100 transition-transform duration-300 ease-out">
+                <Play className="h-4 w-4 ml-0.5 fill-current" />
+              </span>
             </div>
           </div>
 
