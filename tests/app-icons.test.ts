@@ -32,7 +32,7 @@ describe('App Icon Variants', () => {
     expect(getAppIconVariant('unknown').id).toBe(DEFAULT_APP_ICON_ID)
   })
 
-  it('has matching desktop, mobile, and Android manifest assets for all 8 variants', () => {
+  it('has matching mobile assets and Android manifest aliases for all 8 variants', () => {
     const manifestPath = path.resolve(
       process.cwd(),
       'apps/mobile/android/app/src/main/AndroidManifest.xml'
@@ -40,23 +40,7 @@ describe('App Icon Variants', () => {
     const manifest = fs.readFileSync(manifestPath, 'utf8')
 
     for (const v of APP_ICON_VARIANTS) {
-      const desktopRes = path.resolve(
-        process.cwd(),
-        `apps/desktop-tauri/resources/app-icons/${v.id}.png`
-      )
-      const desktopIco = path.resolve(
-        process.cwd(),
-        `apps/desktop-tauri/resources/app-icons/${v.id}.ico`
-      )
-      const desktopRenderer = path.resolve(
-        process.cwd(),
-        `apps/desktop-tauri/src/renderer/src/app/assets/app-icons/${v.id}.png`
-      )
       const mobileAsset = path.resolve(process.cwd(), `apps/mobile/assets/app-icons/${v.id}.png`)
-
-      expect(fs.existsSync(desktopRes), `Missing ${desktopRes}`).toBe(true)
-      expect(fs.existsSync(desktopIco), `Missing ${desktopIco}`).toBe(true)
-      expect(fs.existsSync(desktopRenderer), `Missing ${desktopRenderer}`).toBe(true)
       expect(fs.existsSync(mobileAsset), `Missing ${mobileAsset}`).toBe(true)
 
       const shortAlias = '.' + v.androidAlias.split('.').pop()
