@@ -87,8 +87,10 @@ export default function LibraryPage() {
         </div>
       }
     >
-      <div className="flex-1 flex flex-col">
-        <ContinueWatchingStrip mediaType={activeTab === 'anime' ? 'anime' : 'manga'} />
+      <div className="relative flex-1 flex flex-col">
+        <div className="relative z-10">
+          <ContinueWatchingStrip mediaType={activeTab === 'anime' ? 'anime' : 'manga'} />
+        </div>
         {isLoading && allManga.length === 0 ? (
           <div className="flex-1 pb-6">
             <MediaGrid mediaType={activeTab}>
@@ -98,8 +100,9 @@ export default function LibraryPage() {
             </MediaGrid>
           </div>
         ) : allManga.length === 0 ? (
-          <div className="flex-1 flex flex-col items-center justify-center py-20">
+          <div className="flex-1 flex flex-col items-center justify-center py-12 lg:absolute lg:inset-0 lg:pointer-events-none">
             <EmptyState
+              className="lg:pointer-events-auto"
               mascot="searching"
               title={`No ${activeTab} saved`}
               description={`Your ${activeTab} library is empty. Browse sources to discover and add titles to your collection.`}
