@@ -161,7 +161,7 @@ export default function DownloadsPage(): React.JSX.Element {
         ) : (
           <div className="flex-1 pb-6">
             {viewMode === 'grid' ? (
-              <MediaGrid>
+              <MediaGrid mediaType={activeTab}>
                 {downloads.map((manga, idx) => {
                   const src = resolveExtensionBadge(manga.pkg, installedExtensions)
                   return (

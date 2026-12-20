@@ -254,9 +254,9 @@ export default function BrowsePage(): React.JSX.Element {
       <div className="flex-1">
         <div className="space-y-6 pb-6">
           {loading && mangaList.length === 0 && (
-            <MediaGrid>
-              {Array.from({ length: 15 }).map((_, i) => (
-                <MediaCardSkeleton key={i} />
+            <MediaGrid mediaType={isSourceAnime ? 'anime' : 'manga'}>
+              {Array.from({ length: isSourceAnime ? 9 : 15 }).map((_, i) => (
+                <MediaCardSkeleton key={i} mediaType={isSourceAnime ? 'anime' : 'manga'} />
               ))}
             </MediaGrid>
           )}
@@ -287,7 +287,7 @@ export default function BrowsePage(): React.JSX.Element {
           {mangaList.length > 0 && (
             <div className="space-y-6">
               {viewMode === 'grid' ? (
-                <MediaGrid>
+                <MediaGrid mediaType={isSourceAnime ? 'anime' : 'manga'}>
                   {mangaList.map((manga, idx) => {
                     const isItemAnime =
                       manga.mediaType === 'anime' ||
