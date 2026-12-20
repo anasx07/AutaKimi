@@ -102,35 +102,24 @@ export function Sidebar({
         isSidebarCollapsed ? 'w-[70px]' : 'w-60'
       )}
     >
+      {/* Top Action Row: Quick Jump (Ctrl+K) + Collapse Toggle (no duplicate brand header) */}
       <div
         className={cn(
-          'px-5 py-4 flex items-center justify-between',
-          isSidebarCollapsed && 'px-3 justify-center'
+          'px-2.5 pt-3 pb-2.5 flex gap-1.5',
+          isSidebarCollapsed ? 'flex-col items-center gap-2' : 'items-center'
         )}
       >
-        {!isSidebarCollapsed && (
-          <div className="flex items-center gap-2 min-w-0">
-            <span className="h-2 w-2 rounded-full bg-primary shrink-0" />
-            <h2 className="text-base font-bold tracking-tight text-foreground truncate select-none">
-              AutaKimi
-            </h2>
-          </div>
+        {isSidebarCollapsed && (
+          <button
+            type="button"
+            onClick={handleToggle}
+            title="Expand Sidebar"
+            className="flex items-center justify-center w-full h-9 rounded-lg hover:bg-secondary/50 text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <ChevronRight size={18} />
+          </button>
         )}
-        <button
-          type="button"
-          onClick={handleToggle}
-          title={isSidebarCollapsed ? 'Expand Sidebar' : 'Collapse Sidebar'}
-          className={cn(
-            'p-1.5 rounded-lg hover:bg-secondary/40 text-muted-foreground hover:text-foreground transition-colors',
-            !isSidebarCollapsed && 'ml-auto'
-          )}
-        >
-          {isSidebarCollapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
-        </button>
-      </div>
 
-      {/* Quick Jump / Command Palette Trigger (Ctrl+K) */}
-      <div className="px-2.5 pb-2.5">
         <button
           type="button"
           onClick={openCommandPalette}
@@ -150,8 +139,8 @@ export function Sidebar({
           }}
           title="Quick Jump (Ctrl+K)"
           className={cn(
-            'group flex items-center w-full h-9 rounded-lg border border-border/70 bg-secondary/35 hover:bg-secondary/70 hover:border-primary/35 text-muted-foreground hover:text-foreground transition-all duration-150',
-            isSidebarCollapsed ? 'justify-center px-0' : 'px-2.5 gap-2'
+            'group flex items-center h-9 rounded-lg border border-border/70 bg-secondary/35 hover:bg-secondary/70 hover:border-primary/35 text-muted-foreground hover:text-foreground transition-all duration-150 min-w-0',
+            isSidebarCollapsed ? 'w-full justify-center px-0' : 'flex-1 px-2.5 gap-2'
           )}
         >
           <Search className="h-4 w-4 shrink-0 transition-transform duration-150 group-hover:scale-105 group-hover:text-primary" />
@@ -164,6 +153,17 @@ export function Sidebar({
             </>
           )}
         </button>
+
+        {!isSidebarCollapsed && (
+          <button
+            type="button"
+            onClick={handleToggle}
+            title="Collapse Sidebar"
+            className="flex items-center justify-center h-9 w-9 shrink-0 rounded-lg border border-transparent hover:border-border/60 hover:bg-secondary/50 text-muted-foreground hover:text-foreground transition-colors"
+          >
+            <ChevronLeft size={17} />
+          </button>
+        )}
       </div>
 
       <nav
