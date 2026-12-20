@@ -25,6 +25,8 @@ import { PREMIUM_THEMES, ThemeOption } from '@renderer/shared/config/themes'
 import {
   STUDIO_PALETTES,
   findMatchingStudioPalette,
+  getSystemStudioPalette,
+  isLightStudioPalette,
   type StudioPalettePreset
 } from '@renderer/shared/config/studioPalettes'
 import { ThemeCard } from '../components/ThemeCard'
@@ -84,9 +86,14 @@ export function GeneralSettings({ onThemeSelect }: GeneralSettingsProps): React.
   }
 
   const activeStudioPalette =
-    colorTheme === 'custom' ? findMatchingStudioPalette(customThemeConfig) : undefined
+    theme === 'system'
+      ? getSystemStudioPalette()
+      : colorTheme === 'custom'
+        ? findMatchingStudioPalette(customThemeConfig)
+        : undefined
 
   const handleSelectStudioPalette = async (preset: StudioPalettePreset): Promise<void> => {
+    await setTheme(isLightStudioPalette(preset) ? 'light' : 'dark')
     if (colorTheme !== 'custom') {
       await setColorTheme('custom')
     }
@@ -95,6 +102,20 @@ export function GeneralSettings({ onThemeSelect }: GeneralSettingsProps): React.
       surface: preset.surface,
       foreground: preset.foreground,
       accent: preset.accent
+    })
+  }
+
+  const handleSystemSync = async (): Promise<void> => {
+    const sysPalette = getSystemStudioPalette()
+    await setTheme('system')
+    if (colorTheme !== 'custom') {
+      await setColorTheme('custom')
+    }
+    await setCustomThemeConfig({
+      background: sysPalette.background,
+      surface: sysPalette.surface,
+      foreground: sysPalette.foreground,
+      accent: sysPalette.accent
     })
   }
 
@@ -119,8 +140,12 @@ export function GeneralSettings({ onThemeSelect }: GeneralSettingsProps): React.
             <Button
               variant={theme === 'system' ? 'primary' : 'outline'}
               size="sm"
-              onClick={() => setTheme('system')}
-              className="gap-2 h-8 text-xs font-semibold border-border bg-secondary/50 text-foreground"
+              onClick={() => void handleSystemSync()}
+              className={
+                theme === 'system'
+                  ? 'gap-2 h-8 text-xs font-semibold shadow-sm'
+                  : 'gap-2 h-8 text-xs font-semibold border-border bg-secondary/50 text-foreground hover:bg-secondary'
+              }
             >
               <Monitor className="h-3.5 w-3.5" /> System Sync
             </Button>
@@ -153,7 +178,10 @@ export function GeneralSettings({ onThemeSelect }: GeneralSettingsProps): React.
                 opt={opt}
                 isPremium
                 isActive={
-                  colorTheme !== 'custom' && theme === opt.theme && colorTheme === opt.colorTheme
+                  theme !== 'system' &&
+                  colorTheme !== 'custom' &&
+                  theme === opt.theme &&
+                  colorTheme === opt.colorTheme
                 }
                 onSelect={handleSelect}
               />

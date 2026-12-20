@@ -61,22 +61,22 @@ export function ThemeCard({
         />
 
         {/* Counter-skewed foreground content */}
-        <div className="relative z-10 skew-x-[7deg] flex items-center gap-3.5 min-w-0 flex-1 pr-6">
-          {/* Glowing Katana Accent Bar (replaces clunky square dot-box) */}
+        <div className="relative z-10 skew-x-[7deg] flex items-center gap-3.5 min-w-0 flex-1 pr-6 [backface-visibility:hidden]">
+          {/* Clean solid accent bar (no neon blur glow) */}
           <span
             aria-hidden="true"
             className={cn(
-              'w-1.5 h-11 rounded-full shrink-0 shadow-[0_0_12px_currentColor] transition-all duration-300 group-hover:h-12',
+              'w-1 h-10 rounded-full shrink-0 transition-all duration-300 group-hover:h-11',
               opt.dotClass
             )}
           />
 
-          <div className="min-w-0 flex-1">
+          <div className="min-w-0 flex-1 antialiased">
             <div className="flex items-center gap-2 flex-wrap">
               <span
                 className={cn(
-                  'text-[15px] font-black tracking-tight leading-tight',
-                  !isLight && 'drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]'
+                  'text-[15px] font-bold tracking-tight leading-tight',
+                  isLight ? 'text-zinc-950' : 'text-white'
                 )}
               >
                 {opt.name}
@@ -97,7 +97,7 @@ export function ThemeCard({
             <div
               className={cn(
                 'text-xs font-medium mt-1 truncate',
-                isLight ? 'text-zinc-700' : 'text-zinc-200/90'
+                isLight ? 'text-zinc-700' : 'text-white/85'
               )}
             >
               {opt.desc}
