@@ -1,36 +1,39 @@
 import { RotateCcw, Globe, AlertTriangle } from 'lucide-react'
 import { cn } from '../lib/utils'
+import { NinjaCatMascot, NinjaCatMood, resolveErrorMascotMood } from './NinjaCatMascot'
 
 interface ErrorStateProps {
   title?: string
   message?: string
+  mood?: NinjaCatMood
   onRetry?: () => void
   onWebView?: () => void
   onReport?: () => void
-  details?: Record<string, any>
+  details?: Record<string, unknown>
   className?: string
 }
 
 export function ErrorState({
   title = 'HTTP Error',
   message = "This source doesn't seem to be working right now for various reasons; please check the help for troubleshooting and consider migrating to other sources.",
+  mood,
   onRetry,
   onWebView,
   onReport,
   details,
   className
 }: ErrorStateProps) {
+  const resolvedMood = mood ?? resolveErrorMascotMood(title, message)
+
   return (
     <div
       className={cn(
-        'flex flex-col items-center justify-center py-20 px-6 text-center space-y-8 animate-in fade-in zoom-in-95 duration-500',
+        'flex flex-col items-center justify-center py-16 px-6 text-center space-y-6 animate-in fade-in zoom-in-95 duration-500',
         className
       )}
     >
-      {/* Tachimanga-style Face */}
-      <div className="text-6xl font-medium text-muted-foreground/40 select-none tracking-widest">
-        (˘･_･˘)
-      </div>
+      {/* Expressive AutaKimi Ninja Cat Mascot */}
+      <NinjaCatMascot mood={resolvedMood} size="lg" />
 
       <div className="space-y-4 max-w-sm">
         <div className="space-y-2">

@@ -1,4 +1,4 @@
-import { BookOpen, Play, Loader2, Trash2 } from 'lucide-react'
+import { Loader2, Trash2 } from 'lucide-react'
 import { normalizeManga } from '@common/utils/mangaNormalizer'
 import {
   MediaTabSwitcher,
@@ -100,13 +100,7 @@ export default function LibraryPage() {
         ) : allManga.length === 0 ? (
           <div className="flex-1 flex flex-col items-center justify-center py-20">
             <EmptyState
-              icon={
-                activeTab === 'anime' ? (
-                  <Play className="h-8 w-8 text-primary ml-1" />
-                ) : (
-                  <BookOpen className="h-8 w-8 text-primary" />
-                )
-              }
+              mascot="searching"
               title={`No ${activeTab} saved`}
               description={`Your ${activeTab} library is empty. Browse sources to discover and add titles to your collection.`}
             />
