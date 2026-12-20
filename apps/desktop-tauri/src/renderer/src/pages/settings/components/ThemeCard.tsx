@@ -22,7 +22,7 @@ export function ThemeCard({ opt, isActive, isPremium = false, onSelect }: ThemeC
         opt.borderClass,
         isActive
           ? 'ring-2 ring-primary ring-offset-2 ring-offset-background opacity-100'
-          : 'hover:scale-[1.02] hover:shadow-md active:scale-95 opacity-70 hover:opacity-100 grayscale-[0.2]'
+          : 'hover:scale-[1.015] hover:shadow-md active:scale-95 opacity-85 hover:opacity-100'
       )}
       style={
         opt.bgImage
@@ -37,10 +37,10 @@ export function ThemeCard({ opt, isActive, isPremium = false, onSelect }: ThemeC
       {opt.bgImage && (
         <div
           className={cn(
-            'absolute inset-0 transition-colors z-0',
+            'absolute inset-0 transition-opacity duration-200 z-0',
             opt.theme === 'light'
-              ? 'bg-white/40 group-hover:bg-white/20'
-              : 'bg-black/30 group-hover:bg-black/10'
+              ? 'bg-gradient-to-r from-white/95 via-white/75 to-white/15 group-hover:via-white/65 group-hover:to-transparent'
+              : 'bg-gradient-to-r from-black/85 via-black/55 to-black/15 group-hover:via-black/45 group-hover:to-transparent'
           )}
         />
       )}
@@ -60,23 +60,35 @@ export function ThemeCard({ opt, isActive, isPremium = false, onSelect }: ThemeC
           }
         />
       </div>
-      <div className="relative z-10">
+      <div className="relative z-10 min-w-0">
         <div
           className={cn(
             'flex items-center gap-2',
             isPremium
-              ? 'text-base font-black tracking-tight mb-1 drop-shadow-[0_1.2px_1.2px_rgba(0,0,0,0.8)]'
+              ? cn(
+                  'text-base font-black tracking-tight mb-0.5',
+                  opt.theme !== 'light' && 'drop-shadow-[0_1px_2px_rgba(0,0,0,0.85)]'
+                )
               : 'font-bold text-sm'
           )}
         >
           {opt.name}
           {opt.tag && (
-            <span className="text-[9px] font-bold uppercase tracking-wider bg-black/60 text-white px-1.5 py-0.5 rounded shadow border border-white/10">
+            <span className="text-[9px] font-bold uppercase tracking-wider bg-black/70 text-white px-1.5 py-0.5 rounded shadow-sm border border-white/15 shrink-0">
               {opt.tag}
             </span>
           )}
         </div>
-        <div className={cn(isPremium ? 'text-sm' : 'text-xs mt-0.5', opt.descClass)}>
+        <div
+          className={cn(
+            isPremium
+              ? cn(
+                  'text-xs font-medium',
+                  opt.theme === 'light' ? 'text-zinc-700' : 'text-zinc-200/90'
+                )
+              : cn('text-xs mt-0.5', opt.descClass)
+          )}
+        >
           {opt.colorTheme === 'custom' && customThemeConfig
             ? `${customThemeConfig.font || 'Default'} · ${customThemeConfig.accent || '#E11D48'}`
             : opt.desc}
