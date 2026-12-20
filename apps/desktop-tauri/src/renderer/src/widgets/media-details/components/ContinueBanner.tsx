@@ -54,7 +54,7 @@ export const ContinueBanner = ({
   return (
     <Button
       className={cn(
-        'w-full h-12 text-white shadow-sm flex items-center justify-center gap-3 rounded-xl transition-colors',
+        'w-full h-12 text-primary-foreground shadow-sm flex items-center justify-center gap-3 rounded-xl transition-colors',
         'bg-primary hover:bg-primary/90'
       )}
       onClick={() => onContinue(nextToRead)}
