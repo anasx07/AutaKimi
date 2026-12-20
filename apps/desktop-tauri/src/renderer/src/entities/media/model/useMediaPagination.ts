@@ -7,7 +7,7 @@ import { isAnimeExtension } from '@renderer/shared/lib/constants'
 
 export interface UseMediaPaginationProps {
   activeExtension: string | null
-  activeFeed: 'popular' | 'latest' | 'search'
+  activeFeed: string
   debouncedSearch: string
   filters: Record<string, string[]>
 }
@@ -114,6 +114,10 @@ export function useMediaPagination({
           res = await runner.fetchLatest(page, { ...filters })
         } else if (activeFeed === 'search') {
           res = await runner.searchManga(searchToWatch, page, { ...filters })
+        } else if (runner.fetchFeed) {
+          res = await runner.fetchFeed(activeFeed, page, { ...filters })
+        } else {
+          res = await runner.fetchPopular(page, { ...filters })
         }
 
         if (res && res.error && (res.error.includes('403') || res.error.includes('Forbidden'))) {

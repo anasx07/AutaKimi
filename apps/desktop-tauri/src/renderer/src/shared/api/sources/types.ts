@@ -25,6 +25,11 @@ export interface SourceFilterGroup {
   options: SourceFilterOption[]
 }
 
+export interface FeedTab {
+  id: string
+  label: string
+}
+
 export interface ISourceAdapter {
   id: string // Internal ID for the source
   name: string
@@ -39,7 +44,9 @@ export interface ISourceAdapter {
   getFilters?(): SourceFilterGroup[]
   fetchPopular(page: number, extraArgs?: FetchOptions): Promise<MangaPage>
   fetchLatest(page: number, extraArgs?: FetchOptions): Promise<MangaPage>
+  fetchFeed?(feedId: string, page: number, extraArgs?: FetchOptions): Promise<MangaPage>
   getFeedLabels?(): Record<string, string>
+  getFeedTabs?(): Promise<FeedTab[]> | FeedTab[]
   isSupported?: boolean
   searchManga(query: string, page: number, extraArgs?: FetchOptions): Promise<MangaPage>
   fetchMangaDetails(manga: Manga): Promise<Manga>

@@ -1,5 +1,5 @@
 import { DataService } from '@renderer/shared/api'
-import { ISourceAdapter, Manga, Chapter, MangaPage, StreamingServer } from './types'
+import { ISourceAdapter, Manga, Chapter, MangaPage, StreamingServer, FeedTab } from './types'
 import { SourceRegistry } from './SourceRegistry'
 import { useExtensionStore } from '@renderer/shared/model'
 import { normalizeManga, isValidMediaCatalogItem } from '@common/utils/mangaNormalizer'
@@ -27,6 +27,34 @@ export class SandboxRunner implements ISourceAdapter {
       latest: hasLatest ? 'Latest' : 'Popular',
       search: 'Search'
     }
+  }
+
+  async getFeedTabs(): Promise<FeedTab[]> {
+    const hasLatest = this.extensionCode.includes('latest') || this.extensionCode.includes('fetchLatest')
+    const defaultTabs: FeedTab[] = hasLatest
+      ? [
+          { id: 'popular', label: 'Popular' },
+          { id: 'latest', label: 'Latest' }
+        ]
+      : [{ id: 'popular', label: 'Popular' }]
+
+    if (!this.extensionCode.includes('getFeedTabs')) {
+      return defaultTabs
+    }
+
+    try {
+      const res: any = await DataService.executeExtension({
+        pkg: this.pkg,
+        code: this.extensionCode,
+        contextArgs: { type: 'getFeedTabs', baseUrl: this.baseUrl, lang: this.lang }
+      })
+      const tabs = Array.isArray(res?.data) ? res.data : []
+      if (tabs.length > 0 && tabs.every((t: any) => t && typeof t.id === 'string' && typeof t.label === 'string')) {
+        return tabs
+      }
+    } catch {}
+
+    return defaultTabs
   }
 
   private extensionCode: string
@@ -85,6 +113,12 @@ export class SandboxRunner implements ISourceAdapter {
       return this.fetchPopular(page, extraArgs)
     }
     return this.executeFeed('latest', page, extraArgs)
+  }
+
+  async fetchFeed(feedId: string, page: number, extraArgs: any = {}): Promise<MangaPage> {
+    if (feedId === 'popular') return this.fetchPopular(page, extraArgs)
+    if (feedId === 'latest') return this.fetchLatest(page, extraArgs)
+    return this.executeFeed(feedId, page, extraArgs)
   }
 
   async searchManga(query: string, page: number, extraArgs: any = {}): Promise<MangaPage> {
