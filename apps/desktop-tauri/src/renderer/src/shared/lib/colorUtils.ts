@@ -178,8 +178,9 @@ export const CUSTOM_THEME_CSS_VARS = [
 export function applyCustomThemeVariables(config: CustomThemeConfig = DEFAULT_CUSTOM_THEME): void {
   if (typeof document === 'undefined') return
 
-  const accentHsl = hexToHsl(config.accent || '#01825B')
+  const accentHsl = hexToHsl(config.accent || '#E11D48')
   const bgHsl = hexToHsl(config.background || '#09090B')
+  const surfaceHsl = config.surface ? hexToHsl(config.surface) : null
   const fgHsl = hexToHsl(config.foreground || '#F8FAFC')
   const isDark = isDarkColor(config.background || '#09090B')
 
@@ -200,7 +201,7 @@ export function applyCustomThemeVariables(config: CustomThemeConfig = DEFAULT_CU
   })
   docEl.classList.add('theme-custom')
 
-  const primaryFg = isDarkColor(config.accent || '#01825B') ? '0 0% 100%' : '0 0% 5%'
+  const primaryFg = isDarkColor(config.accent || '#E11D48') ? '0 0% 100%' : '0 0% 6%'
 
   // Core variables
   docEl.style.setProperty('--background', `${bgHsl.h} ${bgHsl.s}% ${bgHsl.l}%`)
@@ -210,32 +211,38 @@ export function applyCustomThemeVariables(config: CustomThemeConfig = DEFAULT_CU
   docEl.style.setProperty('--ring', `${accentHsl.h} ${accentHsl.s}% ${accentHsl.l}%`)
 
   if (isDark) {
-    const cardL = Math.min(95, bgHsl.l + 4)
-    const popoverL = Math.min(95, bgHsl.l + 6)
-    const secondaryL = Math.min(95, bgHsl.l + 9)
-    const borderL = Math.min(95, bgHsl.l + 12)
+    const cardH = surfaceHsl ? surfaceHsl.h : bgHsl.h
+    const cardS = surfaceHsl ? surfaceHsl.s : bgHsl.s
+    const cardL = surfaceHsl ? surfaceHsl.l : Math.min(95, bgHsl.l + 4)
+    const popoverL = Math.min(95, cardL + 2)
+    const secondaryL = Math.min(95, cardL + 5)
+    const borderL = Math.min(95, cardL + 8)
 
-    docEl.style.setProperty('--card', `${bgHsl.h} ${bgHsl.s}% ${cardL}%`)
+    docEl.style.setProperty('--card', `${cardH} ${cardS}% ${cardL}%`)
     docEl.style.setProperty('--card-foreground', `${fgHsl.h} ${fgHsl.s}% ${fgHsl.l}%`)
-    docEl.style.setProperty('--popover', `${bgHsl.h} ${bgHsl.s}% ${popoverL}%`)
+    docEl.style.setProperty('--popover', `${cardH} ${cardS}% ${popoverL}%`)
     docEl.style.setProperty('--popover-foreground', `${fgHsl.h} ${fgHsl.s}% ${fgHsl.l}%`)
-    docEl.style.setProperty('--secondary', `${bgHsl.h} ${Math.max(0, bgHsl.s - 5)}% ${secondaryL}%`)
+    docEl.style.setProperty('--secondary', `${cardH} ${Math.max(0, cardS - 5)}% ${secondaryL}%`)
     docEl.style.setProperty('--secondary-foreground', `${fgHsl.h} ${fgHsl.s}% ${fgHsl.l}%`)
-    docEl.style.setProperty('--muted', `${bgHsl.h} ${Math.max(0, bgHsl.s - 5)}% ${cardL}%`)
+    docEl.style.setProperty('--muted', `${cardH} ${Math.max(0, cardS - 5)}% ${cardL}%`)
     docEl.style.setProperty('--muted-foreground', `${fgHsl.h} ${Math.max(0, fgHsl.s - 15)}% ${Math.max(40, fgHsl.l - 30)}%`)
-    docEl.style.setProperty('--border', `${bgHsl.h} ${Math.max(0, bgHsl.s - 5)}% ${borderL}%`)
-    docEl.style.setProperty('--input', `${bgHsl.h} ${Math.max(0, bgHsl.s - 5)}% ${borderL}%`)
+    docEl.style.setProperty('--border', `${cardH} ${Math.max(0, cardS - 5)}% ${borderL}%`)
+    docEl.style.setProperty('--input', `${cardH} ${Math.max(0, cardS - 5)}% ${borderL}%`)
     docEl.style.setProperty('--accent', `${accentHsl.h} ${accentHsl.s}% ${secondaryL}%`)
     docEl.style.setProperty('--accent-foreground', `${fgHsl.h} ${fgHsl.s}% ${fgHsl.l}%`)
   } else {
-    const cardL = Math.max(5, Math.min(100, bgHsl.l > 90 ? bgHsl.l - 2 : bgHsl.l + 4))
-    const popoverL = bgHsl.l
+    const cardH = surfaceHsl ? surfaceHsl.h : bgHsl.h
+    const cardS = surfaceHsl ? surfaceHsl.s : bgHsl.s
+    const cardL = surfaceHsl
+      ? surfaceHsl.l
+      : Math.max(5, Math.min(100, bgHsl.l > 90 ? bgHsl.l - 2 : bgHsl.l + 4))
+    const popoverL = cardL
     const secondaryL = Math.max(5, bgHsl.l - 6)
     const borderL = Math.max(5, bgHsl.l - 12)
 
-    docEl.style.setProperty('--card', `${bgHsl.h} ${bgHsl.s}% ${cardL}%`)
+    docEl.style.setProperty('--card', `${cardH} ${cardS}% ${cardL}%`)
     docEl.style.setProperty('--card-foreground', `${fgHsl.h} ${fgHsl.s}% ${fgHsl.l}%`)
-    docEl.style.setProperty('--popover', `${bgHsl.h} ${bgHsl.s}% ${popoverL}%`)
+    docEl.style.setProperty('--popover', `${cardH} ${cardS}% ${popoverL}%`)
     docEl.style.setProperty('--popover-foreground', `${fgHsl.h} ${fgHsl.s}% ${fgHsl.l}%`)
     docEl.style.setProperty('--secondary', `${bgHsl.h} ${Math.max(0, bgHsl.s - 5)}% ${secondaryL}%`)
     docEl.style.setProperty('--secondary-foreground', `${fgHsl.h} ${fgHsl.s}% ${fgHsl.l}%`)
