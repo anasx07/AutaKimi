@@ -141,8 +141,18 @@ export function initTauriBridgeIfNeeded(): boolean {
       addExtension: (data) => tauriCall<void>('db_add_extension', { ext: data }),
       removeExtension: (pkg: string) => tauriCall<void>('db_remove_extension', { pkg }),
       getLibrary: (args) => tauriCall<Manga[]>('db_get_library', { args: args ?? {} }),
-      toggleLibrary: (manga: Manga) =>
-        tauriCall<{ added: boolean }>('db_toggle_library', { entry: manga }),
+      toggleLibrary: (manga: Manga) => {
+        const raw = manga as unknown as Record<string, unknown>
+        const resolvedType =
+          (typeof raw.mediaType === 'string' && raw.mediaType) ||
+          (typeof raw.type === 'string' && raw.type) ||
+          'manga'
+        const { mediaType: _ignored, ...rest } = raw
+        void _ignored
+        return tauriCall<{ added: boolean }>('db_toggle_library', {
+          entry: { ...rest, type: resolvedType }
+        })
+      },
       clearLibrary: (type) => tauriCall<void>('db_clear_library', { mediaType: type ?? null }),
       getSetting: (key: string) => tauriCall<string | null>('db_get_setting', { key }),
       getSettings: () => tauriCall<Record<string, string>>('db_get_settings'),
