@@ -1,6 +1,6 @@
 {
   "name": "@autakimi/desktop-tauri",
-  "version": "3.0.0-alpha.1",
+  "version": "3.0.0-beta.1",
   "private": true,
   "description": "AutaKimi v3 Desktop Shell powered by Tauri v2 + shared Rust autakimi-core",
   "scripts": {
