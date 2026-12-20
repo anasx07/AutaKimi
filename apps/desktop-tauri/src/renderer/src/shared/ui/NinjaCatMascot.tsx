@@ -40,13 +40,13 @@ export function NinjaCatMascot({
   const uid = useId().replace(/:/g, '_')
   const clipId = `ncs_clip_${uid}`
 
-  // Headband ribbon tail adapts cleanly to mood
+  // Headband ribbon tail exits cleanly from behind the right head contour (x ≈ 172)
   const tailPath =
     mood === 'angry'
-      ? 'M164 82 L198 64 L187 80 L202 88 L164 93'
+      ? 'M170 84 L204 66 L193 82 L208 90 L170 95 Z'
       : mood === 'crying' || mood === 'sleeping' || mood === 'offline'
-        ? 'M165 88 L194 102 L182 106 L190 118 L163 99'
-        : 'M165 84 L196 74 L186 86 L197 95 L164 94'
+        ? 'M170 86 L200 100 L188 104 L196 116 L169 97 Z'
+        : 'M170 85 L202 75 L192 87 L203 96 L170 95 Z'
 
   return (
     <div
@@ -128,6 +128,9 @@ export function NinjaCatMascot({
           strokeLinecap="round"
           strokeLinejoin="round"
         />
+
+        {/* Opaque background mask inside head so ribbon tail & orbit never bleed through */}
+        <path d={HEAD_PATH} fill="hsl(var(--background))" />
 
         {/* Inner ear subtle stroke accents */}
         <path
@@ -295,17 +298,17 @@ export function NinjaCatMascot({
             />
             <circle cx="94.5" cy="117" r="2" fill="currentColor" fillOpacity="0.85" />
             <circle cx="140.5" cy="117" r="2" fill="currentColor" fillOpacity="0.85" />
-            {/* Falling stroked teardrops */}
+            {/* Glistening stroked teardrops positioned cleanly below eyes */}
             <path
-              d="M91 132 C91 132 87 139 87 142 A4 4 0 0 0 95 142 C95 139 91 132 91 132 Z"
-              className="fill-primary/30 stroke-primary animate-bounce"
+              d="M91 131 C91 131 87 138 87 141 A4 4 0 0 0 95 141 C95 138 91 131 91 131 Z"
+              className="fill-primary/30 stroke-primary animate-pulse"
               strokeWidth="1.8"
             />
             <path
-              d="M149 132 C149 132 145 139 145 142 A4 4 0 0 0 153 142 C153 139 149 132 149 132 Z"
-              className="fill-primary/30 stroke-primary animate-bounce"
+              d="M149 131 C149 131 145 138 145 141 A4 4 0 0 0 153 141 C153 138 149 131 149 131 Z"
+              className="fill-primary/30 stroke-primary animate-pulse"
               strokeWidth="1.8"
-              style={{ animationDelay: '220ms' }}
+              style={{ animationDelay: '300ms' }}
             />
             {/* Little wobbly frown */}
             <path
@@ -343,18 +346,18 @@ export function NinjaCatMascot({
               strokeWidth="2"
               strokeLinecap="round"
             />
-            {/* Crisp visible floating Z z z in primary accent */}
+            {/* Crisp visible floating Z z z in primary accent (clear of right ear) */}
             <g
               className="fill-primary"
               fontFamily="ui-sans-serif, system-ui, sans-serif"
               fontWeight="700"
             >
-              <text x="166" y="60" fontSize="12" opacity="0.65" className="animate-pulse">
+              <text x="176" y="56" fontSize="12" opacity="0.65" className="animate-pulse">
                 z
               </text>
               <text
-                x="178"
-                y="45"
+                x="188"
+                y="42"
                 fontSize="16"
                 opacity="0.82"
                 className="animate-pulse"
@@ -363,8 +366,8 @@ export function NinjaCatMascot({
                 Z
               </text>
               <text
-                x="194"
-                y="29"
+                x="202"
+                y="26"
                 fontSize="20"
                 opacity="0.95"
                 className="animate-pulse"
