@@ -91,6 +91,79 @@ const BRAND_COLORS = [
   { name: "Obsidian Canvas", role: "Dark Surface", hex: "#09090B" },
 ];
 
+const MARK_HEAD_PATH =
+  "M10.2 19.6C5.4 19.6 3 16.8 3 12.2c0-2.6.4-5.4 1-7.3.25-.8 1.1-1 1.75-.5L7.8 6.3c1.5-.35 3.3-.35 4.8 0l2.05-1.9c.65-.5 1.5-.3 1.75.5.6 1.9 1 4.7 1 7.3 0 4.6-2.4 7.4-7.2 7.4Z";
+
+const MARK_BAND_PATH =
+  "M3.15 9.5Q10.2 8.7 17.25 9.5L21.5 8.1L19.8 10.6L21.5 13L17.38 11.7Q10.2 10.9 3.02 11.7Z";
+
+const MONOCHROME_MARKS = [
+  {
+    id: "outline" as const,
+    name: "Shinobi Solid-Band Mark",
+    badge: "24×24 · Outline + Solid Band",
+    filename: "shinobi-cat-mark-outline.svg",
+    href: "/AutaKimi/images/brand/shinobi-cat-mark-outline.svg",
+    description:
+      "High-contrast vector outline with a filled shinobi headband and swallowtail ribbon — ideal for buttons, navbars, and Lucide-style UI icons.",
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="${MARK_HEAD_PATH}" /><path d="${MARK_BAND_PATH}" fill="currentColor" stroke="none" /></svg>`,
+  },
+  {
+    id: "glyph" as const,
+    name: "Shinobi Brand Glyph",
+    badge: "24×24 · Negative-Space Solid",
+    filename: "shinobi-cat-mark-glyph.svg",
+    href: "/AutaKimi/images/brand/shinobi-cat-mark-glyph.svg",
+    description:
+      "Single-color solid silhouette with a negative-space headband cutout — built for maximum legibility in favicons, badges, and GitHub-style brand marks.",
+    svg: `<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="currentColor"><path fill-rule="evenodd" clip-rule="evenodd" d="${MARK_HEAD_PATH} M3.1 9.45Q10.2 8.65 17.3 9.45L17.4 11.75Q10.2 10.95 3.0 11.75Z" /><path d="M17.25 9.45L21.6 8.05L19.85 10.6L21.6 13.05L17.35 11.7Z" /></svg>`,
+  },
+];
+
+function ShinobiMarkSvg({
+  variant,
+  size = 24,
+}: {
+  variant: "outline" | "glyph";
+  size?: number;
+}) {
+  if (variant === "outline") {
+    return (
+      <svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.85"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        aria-hidden="true"
+      >
+        <path d={MARK_HEAD_PATH} />
+        <path d={MARK_BAND_PATH} fill="currentColor" stroke="none" />
+      </svg>
+    );
+  }
+
+  return (
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 24 24"
+      fill="currentColor"
+      aria-hidden="true"
+    >
+      <path
+        fillRule="evenodd"
+        clipRule="evenodd"
+        d={`${MARK_HEAD_PATH} M3.1 9.45Q10.2 8.65 17.3 9.45L17.4 11.75Q10.2 10.95 3.0 11.75Z`}
+      />
+      <path d="M17.25 9.45L21.6 8.05L19.85 10.6L21.6 13.05L17.35 11.7Z" />
+    </svg>
+  );
+}
+
 function getTailPath(mood: MascotMood): string {
   if (mood === "angry") return "M170 84 L204 66 L193 82 L208 90 L170 95 Z";
   if (mood === "crying" || mood === "sleeping" || mood === "offline") {
@@ -607,6 +680,13 @@ function NinjaCatPreview({
 export default function BrandArtPage() {
   const [accent, setAccent] = useState(ACCENT_PRESETS[0].hex);
   const [copiedHex, setCopiedHex] = useState<string | null>(null);
+  const [copiedMark, setCopiedMark] = useState<string | null>(null);
+
+  const handleCopyMark = (id: string, svg: string) => {
+    navigator.clipboard?.writeText(svg);
+    setCopiedMark(id);
+    setTimeout(() => setCopiedMark(null), 1600);
+  };
 
   const handleDownloadSvg = (mood: MascotMood) => {
     const svg = buildStandaloneSvg(mood, accent);
@@ -702,6 +782,106 @@ export default function BrandArtPage() {
                 </div>
               </div>
             ))}
+          </div>
+        </section>
+
+        {/* Monochrome Brand Marks */}
+        <section className="space-y-6">
+          <div className="border-b border-white/[0.08] pb-4 flex flex-col sm:flex-row sm:items-end justify-between gap-2">
+            <div>
+              <h2 className="text-xl font-semibold text-white">
+                Monochrome Brand Marks
+              </h2>
+              <p className="text-sm text-zinc-400">
+                Minimal 24×24 vector marks engineered for navbars, badges, favicons, and monochrome surfaces.
+              </p>
+            </div>
+            <span className="text-xs font-mono text-zinc-500">
+              currentColor · SVG
+            </span>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {MONOCHROME_MARKS.map((mark) => {
+              const isCopied = copiedMark === mark.id;
+              return (
+                <div
+                  key={mark.id}
+                  className="rounded-2xl border border-white/[0.08] bg-[#111114] p-6 flex flex-col justify-between gap-5 hover:border-white/[0.16] transition-colors"
+                >
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="h-32 rounded-xl border border-white/[0.08] bg-[#09090b] text-white flex flex-col items-center justify-center gap-2">
+                      <ShinobiMarkSvg variant={mark.id} size={56} />
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-500">
+                        Dark
+                      </span>
+                    </div>
+                    <div className="h-32 rounded-xl border border-zinc-200 bg-[#fafafa] text-[#09090b] flex flex-col items-center justify-center gap-2">
+                      <ShinobiMarkSvg variant={mark.id} size={56} />
+                      <span className="text-[10px] font-mono uppercase tracking-wider text-zinc-400">
+                        Light
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="text-base font-semibold text-white">
+                          {mark.name}
+                        </h3>
+                        <p className="text-xs font-mono text-zinc-500">
+                          {mark.badge}
+                        </p>
+                      </div>
+                      <div className="flex items-center gap-2.5 text-zinc-300 bg-white/[0.03] border border-white/[0.06] rounded-lg px-2.5 py-1.5">
+                        <span title="16px" className="inline-flex">
+                          <ShinobiMarkSvg variant={mark.id} size={16} />
+                        </span>
+                        <span title="20px" className="inline-flex">
+                          <ShinobiMarkSvg variant={mark.id} size={20} />
+                        </span>
+                        <span title="24px" className="inline-flex">
+                          <ShinobiMarkSvg variant={mark.id} size={24} />
+                        </span>
+                      </div>
+                    </div>
+
+                    <p className="text-xs text-zinc-400 leading-relaxed">
+                      {mark.description}
+                    </p>
+
+                    <div className="flex items-center gap-2 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => handleCopyMark(mark.id, mark.svg)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.09] text-xs font-medium text-zinc-200 transition-colors cursor-pointer"
+                      >
+                        {isCopied ? (
+                          <>
+                            <Check className="w-3.5 h-3.5 text-emerald-400" />
+                            <span>Copied SVG</span>
+                          </>
+                        ) : (
+                          <>
+                            <Copy className="w-3.5 h-3.5" />
+                            <span>Copy SVG</span>
+                          </>
+                        )}
+                      </button>
+                      <a
+                        href={mark.href}
+                        download={mark.filename}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-white/[0.08] bg-white/[0.04] hover:bg-white/[0.09] text-xs font-medium text-zinc-200 transition-colors"
+                      >
+                        <Download className="w-3.5 h-3.5" />
+                        <span>Download SVG</span>
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </section>
 
