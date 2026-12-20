@@ -21,11 +21,11 @@ export function Skeleton({ className, variant = 'rectangular' }: SkeletonProps) 
 
 export function MediaCardSkeleton() {
   return (
-    <div className="space-y-3">
-      <Skeleton className="aspect-[3/4.5] w-full rounded-xl" />
-      <div className="space-y-2 px-1">
-        <Skeleton variant="text" className="w-5/6 h-3" />
-        <Skeleton variant="text" className="w-2/5 h-2 opacity-50" />
+    <div className="relative aspect-[2/3] w-full rounded-2xl overflow-hidden border border-border/60 bg-card/60">
+      <Skeleton className="absolute inset-0 w-full h-full rounded-none" />
+      <div className="absolute inset-x-0 bottom-0 p-3 space-y-2 bg-gradient-to-t from-black/70 via-black/30 to-transparent">
+        <Skeleton variant="text" className="w-4/5 h-3 bg-white/15" />
+        <Skeleton variant="text" className="w-2/5 h-2 bg-white/10" />
       </div>
     </div>
   )
