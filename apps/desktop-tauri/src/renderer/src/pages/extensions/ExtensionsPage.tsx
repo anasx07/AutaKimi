@@ -312,6 +312,7 @@ export default function ExtensionsPage({
   }, [catalog, filterType])
 
   const ExtensionCard = ({ ext }: { ext: ExtensionMetadata }): React.JSX.Element => {
+    const [imgFailed, setImgFailed] = useState(false)
     if (!ext) return <div />
     const installedMatch = findInstalledMatch(ext, installedExtensions || [])
     const isInstalled = !!installedMatch
@@ -356,16 +357,18 @@ export default function ExtensionsPage({
           <div className="p-4 flex gap-3.5 items-start">
             <div className="relative shrink-0">
               <div className="w-12 h-12 rounded-xl bg-secondary/50 border border-border overflow-hidden flex items-center justify-center p-1.5">
-                <img
-                  src={iconUrl}
-                  alt={ext.name}
-                  className="w-full h-full object-contain"
-                  onError={(e) => {
-                    const target = e.target as HTMLImageElement
-                    target.src = ''
-                    target.className = 'hidden'
-                  }}
-                />
+                {imgFailed ? (
+                  <span className="text-xs font-bold uppercase tracking-wider text-muted-foreground select-none">
+                    {(ext.name || '?').slice(0, 2)}
+                  </span>
+                ) : (
+                  <img
+                    src={iconUrl}
+                    alt={ext.name}
+                    className="w-full h-full object-contain"
+                    onError={() => setImgFailed(true)}
+                  />
+                )}
               </div>
               {isInstalled && (
                 <div className="absolute -bottom-1 -right-1 bg-emerald-500 text-white rounded-full p-0.5 border-2 border-card">
@@ -422,7 +425,7 @@ export default function ExtensionsPage({
                     )}
                   </div>
                 </div>
-                {ext.nsfw && (
+                {Boolean(ext.nsfw) && (
                   <Badge
                     variant="outline"
                     className="bg-destructive/10 text-destructive border-destructive/20 text-[8px] h-4 px-1 uppercase font-black shrink-0"
@@ -639,10 +642,16 @@ export default function ExtensionsPage({
         </motion.div>
       )}
 
-      {activeSubTab === 'updates' && (updates || []).length > 0 && (
+      {activeSubTab === 'updates' && updatesCount > 0 && (
         <Button
           size="sm"
-          onClick={() => bulkUpdateMutation.mutate(updates)}
+          onClick={() =>
+            bulkUpdateMutation.mutate(
+              (updates || []).filter(
+                (u) => ((u as { type?: string })?.type || 'manga') === filterType
+              )
+            )
+          }
           disabled={bulkUpdateMutation.isPending}
           className="w-full h-11 rounded-xl bg-primary shadow-lg shadow-primary/20 text-[10px] font-black uppercase tracking-widest gap-2"
         >
