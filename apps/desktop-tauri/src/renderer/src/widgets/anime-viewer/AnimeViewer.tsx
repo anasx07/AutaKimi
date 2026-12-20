@@ -1841,8 +1841,9 @@ export default function AnimeViewer({
               ref={canvasARef}
               width={16}
               height={9}
+              style={{ transitionDuration: '1500ms' }}
               className={cn(
-                'absolute inset-0 w-full h-full object-cover rounded-3xl transition-opacity duration-[1500ms] ease-in-out',
+                'absolute inset-0 w-full h-full object-cover rounded-3xl transition-opacity ease-in-out',
                 hasVideoFrame && activeBuffer === 'A' ? 'opacity-100' : 'opacity-0'
               )}
             />
@@ -1850,8 +1851,9 @@ export default function AnimeViewer({
               ref={canvasBRef}
               width={16}
               height={9}
+              style={{ transitionDuration: '1500ms' }}
               className={cn(
-                'absolute inset-0 w-full h-full object-cover rounded-3xl transition-opacity duration-[1500ms] ease-in-out',
+                'absolute inset-0 w-full h-full object-cover rounded-3xl transition-opacity ease-in-out',
                 hasVideoFrame && activeBuffer === 'B' ? 'opacity-100' : 'opacity-0'
               )}
             />
