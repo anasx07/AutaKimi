@@ -24,8 +24,10 @@ export function useExtensionsCatalog(lang?: string) {
       setGeneratedSources(list)
       return list
     },
-    staleTime: 1000 * 60 * 15, // 15 minutes cache
-    gcTime: 1000 * 60 * 60 // 1 hour memory
+    staleTime: Infinity, // Only check on app launch or explicit Check for Updates
+    gcTime: Infinity,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false
   })
 }
 

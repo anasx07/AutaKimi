@@ -81,6 +81,23 @@ export default function ExtensionsPage({
   } = useSettingsStore()
   const [isLangModalOpen, setIsLangModalOpen] = useState(false)
   const [searchQuery, setSearchQuery] = useState('')
+  const [isCheckingUpdates, setIsCheckingUpdates] = useState(false)
+  const [updateCheckMessage, setUpdateCheckMessage] = useState<string | null>(null)
+
+  const handleCheckForUpdates = async (): Promise<void> => {
+    if (isCheckingUpdates) return
+    setIsCheckingUpdates(true)
+    setUpdateCheckMessage(null)
+    try {
+      try {
+        await DataService.sources.refreshAll()
+      } catch {}
+      await refreshCatalog()
+      setUpdateCheckMessage('Catalog refreshed just now.')
+    } finally {
+      setIsCheckingUpdates(false)
+    }
+  }
 
   const toggleLang = (lang: string): void => {
     if (lang === 'all') {
@@ -659,26 +676,45 @@ export default function ExtensionsPage({
         </motion.div>
       )}
 
-      {activeSubTab === 'updates' && updatesCount > 0 && (
-        <Button
-          size="sm"
-          onClick={() =>
-            bulkUpdateMutation.mutate(
-              (updates || []).filter(
-                (u) => ((u as { type?: string })?.type || 'manga') === filterType
-              )
-            )
-          }
-          disabled={bulkUpdateMutation.isPending}
-          className="w-full h-11 rounded-xl bg-primary shadow-lg shadow-primary/20 text-[10px] font-black uppercase tracking-widest gap-2"
-        >
-          {bulkUpdateMutation.isPending ? (
-            <Loader2 className="w-4 h-4 animate-spin" />
-          ) : (
-            <RefreshCw className="w-4 h-4" />
+      {activeSubTab === 'updates' && (
+        <div className="flex flex-col sm:flex-row gap-2.5">
+          {updatesCount > 0 && (
+            <Button
+              size="sm"
+              onClick={() =>
+                bulkUpdateMutation.mutate(
+                  (updates || []).filter(
+                    (u) => ((u as { type?: string })?.type || 'manga') === filterType
+                  )
+                )
+              }
+              disabled={bulkUpdateMutation.isPending}
+              className="flex-1 h-11 rounded-xl bg-primary shadow-lg shadow-primary/20 text-[10px] font-black uppercase tracking-widest gap-2"
+            >
+              {bulkUpdateMutation.isPending ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <RefreshCw className="w-4 h-4" />
+              )}
+              Update All {updatesCount} extensions
+            </Button>
           )}
-          Update All {updatesCount} extensions
-        </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={() => void handleCheckForUpdates()}
+            disabled={isCheckingUpdates || isRefetching}
+            className={cn(
+              'h-11 rounded-xl text-[10px] font-black uppercase tracking-widest gap-2 border-border bg-card/50 hover:bg-secondary/60',
+              updatesCount === 0 && 'w-full'
+            )}
+          >
+            <RefreshCw
+              className={cn('w-4 h-4', (isCheckingUpdates || isRefetching) && 'animate-spin')}
+            />
+            {isCheckingUpdates || isRefetching ? 'Checking for updates...' : 'Check for Updates'}
+          </Button>
+        </div>
       )}
     </div>
   )
@@ -725,6 +761,30 @@ export default function ExtensionsPage({
             >
               <Globe className="h-4 w-4" />
               Configure Repositories
+            </Button>
+          </div>
+        ) : activeSubTab === 'updates' && !searchQuery ? (
+          <div className="flex flex-col items-center justify-center py-20 text-center space-y-4">
+            <div className="w-20 h-20 rounded-3xl bg-emerald-500/10 flex items-center justify-center ring-2 ring-emerald-500/20">
+              <Check className="h-10 w-10 text-emerald-500" />
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-xl font-bold tracking-tight">All Extensions Are Up To Date</h3>
+              <p className="text-sm text-muted-foreground max-w-xs">
+                {updateCheckMessage ||
+                  'Updates are checked automatically on launch. Click below to check again anytime.'}
+              </p>
+            </div>
+            <Button
+              variant="outline"
+              className="rounded-xl px-6 gap-2"
+              disabled={isCheckingUpdates || isRefetching}
+              onClick={() => void handleCheckForUpdates()}
+            >
+              <RefreshCw
+                className={cn('h-4 w-4', (isCheckingUpdates || isRefetching) && 'animate-spin')}
+              />
+              {isCheckingUpdates || isRefetching ? 'Checking...' : 'Check for Updates'}
             </Button>
           </div>
         ) : (
