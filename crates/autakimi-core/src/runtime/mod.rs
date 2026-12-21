@@ -679,7 +679,8 @@ pub async fn execute_extension_js(
             }
             attempt.follow()
         }))
-        .timeout(Duration::from_secs(20))
+        .connect_timeout(Duration::from_secs(6))
+        .timeout(Duration::from_secs(10))
         .build()
         .map_err(|e| CoreError::InvalidInput(format!("Failed creating sandbox HTTP client: {e}")))?;
 
@@ -801,6 +802,8 @@ pub async fn execute_extension_js(
                                 Ok(resp) => {
                                     let status = resp.status().as_u16();
                                     let final_url = resp.url().to_string();
+                                    #[cfg(debug_assertions)]
+                                    eprintln!("[sandbox-fetch] {status} {final_url}");
                                     let mut resp_headers = HashMap::new();
                                     for (k, v) in resp.headers() {
                                         if let Ok(s) = v.to_str() {
@@ -818,7 +821,11 @@ pub async fn execute_extension_js(
                                     })
                                     .to_string()
                                 }
-                                Err(e) => json!({ "error": e.to_string() }).to_string(),
+                                Err(e) => {
+                                    #[cfg(debug_assertions)]
+                                    eprintln!("[sandbox-fetch] ERR {url}: {e}");
+                                    json!({ "error": e.to_string() }).to_string()
+                                }
                             }
                         },
                     )
