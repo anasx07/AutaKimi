@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { DataService } from '@renderer/shared/api'
+import { extensionKeys } from '@renderer/entities/extension/api/useExtensionQueries'
 import {
   useExtensionStore,
   useLibraryStore,
@@ -15,7 +17,10 @@ interface StoreInitializerProps {
   children: React.ReactNode
 }
 
+let hasCheckedExtensionUpdatesOnLaunch = false
+
 export const StoreInitializer: React.FC<StoreInitializerProps> = ({ children }) => {
+  const queryClient = useQueryClient()
   const [isReady, setIsReady] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -89,6 +94,17 @@ export const StoreInitializer: React.FC<StoreInitializerProps> = ({ children }) 
 
         console.timeEnd('[StoreInitializer] Total Boot Time')
         setIsReady(true)
+
+        // 7. Single silent extension update check per app launch
+        if (!hasCheckedExtensionUpdatesOnLaunch) {
+          hasCheckedExtensionUpdatesOnLaunch = true
+          void (async () => {
+            try {
+              await DataService.sources.refreshAll()
+            } catch {}
+            await queryClient.invalidateQueries({ queryKey: extensionKeys.catalog() })
+          })()
+        }
       } catch (err: any) {
         console.error('[StoreInitializer] Critical Failure:', err)
         setError(err.message || 'A catastrophic error occurred during initialization.')
@@ -96,7 +112,7 @@ export const StoreInitializer: React.FC<StoreInitializerProps> = ({ children }) 
     }
 
     init()
-  }, [])
+  }, [queryClient])
 
   if (error) {
     return (
