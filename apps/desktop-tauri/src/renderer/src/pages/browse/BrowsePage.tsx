@@ -1,8 +1,8 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useCallback, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { DataService } from '@renderer/shared/api'
 import { Search, BookOpen, Play, Loader2, LayoutGrid, List, X, Filter } from 'lucide-react'
-import { useLibraryStore, useExtensionStore, useUIStore } from '@renderer/shared/model'
+import { useLibraryStore, useExtensionStore, useUIStore, useSettingsStore } from '@renderer/shared/model'
 import { useMediaPagination } from '@renderer/entities/media/model/useMediaPagination'
 import { useExtensionMetadata } from '@renderer/entities/extension/model/useExtensionMetadata'
 import { SourceRegistry } from '@renderer/shared/api/sources/SourceRegistry'
@@ -187,6 +187,51 @@ export default function BrowsePage(): React.JSX.Element {
     ]
   }, [feedTabs, feedLabels])
 
+  const handleOpenCfBypass = useCallback(async (): Promise<void> => {
+    if (!metadata?.baseUrl) return
+    try {
+      await DataService.cfBypass(metadata.baseUrl, false)
+    } catch {}
+  }, [metadata?.baseUrl])
+
+  // Auto-open Cloudflare WebView (Mihon/Tachiyomi style) once per source error when enabled
+  const autoCfPromptedRef = useRef<string>('')
+  useEffect(() => {
+    const cfEnabled = useSettingsStore.getState().bypassCloudflare
+    const errText = error || paginationError || ''
+    const isCfError =
+      errText.includes('403') ||
+      errText.toLowerCase().includes('cloudflare') ||
+      errText.toLowerCase().includes('forbidden')
+    if (!cfEnabled || !isCfError || !metadata?.baseUrl || !activeExtension) return
+    const key = `${activeExtension}:${metadata.baseUrl}`
+    if (autoCfPromptedRef.current === key) return
+    autoCfPromptedRef.current = key
+    void handleOpenCfBypass()
+  }, [error, paginationError, metadata?.baseUrl, activeExtension, handleOpenCfBypass])
+
+  // Automatically retry when user solves Cloudflare challenge in the WebView
+  useEffect(() => {
+    const unsubscribe = window.api?.onCfStatus?.(
+      (detail: { status?: string; host?: string; domain?: string }) => {
+        if (detail?.status !== 'solved' || !metadata?.baseUrl) return
+        try {
+          const currentHost = new URL(metadata.baseUrl).hostname.toLowerCase()
+          const solvedDomain = (detail.domain || detail.host || '').toLowerCase()
+          if (
+            solvedDomain &&
+            (currentHost === solvedDomain || currentHost.endsWith(`.${solvedDomain}`))
+          ) {
+            void refresh()
+          }
+        } catch {}
+      }
+    )
+    return () => {
+      if (typeof unsubscribe === 'function') unsubscribe()
+    }
+  }, [metadata?.baseUrl, refresh])
+
   return (
     <MobilePage
       title={metadata?.name || 'Browse Source'}
@@ -314,9 +359,7 @@ export default function BrowsePage(): React.JSX.Element {
               }
               message={error}
               onRetry={refresh}
-              onWebView={() =>
-                metadata?.baseUrl && DataService.openInternalBrowser(metadata.baseUrl)
-              }
+              onWebView={() => void handleOpenCfBypass()}
               onReport={() =>
                 DataService.openExternal('https://github.com/anasx07/AutaKimi/issues/new')
               }
@@ -449,9 +492,7 @@ export default function BrowsePage(): React.JSX.Element {
                     title="Pagination Failed"
                     message={paginationError}
                     onRetry={retryPagination}
-                    onWebView={() =>
-                      metadata?.baseUrl && DataService.openInternalBrowser(metadata.baseUrl)
-                    }
+                    onWebView={() => void handleOpenCfBypass()}
                     onReport={() =>
                       DataService.openExternal('https://github.com/anasx07/AutaKimi/issues')
                     }
