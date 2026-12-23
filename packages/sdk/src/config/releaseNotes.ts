@@ -54,6 +54,54 @@ export interface ResolveWhatsNewOptions {
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    version: '3.0.0-beta.2',
+    date: '2026-12-23',
+    summary:
+      'Signed in-app auto-updater, local HLS/MP4 stream proxy, dynamic extension feed tabs, auto Cloudflare WebView bypass, and major UI polish.',
+    bannerUrl: 'https://anasx07.github.io/AutaKimi/images/winter-v3-banner.jpg',
+    shared: [
+      {
+        kind: 'fix',
+        title: 'Extension Version Self-Healing',
+        description:
+          'Removed the legacy 1.0.0 version fallback and added automatic DB self-healing from installed JS bundles so 0.0.x extensions always receive updates.'
+      }
+    ],
+    desktop: [
+      {
+        kind: 'feature',
+        title: 'Signed In-App Auto-Updater',
+        description:
+          'One-click download and install via tauri-plugin-updater with SemVer-aware prerelease ordering and automatic legacy Electron v1/v2 cleanup.'
+      },
+      {
+        kind: 'feature',
+        title: 'Automatic Cloudflare Cookie Reuse & WebView Popup',
+        description:
+          'Opens the Cloudflare verification WebView automatically on 403 challenges (Mihon/Tachiyomi style), persists cf_clearance cookies for QuickJS fetches, and auto-retries once solved.'
+      },
+      {
+        kind: 'feature',
+        title: 'Dynamic Extension Feed Tabs',
+        description:
+          'Extensions can now expose custom feed tabs such as Popular, Trending, Latest, and New directly inside Browse.'
+      },
+      {
+        kind: 'fix',
+        title: 'Local Video Stream Proxy with HLS Rewriting',
+        description:
+          'Routes direct HLS and MP4 streams through the local Tauri proxy with proper Referer headers and playlist rewriting so providers like Uqload and MP4Upload play reliably.'
+      },
+      {
+        kind: 'improvement',
+        title: 'Browse, Player & Theme Studio Polish',
+        description:
+          'Flattened Browse tabs (Installed | Discover | Updates | Repos), added launch-time update check with Check for Updates button, glassmorphism ServerSelector, crisp Premium Theme fonts, Crimson/Obsidian/Paper defaults, working OS System Sync, and themed uninstall dialog.'
+      }
+    ],
+    mobile: []
+  },
+  {
     version: '3.0.0-beta.1',
     date: '2026-12-20',
     summary:
