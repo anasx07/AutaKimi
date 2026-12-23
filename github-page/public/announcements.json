@@ -1,5 +1,17 @@
 [
   {
+    "id": "desktop-v3-beta2-manual-update",
+    "active": true,
+    "kind": "alert",
+    "badge": "Action Required",
+    "title": "Manual Update Required for v3.0.0-beta.2",
+    "body": "If you are on v3.0.0-beta.1, the \"Restart & Update\" button cannot auto-install yet. Please download and install v3.0.0-beta.2 manually once.\n\nFrom v3.0.0-beta.2 onward, signed in-app auto-updates will work automatically with one click.",
+    "platforms": ["desktop"],
+    "maxVersion": "3.0.0-beta.1",
+    "ctaLabel": "Download v3.0.0-beta.2",
+    "ctaUrl": "https://github.com/anasx07/AutaKimi/releases/tag/v3.0.0-beta.2"
+  },
+  {
     "id": "winter-v3-rust-rewrite",
     "active": true,
     "kind": "feature",
