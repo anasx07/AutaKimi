@@ -21,6 +21,14 @@ export const SynopsisCard = ({
   const titleColor = isAnime ? 'text-primary' : ''
   const textContent = description?.trim() || 'No description available.'
   const canExpand = textContent.length > (inSidebar ? 180 : 160)
+  const genreList: string[] = Array.isArray(genres)
+    ? genres.filter((g): g is string => typeof g === 'string' && g.trim().length > 0)
+    : typeof genres === 'string'
+      ? (genres as string)
+          .split(',')
+          .map((g) => g.trim())
+          .filter(Boolean)
+      : []
 
   return (
     <Card
@@ -62,9 +70,9 @@ export const SynopsisCard = ({
         </p>
       </div>
 
-      {genres && genres.length > 0 && (
+      {genreList.length > 0 && (
         <div className="flex flex-wrap gap-1.5 pt-2 border-t border-border/40 shrink-0">
-          {genres.map((genre) => (
+          {genreList.map((genre) => (
             <Badge
               key={genre}
               variant="secondary"

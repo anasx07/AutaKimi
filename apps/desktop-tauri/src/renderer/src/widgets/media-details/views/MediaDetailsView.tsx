@@ -778,7 +778,7 @@ export function MediaDetailsView({
                             >
                               {normalized.description || 'No description available.'}
                             </p>
-                            {normalized.genres && normalized.genres.length > 0 && (
+                            {Array.isArray(normalized.genres) && normalized.genres.length > 0 && (
                               <div className="flex flex-wrap gap-1 pt-1">
                                 {normalized.genres.map((genre: string) => (
                                   <span
