@@ -27,7 +27,7 @@ export const StoreInitializer: React.FC<StoreInitializerProps> = ({ children }) 
   useEffect(() => {
     const init = async () => {
       try {
-        console.time('[StoreInitializer] Total Boot Time')
+        const bootStart = performance.now()
 
         // 0. Initialize backend (critical for mobile SQLite)
         await DataService.init()
@@ -92,7 +92,9 @@ export const StoreInitializer: React.FC<StoreInitializerProps> = ({ children }) 
           useDownloadStore.getState().hydrateTasks(systemState.activeDownloads as any)
         }
 
-        console.timeEnd('[StoreInitializer] Total Boot Time')
+        if (import.meta.env.DEV) {
+          console.debug(`[StoreInitializer] Total Boot Time: ${(performance.now() - bootStart).toFixed(2)} ms`)
+        }
         setIsReady(true)
 
         // 7. Single silent extension update check per app launch
