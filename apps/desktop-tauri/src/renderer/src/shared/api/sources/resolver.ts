@@ -180,7 +180,7 @@ export const ExtensionResolver = {
           lang: meta?.lang || 'ar',
           icon: meta?.icon || '',
           baseUrl: meta?.baseUrl || (resExt as any)?.baseUrl || '',
-          version: meta?.version || '1.0.0',
+          version: meta?.version || '0.0.0',
           sources: (meta?.baseUrl || (resExt as any)?.baseUrl) ? [{ baseUrl: meta?.baseUrl || (resExt as any)?.baseUrl }] : []
         }
 
