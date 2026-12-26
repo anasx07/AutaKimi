@@ -47,7 +47,6 @@ function App(): React.JSX.Element {
 
   useEffect(() => {
     const unsub = DataService.onCacheInvalidate((data: { group: string; key?: string }) => {
-      console.log('[App] Cache Invalidation Received:', data)
       invalidateGroup(data.group, data.key)
     })
     return () => unsub()
@@ -55,7 +54,6 @@ function App(): React.JSX.Element {
 
   useEffect(() => {
     const handleOnline = () => {
-      console.log('[App] Network reconnected: flushing offline tracker queue...')
       DataService.tracker.processQueue().catch((err) => {
         console.warn('[App] Failed to process tracker queue on reconnect:', err)
       })
