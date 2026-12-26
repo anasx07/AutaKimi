@@ -42,7 +42,10 @@ fn ensure_connected(inner: &mut DiscordRpcState) -> Result<&mut DiscordIpcClient
         inner.connected = true;
         inner.client = Some(client);
     }
-    Ok(inner.client.as_mut().expect("client initialized"))
+    inner
+        .client
+        .as_mut()
+        .ok_or_else(|| "Discord client not initialized".to_string())
 }
 
 pub fn new_discord_state() -> Arc<Mutex<DiscordRpcState>> {
