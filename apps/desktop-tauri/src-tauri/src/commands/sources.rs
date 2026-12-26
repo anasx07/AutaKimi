@@ -670,14 +670,46 @@ pub async fn extension_execute(
         .read()
         .unwrap_or_else(|p| p.into_inner())
         .clone();
+    let cancel_flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    {
+        let mut guard = state
+            .extension_cancel_flags
+            .write()
+            .unwrap_or_else(|p| p.into_inner());
+        guard.push(cancel_flag.clone());
+    }
+
     let options = RuntimeOptions {
         cookies,
+        cancel_flag: Some(cancel_flag.clone()),
         ..RuntimeOptions::default()
     };
 
-    execute_extension_js(code, args.context_args.unwrap_or_else(|| json!({})), options)
+    let result = execute_extension_js(code, args.context_args.unwrap_or_else(|| json!({})), options)
         .await
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string());
+
+    {
+        let mut guard = state
+            .extension_cancel_flags
+            .write()
+            .unwrap_or_else(|p| p.into_inner());
+        guard.retain(|f| !std::sync::Arc::ptr_eq(f, &cancel_flag));
+    }
+
+    result
+}
+
+#[tauri::command]
+pub fn extension_cancel_execution(state: State<'_, AppState>) -> Result<(), String> {
+    let guard = state
+        .extension_cancel_flags
+        .read()
+        .unwrap_or_else(|p| p.into_inner());
+    for flag in guard.iter() {
+        flag.store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+    Ok(())
 }
 
 #[tauri::command]

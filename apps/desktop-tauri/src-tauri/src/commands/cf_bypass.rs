@@ -163,3 +163,23 @@ pub async fn cf_fetch_html(
     }
     resp.text().await.map_err(|e| e.to_string())
 }
+
+/// Clears cached CF cookies from memory, disk, and the `cf-bypass` WebView if open.
+#[tauri::command]
+pub fn cf_clear_cookies(app: AppHandle, state: State<'_, AppState>) -> Result<Value, String> {
+    {
+        let mut guard = state
+            .cf_cookies
+            .write()
+            .unwrap_or_else(|p| p.into_inner());
+        guard.clear();
+    }
+    let path = cf_cookies_path(&state.core.data_dir);
+    if path.exists() {
+        let _ = std::fs::remove_file(path);
+    }
+    if let Some(win) = app.get_webview_window(CF_WINDOW_LABEL) {
+        let _ = win.clear_all_browsing_data();
+    }
+    Ok(json!({ "success": true }))
+}
