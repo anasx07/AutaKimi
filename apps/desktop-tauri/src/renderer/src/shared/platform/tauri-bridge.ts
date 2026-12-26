@@ -235,9 +235,9 @@ export function initTauriBridgeIfNeeded(): boolean {
       tauriCall('extension_install', { ext, repoUrl: repoUrl ?? null }),
     openExternal: (url: string) => {
       if (url && (url.startsWith('https://') || url.startsWith('http://'))) {
-        window.open(url, '_blank', 'noopener,noreferrer')
+        return tauriCall<void>('open_external', { url })
       }
-      return Promise.resolve({ ok: true, value: undefined })
+      return Promise.resolve({ ok: false, error: 'Unsupported URL scheme' })
     },
     openInternalBrowser: (url: string) => tauriCall<void>('cf_bypass', { url, silent: false }),
     download: {
@@ -264,9 +264,9 @@ export function initTauriBridgeIfNeeded(): boolean {
       setIcon: () => Promise.resolve({ ok: true, value: undefined }),
       openExternal: (url: string) => {
         if (url && (url.startsWith('https://') || url.startsWith('http://'))) {
-          window.open(url, '_blank', 'noopener,noreferrer')
+          return tauriCall<void>('open_external', { url })
         }
-        return Promise.resolve({ ok: true, value: undefined })
+        return Promise.resolve({ ok: false, error: 'Unsupported URL scheme' })
       },
       openInternalBrowser: (url: string) => tauriCall<void>('cf_bypass', { url, silent: false })
     },
@@ -291,12 +291,9 @@ export function initTauriBridgeIfNeeded(): boolean {
         emitAppUpdate({ status: 'error', error: res.error, manual: true })
         return res
       }
-      window.open(
-        latestReleaseUrl || 'https://github.com/anasx07/AutaKimi/releases/latest',
-        '_blank',
-        'noopener,noreferrer'
-      )
-      return { ok: true, value: undefined }
+      return tauriCall<void>('open_external', {
+        url: latestReleaseUrl || 'https://github.com/anasx07/AutaKimi/releases/latest'
+      })
     },
     checkForUpdates: () => runUpdateCheck(true),
     cfBypass: (url: string, silent = false) => tauriCall('cf_bypass', { url, silent }),
