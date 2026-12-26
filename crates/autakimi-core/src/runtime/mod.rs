@@ -1,5 +1,6 @@
 use std::collections::HashMap;
-use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
@@ -478,11 +479,29 @@ const CHEERIO_SHIM_JS: &str = r#"
     }
   };
 
+  function formatConsoleArg(arg) {
+    if (typeof arg === "string") return arg;
+    try {
+      var s = JSON.stringify(arg);
+      return s !== undefined ? s : String(arg);
+    } catch (_) {
+      return String(arg);
+    }
+  }
+  function makeConsoleFn(level) {
+    return function() {
+      var parts = [];
+      for (var i = 0; i < arguments.length; i++) {
+        parts.push(formatConsoleArg(arguments[i]));
+      }
+      try { __native_console(level, parts.join(" ")); } catch (_) {}
+    };
+  }
   globalThis.console = {
-    log: function() {},
-    warn: function() {},
-    error: function() {},
-    info: function() {}
+    log: makeConsoleFn("log"),
+    warn: makeConsoleFn("warn"),
+    error: makeConsoleFn("error"),
+    info: makeConsoleFn("info")
   };
 
   var B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
@@ -615,17 +634,24 @@ const CHEERIO_SHIM_JS: &str = r#"
   }
   globalThis.Buffer = SafeBuffer;
 
-  globalThis.fetch = function(url, init) {
-    init = init || {};
-    var method = String(init.method || "GET").toUpperCase();
-    var body = init.body != null ? String(init.body) : "";
-    var headersJson = init.headers ? JSON.stringify(init.headers) : "{}";
-    var raw = __native_fetch(String(url), method, body, headersJson);
-    var res = JSON.parse(raw);
-    if (res.error) {
-      return Promise.reject(new Error(res.error));
+  globalThis.__fetch_seq = 0;
+  globalThis.__pending_fetches = Object.create(null);
+  globalThis.__resolve_fetch = function(id, raw) {
+    var entry = globalThis.__pending_fetches[id];
+    if (!entry) return;
+    delete globalThis.__pending_fetches[id];
+    var res;
+    try {
+      res = JSON.parse(raw);
+    } catch (e) {
+      entry.reject(new Error("Invalid fetch response payload: " + String(e)));
+      return;
     }
-    return Promise.resolve({
+    if (res.error) {
+      entry.reject(new Error(res.error));
+      return;
+    }
+    entry.resolve({
       ok: res.status >= 200 && res.status < 300,
       status: res.status,
       url: res.url,
@@ -637,6 +663,18 @@ const CHEERIO_SHIM_JS: &str = r#"
           return res.headers[key] !== undefined ? res.headers[key] : null;
         }
       }
+    });
+  };
+
+  globalThis.fetch = function(url, init) {
+    init = init || {};
+    var method = String(init.method || "GET").toUpperCase();
+    var body = init.body != null ? String(init.body) : "";
+    var headersJson = init.headers ? JSON.stringify(init.headers) : "{}";
+    return new Promise(function(resolve, reject) {
+      var id = ++globalThis.__fetch_seq;
+      globalThis.__pending_fetches[id] = { resolve: resolve, reject: reject };
+      __native_fetch_start(id, String(url), method, body, headersJson);
     });
   };
 })();
@@ -701,8 +739,24 @@ pub async fn execute_extension_js(
         let ua_override = Arc::new(options.user_agent.clone());
         let params_json = serde_json::to_string(&params)?;
 
+        let (fetch_tx, fetch_rx) = mpsc::channel::<(u64, String)>();
+        let in_flight = Arc::new(AtomicUsize::new(0));
+
         context.with(|ctx| -> CoreResult<()> {
             let globals = ctx.globals();
+
+            globals
+                .set(
+                    "__native_console",
+                    Function::new(ctx.clone(), |level: String, message: String| {
+                        let is_err_or_warn = level == "error" || level == "warn";
+                        if is_err_or_warn || cfg!(debug_assertions) {
+                            eprintln!("[ext:{level}] {message}");
+                        }
+                    })
+                    .map_err(|e| CoreError::InvalidInput(e.to_string()))?,
+                )
+                .map_err(|e| CoreError::InvalidInput(e.to_string()))?;
 
             globals
                 .set(
@@ -725,25 +779,34 @@ pub async fn execute_extension_js(
             let handle_clone = handle.clone();
             let cookies_clone = cookies_map.clone();
             let ua_clone = ua_override.clone();
+            let tx_clone = fetch_tx.clone();
+            let in_flight_clone = in_flight.clone();
             globals
                 .set(
-                    "__native_fetch",
+                    "__native_fetch_start",
                     Function::new(
                         ctx.clone(),
-                        move |url: String, method: String, body: String, headers_json: String| {
+                        move |id: u64, url: String, method: String, body: String, headers_json: String| {
+                            in_flight_clone.fetch_add(1, Ordering::SeqCst);
+
                             let parsed = match validate_public_url(&url) {
                                 Ok(u) => u,
                                 Err(e) => {
-                                    return json!({ "error": e.to_string() }).to_string();
+                                    let _ = tx_clone.send((id, json!({ "error": e.to_string() }).to_string()));
+                                    return;
                                 }
                             };
 
                             if let Some(host) = parsed.host_str() {
                                 if !is_host_allowed(host, &allowed_clone) {
-                                    return json!({
-                                        "error": format!("Security Exception: host \"{host}\" not allowed")
-                                    })
-                                    .to_string();
+                                    let _ = tx_clone.send((
+                                        id,
+                                        json!({
+                                            "error": format!("Security Exception: host \"{host}\" not allowed")
+                                        })
+                                        .to_string(),
+                                    ));
+                                    return;
                                 }
                             }
 
@@ -788,45 +851,49 @@ pub async fn execute_extension_js(
                                 }
                             }
 
-                            let res = handle_clone.block_on(async {
-                                let mut req = client_clone
+                            let client_task = client_clone.clone();
+                            let tx_task = tx_clone.clone();
+                            handle_clone.spawn(async move {
+                                let mut req = client_task
                                     .request(req_method, parsed.clone())
                                     .headers(hmap);
                                 if !body.is_empty() {
                                     req = req.body(body);
                                 }
-                                req.send().await
-                            });
 
-                            match res {
-                                Ok(resp) => {
-                                    let status = resp.status().as_u16();
-                                    let final_url = resp.url().to_string();
-                                    #[cfg(debug_assertions)]
-                                    eprintln!("[sandbox-fetch] {status} {final_url}");
-                                    let mut resp_headers = HashMap::new();
-                                    for (k, v) in resp.headers() {
-                                        if let Ok(s) = v.to_str() {
-                                            resp_headers.insert(k.as_str().to_lowercase(), s.to_string());
+                                let payload = match req.send().await {
+                                    Ok(resp) => {
+                                        let status = resp.status().as_u16();
+                                        let final_url = resp.url().to_string();
+                                        #[cfg(debug_assertions)]
+                                        eprintln!("[sandbox-fetch] {status} {final_url}");
+                                        let mut resp_headers = HashMap::new();
+                                        for (k, v) in resp.headers() {
+                                            if let Ok(s) = v.to_str() {
+                                                resp_headers.insert(
+                                                    k.as_str().to_lowercase(),
+                                                    s.to_string(),
+                                                );
+                                            }
                                         }
+                                        let text = resp.text().await.unwrap_or_default();
+                                        json!({
+                                            "status": status,
+                                            "url": final_url,
+                                            "headers": resp_headers,
+                                            "body": text
+                                        })
+                                        .to_string()
                                     }
-                                    let text = handle_clone
-                                        .block_on(resp.text())
-                                        .unwrap_or_default();
-                                    json!({
-                                        "status": status,
-                                        "url": final_url,
-                                        "headers": resp_headers,
-                                        "body": text
-                                    })
-                                    .to_string()
-                                }
-                                Err(e) => {
-                                    #[cfg(debug_assertions)]
-                                    eprintln!("[sandbox-fetch] ERR {url}: {e}");
-                                    json!({ "error": e.to_string() }).to_string()
-                                }
-                            }
+                                    Err(e) => {
+                                        #[cfg(debug_assertions)]
+                                        eprintln!("[sandbox-fetch] ERR {url}: {e}");
+                                        json!({ "error": e.to_string() }).to_string()
+                                    }
+                                };
+
+                                let _ = tx_task.send((id, payload));
+                            });
                         },
                     )
                     .map_err(|e| CoreError::InvalidInput(e.to_string()))?,
@@ -868,21 +935,80 @@ pub async fn execute_extension_js(
             Ok(())
         })?;
 
-        // Drain QuickJS microtask / Promise queue until settled or timed out
-        while runtime.is_job_pending() {
-            if Instant::now() >= deadline {
+        // Cooperative event loop: drain QuickJS microtasks and resolve concurrent async fetches
+        loop {
+            while runtime.is_job_pending() {
+                if Instant::now() >= deadline {
+                    return Err(CoreError::InvalidInput(
+                        "Extension execution timed out".to_string(),
+                    ));
+                }
+                match runtime.execute_pending_job() {
+                    Ok(true) => continue,
+                    Ok(false) => break,
+                    Err(_) => {
+                        return Err(CoreError::InvalidInput(
+                            "Extension promise execution error".to_string(),
+                        ));
+                    }
+                }
+            }
+
+            let is_done = context.with(|ctx| {
+                ctx.globals()
+                    .get::<_, bool>("__ext_done")
+                    .unwrap_or(false)
+            });
+            if is_done {
+                break;
+            }
+
+            // Drain any completed fetches immediately without blocking
+            let mut resolved_any = false;
+            while let Ok((id, payload)) = fetch_rx.try_recv() {
+                in_flight.fetch_sub(1, Ordering::SeqCst);
+                resolved_any = true;
+                context.with(|ctx| -> CoreResult<()> {
+                    let resolve_fn: Function = ctx
+                        .globals()
+                        .get("__resolve_fetch")
+                        .map_err(|e| CoreError::InvalidInput(e.to_string()))?;
+                    resolve_fn
+                        .call::<_, ()>((id, payload))
+                        .map_err(|e| CoreError::InvalidInput(e.to_string()))?;
+                    Ok(())
+                })?;
+            }
+            if resolved_any {
+                continue;
+            }
+
+            if in_flight.load(Ordering::SeqCst) == 0 {
+                break;
+            }
+
+            let remaining = deadline.saturating_duration_since(Instant::now());
+            if remaining.is_zero() {
                 return Err(CoreError::InvalidInput(
                     "Extension execution timed out".to_string(),
                 ));
             }
-            match runtime.execute_pending_job() {
-                Ok(true) => continue,
-                Ok(false) => break,
-                Err(_) => {
-                    return Err(CoreError::InvalidInput(
-                        "Extension promise execution error".to_string(),
-                    ));
+            match fetch_rx.recv_timeout(remaining.min(Duration::from_millis(50))) {
+                Ok((id, payload)) => {
+                    in_flight.fetch_sub(1, Ordering::SeqCst);
+                    context.with(|ctx| -> CoreResult<()> {
+                        let resolve_fn: Function = ctx
+                            .globals()
+                            .get("__resolve_fetch")
+                            .map_err(|e| CoreError::InvalidInput(e.to_string()))?;
+                        resolve_fn
+                            .call::<_, ()>((id, payload))
+                            .map_err(|e| CoreError::InvalidInput(e.to_string()))?;
+                        Ok(())
+                    })?;
                 }
+                Err(mpsc::RecvTimeoutError::Timeout) => continue,
+                Err(mpsc::RecvTimeoutError::Disconnected) => break,
             }
         }
 
@@ -1017,5 +1143,37 @@ mod tests {
         assert_eq!(out[0]["href"], "/anime/1");
         assert_eq!(out[0]["title"], "Monster");
         assert_eq!(out[0]["inCard"], true);
+    }
+
+    #[tokio::test]
+    async fn handles_async_fetch_settlement_and_console_forwarding() {
+        let code = r#"
+            async function run() {
+                const circular = { name: 'test' };
+                circular.self = circular;
+                console.log('hello', { a: 1 }, circular);
+                console.info('info');
+                console.warn('warn');
+                console.error('err');
+
+                const results = await Promise.allSettled([
+                    fetch('http://127.0.0.1:1/a'),
+                    fetch('http://127.0.0.1:2/b')
+                ]);
+                return {
+                    count: results.length,
+                    statuses: results.map(r => r.status),
+                    bothBlocked: results.every(r => r.status === 'rejected' && String(r.reason).length > 0)
+                };
+            }
+            return run();
+        "#;
+        let out = execute_extension_js(code.into(), json!({}), RuntimeOptions::default())
+            .await
+            .unwrap();
+        assert_eq!(out["count"], 2);
+        assert_eq!(out["statuses"][0], "rejected");
+        assert_eq!(out["statuses"][1], "rejected");
+        assert_eq!(out["bothBlocked"], true);
     }
 }
