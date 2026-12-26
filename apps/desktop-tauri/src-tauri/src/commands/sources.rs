@@ -735,6 +735,36 @@ pub async fn net_fetch_repo(state: State<'_, AppState>, url: String) -> Result<V
     serde_json::to_value(manifest).map_err(|e| e.to_string())
 }
 
+fn is_placeholder_mp4_probe(url: &str, content_type: Option<&str>, content_length: Option<u64>) -> bool {
+    let lower = url.to_ascii_lowercase();
+    let is_sendvid = lower.contains("sendvid.com");
+    let has_placeholder_token = lower.contains("unavailable")
+        || lower.contains("not_available")
+        || lower.contains("placeholder")
+        || lower.contains("error.mp4")
+        || lower.contains("deleted.mp4")
+        || lower.contains("removed.mp4");
+
+    if has_placeholder_token {
+        return true;
+    }
+
+    // Sendvid serves a ~5s "temporarily unavailable" MP4 (< 1 MB) with HTTP 200.
+    let is_mp4 = lower.contains(".mp4")
+        || content_type
+            .map(|ct| ct.to_ascii_lowercase().contains("video/mp4"))
+            .unwrap_or(false);
+    if is_sendvid && is_mp4 {
+        if let Some(len) = content_length {
+            if len > 0 && len < 1_000_000 {
+                return true;
+            }
+        }
+    }
+
+    false
+}
+
 #[tauri::command]
 pub async fn net_probe_stream(
     state: State<'_, AppState>,
@@ -770,11 +800,28 @@ pub async fn net_probe_stream(
     match req.send().await {
         Ok(resp) => {
             let status = resp.status().as_u16();
+            let content_type = resp
+                .headers()
+                .get(reqwest::header::CONTENT_TYPE)
+                .and_then(|v| v.to_str().ok());
+            let content_length = resp
+                .headers()
+                .get(reqwest::header::CONTENT_LENGTH)
+                .and_then(|v| v.to_str().ok())
+                .and_then(|s| s.parse::<u64>().ok());
+            let is_placeholder =
+                is_placeholder_mp4_probe(resp.url().as_str(), content_type, content_length);
+            let alive = !is_placeholder
+                && (resp.status().is_success() || status == 206 || status == 302 || status == 405);
             Ok(ProbeStreamResult {
-                alive: resp.status().is_success() || status == 206 || status == 302 || status == 405,
+                alive,
                 status,
                 ping_ms: start.elapsed().as_millis() as u64,
-                error: None,
+                error: if is_placeholder {
+                    Some("Detected placeholder/unavailable video stream".to_string())
+                } else {
+                    None
+                },
             })
         }
         Err(e) => Ok(ProbeStreamResult {
@@ -789,6 +836,30 @@ pub async fn net_probe_stream(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn rejects_sendvid_placeholder_and_tiny_mp4_streams() {
+        assert!(is_placeholder_mp4_probe(
+            "https://videos2.sendvid.com/abc/def.mp4",
+            Some("video/mp4"),
+            Some(285_000)
+        ));
+        assert!(is_placeholder_mp4_probe(
+            "https://videos2.sendvid.com/error/unavailable.mp4",
+            Some("video/mp4"),
+            Some(5_000_000)
+        ));
+        assert!(!is_placeholder_mp4_probe(
+            "https://videos2.sendvid.com/abc/episode1.mp4",
+            Some("video/mp4"),
+            Some(45_000_000)
+        ));
+        assert!(!is_placeholder_mp4_probe(
+            "https://cdn.example.com/stream/playlist.m3u8",
+            Some("application/vnd.apple.mpegurl"),
+            Some(1200)
+        ));
+    }
 
     #[test]
     fn catalog_items_accepts_arrays_and_id_keyed_objects() {
