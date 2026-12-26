@@ -193,3 +193,56 @@ pub async fn tracker_get_skip_times(
         .await
         .map_err(|e| e.to_string())
 }
+
+#[tauri::command]
+pub async fn tracker_process_queue(state: State<'_, AppState>) -> Result<Value, String> {
+    let Some(token) = read_anilist_token(&state) else {
+        return Ok(json!({ "processed": 0, "failed": 0 }));
+    };
+    let items = state
+        .core
+        .db
+        .get_anilist_queue()
+        .map_err(|e| e.to_string())?;
+
+    let mutation = r#"
+        mutation ($mediaId: Int, $status: MediaListStatus, $progress: Int, $score: Float) {
+          SaveMediaListEntry(mediaId: $mediaId, status: $status, progress: $progress, score: $score) {
+            id
+            status
+            progress
+            score
+          }
+        }
+    "#;
+
+    let mut processed = 0usize;
+    let mut failed = 0usize;
+    for item in items {
+        let vars = json!({
+            "mediaId": item.media_id,
+            "status": item.status,
+            "progress": item.progress,
+            "score": item.score
+        });
+        match state
+            .tracker
+            .anilist_graphql(mutation, vars, Some(&token))
+            .await
+        {
+            Ok(_) => {
+                let _ = state.core.db.remove_anilist_queue_item(item.id);
+                processed += 1;
+            }
+            Err(err) => {
+                let _ = state
+                    .core
+                    .db
+                    .record_anilist_queue_error(item.id, &err.to_string());
+                failed += 1;
+            }
+        }
+    }
+
+    Ok(json!({ "processed": processed, "failed": failed }))
+}

@@ -228,9 +228,9 @@ export function initTauriBridgeIfNeeded(): boolean {
       saveMangaCache: (entry) => tauriCall<void>('db_save_manga_cache', { entry })
     },
     clearCache: () => tauriCall('core_clear_cache'),
-    clearCookies: () => Promise.resolve({ ok: true, value: { success: true } }),
+    clearCookies: () => tauriCall('cf_clear_cookies'),
     executeExtension: (args) => tauriCall('extension_execute', { args }),
-    cancelExtensionExecution: () => Promise.resolve({ ok: true, value: undefined }),
+    cancelExtensionExecution: () => tauriCall<void>('extension_cancel_execution'),
     installExtension: (ext: Extension, repoUrl: string) =>
       tauriCall('extension_install', { ext, repoUrl: repoUrl ?? null }),
     openExternal: (url: string) => {
@@ -283,7 +283,7 @@ export function initTauriBridgeIfNeeded(): boolean {
     },
     onDownloadEvent: (cb) => subscribeTauriEvent('download-event', cb),
     onCfStatus: (cb) => subscribeTauriEvent('cf-status', cb),
-    onCacheInvalidate: noopUnsub,
+    onCacheInvalidate: (cb) => subscribeTauriEvent('cache-invalidate', cb),
     installUpdate: async () => {
       if (latestHasNativeUpdater) {
         const res = await tauriCall<void>('updater_download_and_install')
@@ -314,7 +314,7 @@ export function initTauriBridgeIfNeeded(): boolean {
       searchAniList: (args) => tauriCall('tracker_search_anilist', { args }),
       getMediaAniList: (mediaId: number) => tauriCall('tracker_get_media_anilist', { mediaId }),
       updateAniList: (args) => tauriCall('tracker_update_anilist', { args }),
-      processQueue: () => Promise.resolve({ ok: true, value: undefined }),
+      processQueue: () => tauriCall<void>('tracker_process_queue'),
       getSkipTimes: (args) => tauriCall('tracker_get_skip_times', { args })
     },
     backup: {

@@ -747,6 +747,60 @@ impl Database {
             Ok(())
         })
     }
+
+    pub fn get_anilist_queue(&self) -> CoreResult<Vec<AniListQueueEntry>> {
+        self.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT id, manga_id, media_id, status, progress, score, COALESCE(attempts, 0)
+                 FROM anilist_sync_queue ORDER BY created_at ASC",
+            )?;
+            let rows = stmt
+                .query_map([], |r| {
+                    Ok(AniListQueueEntry {
+                        id: r.get(0)?,
+                        manga_id: r.get(1)?,
+                        media_id: r.get(2)?,
+                        status: r.get(3)?,
+                        progress: r.get(4)?,
+                        score: r.get(5)?,
+                        attempts: r.get(6)?,
+                    })
+                })?
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(rows)
+        })
+    }
+
+    pub fn remove_anilist_queue_item(&self, id: i64) -> CoreResult<()> {
+        self.with_conn(|conn| {
+            conn.execute("DELETE FROM anilist_sync_queue WHERE id = ?1", params![id])?;
+            Ok(())
+        })
+    }
+
+    pub fn record_anilist_queue_error(&self, id: i64, error: &str) -> CoreResult<()> {
+        let now = Utc::now().to_rfc3339();
+        self.with_conn(|conn| {
+            conn.execute(
+                "UPDATE anilist_sync_queue
+                 SET attempts = COALESCE(attempts, 0) + 1, last_error = ?2, updated_at = ?3
+                 WHERE id = ?1",
+                params![id, error, now],
+            )?;
+            Ok(())
+        })
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct AniListQueueEntry {
+    pub id: i64,
+    pub manga_id: String,
+    pub media_id: i64,
+    pub status: Option<String>,
+    pub progress: i64,
+    pub score: Option<i64>,
+    pub attempts: i64,
 }
 
 #[cfg(test)]

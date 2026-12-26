@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{mpsc, Arc};
 use std::time::{Duration, Instant};
 
@@ -26,6 +26,8 @@ pub struct RuntimeOptions {
     pub cookies: HashMap<String, String>,
     /// Optional User-Agent override (used to match WebView UA when replaying CF cookies).
     pub user_agent: Option<String>,
+    /// Optional cancellation flag checked by the QuickJS interrupt handler and fetch loop.
+    pub cancel_flag: Option<Arc<AtomicBool>>,
 }
 
 impl Default for RuntimeOptions {
@@ -36,6 +38,7 @@ impl Default for RuntimeOptions {
             allowed_hosts: Vec::new(),
             cookies: HashMap::new(),
             user_agent: None,
+            cancel_flag: None,
         }
     }
 }
@@ -729,7 +732,14 @@ pub async fn execute_extension_js(
         runtime.set_max_stack_size(DEFAULT_STACK_LIMIT_BYTES);
 
         let deadline = Instant::now() + options.timeout;
-        runtime.set_interrupt_handler(Some(Box::new(move || Instant::now() >= deadline)));
+        let cancel_flag = options.cancel_flag.clone();
+        let cancel_for_interrupt = cancel_flag.clone();
+        runtime.set_interrupt_handler(Some(Box::new(move || {
+            Instant::now() >= deadline
+                || cancel_for_interrupt
+                    .as_ref()
+                    .is_some_and(|f| f.load(Ordering::Relaxed))
+        })));
 
         let context = Context::full(&runtime)
             .map_err(|e| CoreError::InvalidInput(format!("Failed creating QuickJS context: {e}")))?;
@@ -937,7 +947,23 @@ pub async fn execute_extension_js(
 
         // Cooperative event loop: drain QuickJS microtasks and resolve concurrent async fetches
         loop {
+            if cancel_flag
+                .as_ref()
+                .is_some_and(|f| f.load(Ordering::Relaxed))
+            {
+                return Err(CoreError::InvalidInput(
+                    "Extension execution cancelled".to_string(),
+                ));
+            }
             while runtime.is_job_pending() {
+                if cancel_flag
+                    .as_ref()
+                    .is_some_and(|f| f.load(Ordering::Relaxed))
+                {
+                    return Err(CoreError::InvalidInput(
+                        "Extension execution cancelled".to_string(),
+                    ));
+                }
                 if Instant::now() >= deadline {
                     return Err(CoreError::InvalidInput(
                         "Extension execution timed out".to_string(),
