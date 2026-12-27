@@ -186,7 +186,8 @@ impl LocalProxyServer {
         let token = uuid::Uuid::new_v4().simple().to_string();
         let client = reqwest::Client::builder()
             .redirect(reqwest::redirect::Policy::none())
-            .timeout(Duration::from_secs(30))
+            .connect_timeout(Duration::from_secs(10))
+            .read_timeout(Duration::from_secs(30))
             .build()
             .map_err(|e| CoreError::InvalidInput(format!("Failed building HTTP client: {e}")))?;
 
