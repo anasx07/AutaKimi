@@ -15,10 +15,10 @@ import {
   Star,
   Bookmark
 } from 'lucide-react'
-import jinwooImg from '@renderer/app/assets/ThemeCharacter/sung-jinwoo-solo-leveling-hd-160@5@d_1280x720.jpg'
-import gojoImg from '@renderer/app/assets/ThemeCharacter/satoru-gojo-from-jujutsu-kaisen_1280x720_xtrafondos.com.jpg'
-import tanjiroImg from '@renderer/app/assets/ThemeCharacter/tanjiro-nezuko-1920x1080-20184_1280x720.jpg'
-import zoroImg from '@renderer/app/assets/ThemeCharacter/roronoa-zoro-green-1920x1080-18358_1280x720.jpg'
+import jinwooImg from '@renderer/app/assets/theme-characters/sung-jinwoo-solo-leveling-hd-160@5@d_1280x720.jpg'
+import gojoImg from '@renderer/app/assets/theme-characters/satoru-gojo-from-jujutsu-kaisen_1280x720_xtrafondos.com.jpg'
+import tanjiroImg from '@renderer/app/assets/theme-characters/tanjiro-nezuko-1920x1080-20184_1280x720.jpg'
+import zoroImg from '@renderer/app/assets/theme-characters/roronoa-zoro-green-1920x1080-18358_1280x720.jpg'
 import { CustomThemeConfig, DEFAULT_CUSTOM_THEME } from '@common/types'
 import { useSettingsStore } from '@renderer/shared/model'
 import { Button, Select, Dialog } from '@renderer/shared/ui'
