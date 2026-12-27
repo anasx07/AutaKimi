@@ -527,3 +527,42 @@ export function NinjaCatMascot({
     </div>
   )
 }
+
+export interface ShinobiCatMarkProps {
+  className?: string
+  label?: string
+}
+
+/**
+ * Compact, theme-adaptive line-art Shinobi Cat mark for badges, headers, and player controls.
+ * Reuses the canonical `HEAD_PATH` silhouette shared with `NinjaCatMascot`.
+ */
+export function ShinobiCatMark({
+  className,
+  label = 'AutaKimi'
+}: ShinobiCatMarkProps): React.JSX.Element {
+  return (
+    <svg
+      viewBox="56 44 156 120"
+      role="img"
+      aria-label={label}
+      className={cn('h-4 w-5 shrink-0 select-none text-current', className)}
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+    >
+      <path d="M170 85 L204 74 L193 87 L205 96 L170 95 Z" className="fill-primary" />
+      <path
+        d={HEAD_PATH}
+        fill="currentColor"
+        fillOpacity="0.08"
+        stroke="currentColor"
+        strokeWidth="10"
+        strokeLinejoin="round"
+      />
+      <path d="M66 86 Q120 75 174 86 L174 103 Q120 92 66 103 Z" className="fill-primary" />
+      <rect x="98" y="81" width="44" height="17" rx="5" fill="rgba(255,255,255,0.88)" />
+      <circle cx="99" cy="123" r="8" fill="currentColor" />
+      <circle cx="141" cy="123" r="8" fill="currentColor" />
+    </svg>
+  )
+}
