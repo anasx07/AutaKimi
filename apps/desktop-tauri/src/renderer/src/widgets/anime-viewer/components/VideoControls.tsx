@@ -22,10 +22,12 @@ import {
   PictureInPicture,
   ChevronDown,
   Check,
-  Subtitles
+  Subtitles,
+  Languages
 } from 'lucide-react'
 import type { EpisodeSkipTimes } from '@common/services/skipTimes.service'
 import type { StreamSubtitleTrack } from '@common/services/episodePrefetch.service'
+import type { MediaTrackOption } from '../hooks/useHlsPlayer'
 import { Button } from '@renderer/shared/ui'
 import { cn } from '@renderer/shared/lib/utils'
 
@@ -73,6 +75,9 @@ export interface VideoControlsProps {
   subtitleTracks?: StreamSubtitleTrack[]
   activeSubtitleIdx?: number
   onSelectSubtitle?: (index: number) => void
+  audioTracks?: MediaTrackOption[]
+  selectedAudioTrack?: number
+  onSelectAudioTrack?: (trackId: number) => void
 }
 
 function formatTime(seconds: number): string {
@@ -121,17 +126,22 @@ export const VideoControls = memo(function VideoControls({
   skipTimes,
   subtitleTracks = [],
   activeSubtitleIdx = -1,
-  onSelectSubtitle
+  onSelectSubtitle,
+  audioTracks = [],
+  selectedAudioTrack = -1,
+  onSelectAudioTrack
 }: VideoControlsProps) {
   const progressBarRef = useRef<HTMLDivElement | null>(null)
   const qualityMenuRef = useRef<HTMLDivElement | null>(null)
   const subtitleMenuRef = useRef<HTMLDivElement | null>(null)
+  const audioMenuRef = useRef<HTMLDivElement | null>(null)
   const [hoverTime, setHoverTime] = useState<number | null>(null)
   const [hoverX, setHoverX] = useState<number>(0)
   const [isDragging, setIsDragging] = useState(false)
   const [dragTime, setDragTime] = useState<number | null>(null)
   const [isQualityMenuOpen, setIsQualityMenuOpen] = useState(false)
   const [isSubtitleMenuOpen, setIsSubtitleMenuOpen] = useState(false)
+  const [isAudioMenuOpen, setIsAudioMenuOpen] = useState(false)
   const dragCleanupRef = useRef<(() => void) | null>(null)
   const durationRef = useRef(duration)
   durationRef.current = duration
@@ -142,11 +152,12 @@ export const VideoControls = memo(function VideoControls({
     if (!showControls) {
       setIsQualityMenuOpen(false)
       setIsSubtitleMenuOpen(false)
+      setIsAudioMenuOpen(false)
     }
   }, [showControls])
 
   useEffect(() => {
-    if (!isQualityMenuOpen && !isSubtitleMenuOpen) return
+    if (!isQualityMenuOpen && !isSubtitleMenuOpen && !isAudioMenuOpen) return
     const handlePointerDown = (ev: globalThis.MouseEvent) => {
       if (
         isQualityMenuOpen &&
@@ -162,11 +173,19 @@ export const VideoControls = memo(function VideoControls({
       ) {
         setIsSubtitleMenuOpen(false)
       }
+      if (
+        isAudioMenuOpen &&
+        audioMenuRef.current &&
+        !audioMenuRef.current.contains(ev.target as Node)
+      ) {
+        setIsAudioMenuOpen(false)
+      }
     }
     const handleKeyDown = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape') {
         setIsQualityMenuOpen(false)
         setIsSubtitleMenuOpen(false)
+        setIsAudioMenuOpen(false)
       }
     }
     document.addEventListener('mousedown', handlePointerDown)
@@ -175,7 +194,7 @@ export const VideoControls = memo(function VideoControls({
       document.removeEventListener('mousedown', handlePointerDown)
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [isQualityMenuOpen, isSubtitleMenuOpen])
+  }, [isQualityMenuOpen, isSubtitleMenuOpen, isAudioMenuOpen])
 
   const computeTimeAtClientX = useCallback((clientX: number) => {
     const bar = progressBarRef.current
@@ -482,6 +501,75 @@ export const VideoControls = memo(function VideoControls({
 
         {/* Right Controls */}
         <div className="flex items-center gap-2">
+          {/* Dual-Audio / HLS Audio Track Selector */}
+          {audioTracks.length > 1 && onSelectAudioTrack && (
+            <div ref={audioMenuRef} className="relative">
+              <button
+                type="button"
+                aria-haspopup="listbox"
+                aria-expanded={isAudioMenuOpen}
+                onClick={(e) => {
+                  e.stopPropagation()
+                  setIsQualityMenuOpen(false)
+                  setIsSubtitleMenuOpen(false)
+                  setIsAudioMenuOpen((prev) => !prev)
+                  e.currentTarget.blur()
+                }}
+                className={cn(
+                  'flex items-center gap-1.5 rounded-lg px-2.5 h-8 border transition-all cursor-pointer select-none',
+                  isAudioMenuOpen
+                    ? 'bg-white/15 border-primary/50 text-white'
+                    : 'bg-white/5 hover:bg-white/10 border-white/10 text-white/80'
+                )}
+                title="Audio Track"
+              >
+                <Languages className="h-4 w-4" />
+                <span className="text-xs font-bold">
+                  {audioTracks.find((t) => t.id === selectedAudioTrack)?.lang?.toUpperCase() || 'Audio'}
+                </span>
+              </button>
+
+              {isAudioMenuOpen && (
+                <div
+                  role="listbox"
+                  aria-label="Audio Tracks"
+                  onClick={(e) => e.stopPropagation()}
+                  className="absolute bottom-full right-0 mb-2.5 min-w-[168px] rounded-xl bg-zinc-950/95 backdrop-blur-xl border border-white/15 shadow-2xl shadow-black/75 p-1.5 z-50 animate-in fade-in slide-in-from-bottom-2 duration-150"
+                >
+                  <div className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-white/40 border-b border-white/10 mb-1">
+                    Audio
+                  </div>
+                  <div className="max-h-56 overflow-y-auto space-y-0.5">
+                    {audioTracks.map((track) => {
+                      const active = selectedAudioTrack === track.id
+                      return (
+                        <button
+                          key={track.id}
+                          type="button"
+                          role="option"
+                          aria-selected={active}
+                          onClick={() => {
+                            onSelectAudioTrack(track.id)
+                            setIsAudioMenuOpen(false)
+                          }}
+                          className={cn(
+                            'w-full flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left',
+                            active
+                              ? 'bg-primary/15 text-primary font-bold'
+                              : 'text-white/80 hover:text-white hover:bg-white/10 font-medium'
+                          )}
+                        >
+                          <span className="truncate">{track.label}</span>
+                          {active && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
+                        </button>
+                      )
+                    })}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
+
           {/* Subtitles / CC Selector */}
           {subtitleTracks.length > 0 && onSelectSubtitle && (
             <div ref={subtitleMenuRef} className="relative">
