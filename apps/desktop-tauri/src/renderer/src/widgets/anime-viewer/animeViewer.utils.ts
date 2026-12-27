@@ -39,6 +39,7 @@ export function mapEntryToServerItems(entry: EpisodeStreamCacheEntry): ServerIte
       url: srv.url,
       type: srv.type,
       headers: srv.headers,
+      subtitles: srv.subtitles,
       status: probe ? probe.status : 'checking',
       pingMs: probe?.pingMs,
       error: probe?.error

@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import { Check, ChevronDown, RefreshCw, Zap } from 'lucide-react'
+import type { StreamSubtitleTrack } from '@common/services/episodePrefetch.service'
 import { cn } from '@renderer/shared/lib/utils'
 import { Button } from '@renderer/shared/ui'
 
@@ -8,6 +9,7 @@ export interface ServerItem {
   url: string
   type?: 'hls' | 'mp4' | 'embed'
   headers?: Record<string, string>
+  subtitles?: StreamSubtitleTrack[]
   status?: 'alive' | 'dead' | 'checking' | 'untested'
   pingMs?: number
   error?: string

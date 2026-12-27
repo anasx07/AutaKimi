@@ -116,6 +116,28 @@ describe("episodePrefetch.service helpers", () => {
     ).toEqual(["https://cdn.example.com/a.mp4"]);
     expect(extractRawStreamUrls({ ok: false, error: "Timeout" })).toEqual([]);
   });
+
+  it("preserves valid subtitle tracks and filters malformed ones during server normalization", () => {
+    const servers = normalizeStreamServers([
+      {
+        name: "SubbedHLS",
+        url: "https://cdn.example.com/master.m3u8",
+        type: "hls",
+        subtitles: [
+          { url: "https://cdn.example.com/ar.vtt", lang: "ar", label: "Arabic", default: true },
+          { url: "https://cdn.example.com/en.vtt", lang: "en", label: "English" },
+          { url: "", lang: "fr" },
+          null,
+        ],
+      },
+    ]);
+
+    expect(servers).toHaveLength(1);
+    expect(servers[0].subtitles).toEqual([
+      { url: "https://cdn.example.com/ar.vtt", lang: "ar", label: "Arabic", default: true },
+      { url: "https://cdn.example.com/en.vtt", lang: "en", label: "English", default: undefined },
+    ]);
+  });
 });
 
 describe("EpisodeStreamPrefetchCache", () => {
