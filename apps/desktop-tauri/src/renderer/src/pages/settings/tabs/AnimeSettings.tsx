@@ -9,7 +9,9 @@ export function AnimeSettings(): React.JSX.Element {
     autoSwitchServer,
     setAutoSwitchServer,
     autoOsPipOnBlur,
-    setAutoOsPipOnBlur
+    setAutoOsPipOnBlur,
+    autoSkipIntro,
+    setAutoSkipIntro
   } = useSettingsStore()
 
   return (
@@ -22,6 +24,12 @@ export function AnimeSettings(): React.JSX.Element {
             description="Automatically play the next episode when current one ends."
           >
             <Switch checked={autoNextAnime} onCheckedChange={setAutoNextAnime} />
+          </SettingsRow>
+          <SettingsRow
+            title="Auto-Skip Intro"
+            description="Automatically skip detected AniSkip opening segments when playback enters them."
+          >
+            <Switch checked={autoSkipIntro} onCheckedChange={setAutoSkipIntro} />
           </SettingsRow>
           <SettingsRow
             title="Auto-Switch Server"

@@ -23,7 +23,9 @@ import {
   ChevronDown,
   Check,
   Subtitles,
-  Languages
+  Languages,
+  Camera,
+  FastForward
 } from 'lucide-react'
 import type { EpisodeSkipTimes } from '@common/services/skipTimes.service'
 import type { StreamSubtitleTrack } from '@common/services/episodePrefetch.service'
@@ -65,6 +67,8 @@ export interface VideoControlsProps {
   onToggleMute: () => void
   onVolumeChange: (e: ChangeEvent<HTMLInputElement>) => void
   onChangeSpeed: () => void
+  onSelectSpeed?: (rate: number) => void
+  onCaptureScreenshot?: () => void
   onCycleVideoFit?: () => void
   onToggleFullscreen: () => void
   onTogglePiP: () => void
@@ -117,6 +121,8 @@ export const VideoControls = memo(function VideoControls({
   onToggleMute,
   onVolumeChange,
   onChangeSpeed,
+  onSelectSpeed,
+  onCaptureScreenshot,
   onCycleVideoFit,
   onToggleFullscreen,
   onTogglePiP,
@@ -135,6 +141,7 @@ export const VideoControls = memo(function VideoControls({
   const qualityMenuRef = useRef<HTMLDivElement | null>(null)
   const subtitleMenuRef = useRef<HTMLDivElement | null>(null)
   const audioMenuRef = useRef<HTMLDivElement | null>(null)
+  const speedMenuRef = useRef<HTMLDivElement | null>(null)
   const [hoverTime, setHoverTime] = useState<number | null>(null)
   const [hoverX, setHoverX] = useState<number>(0)
   const [isDragging, setIsDragging] = useState(false)
@@ -142,6 +149,7 @@ export const VideoControls = memo(function VideoControls({
   const [isQualityMenuOpen, setIsQualityMenuOpen] = useState(false)
   const [isSubtitleMenuOpen, setIsSubtitleMenuOpen] = useState(false)
   const [isAudioMenuOpen, setIsAudioMenuOpen] = useState(false)
+  const [isSpeedMenuOpen, setIsSpeedMenuOpen] = useState(false)
   const dragCleanupRef = useRef<(() => void) | null>(null)
   const durationRef = useRef(duration)
   durationRef.current = duration
@@ -153,11 +161,12 @@ export const VideoControls = memo(function VideoControls({
       setIsQualityMenuOpen(false)
       setIsSubtitleMenuOpen(false)
       setIsAudioMenuOpen(false)
+      setIsSpeedMenuOpen(false)
     }
   }, [showControls])
 
   useEffect(() => {
-    if (!isQualityMenuOpen && !isSubtitleMenuOpen && !isAudioMenuOpen) return
+    if (!isQualityMenuOpen && !isSubtitleMenuOpen && !isAudioMenuOpen && !isSpeedMenuOpen) return
     const handlePointerDown = (ev: globalThis.MouseEvent) => {
       if (
         isQualityMenuOpen &&
@@ -180,12 +189,20 @@ export const VideoControls = memo(function VideoControls({
       ) {
         setIsAudioMenuOpen(false)
       }
+      if (
+        isSpeedMenuOpen &&
+        speedMenuRef.current &&
+        !speedMenuRef.current.contains(ev.target as Node)
+      ) {
+        setIsSpeedMenuOpen(false)
+      }
     }
     const handleKeyDown = (ev: KeyboardEvent) => {
       if (ev.key === 'Escape') {
         setIsQualityMenuOpen(false)
         setIsSubtitleMenuOpen(false)
         setIsAudioMenuOpen(false)
+        setIsSpeedMenuOpen(false)
       }
     }
     document.addEventListener('mousedown', handlePointerDown)
@@ -194,7 +211,7 @@ export const VideoControls = memo(function VideoControls({
       document.removeEventListener('mousedown', handlePointerDown)
       window.removeEventListener('keydown', handleKeyDown)
     }
-  }, [isQualityMenuOpen, isSubtitleMenuOpen, isAudioMenuOpen])
+  }, [isQualityMenuOpen, isSubtitleMenuOpen, isAudioMenuOpen, isSpeedMenuOpen])
 
   const computeTimeAtClientX = useCallback((clientX: number) => {
     const bar = progressBarRef.current
@@ -791,19 +808,107 @@ export const VideoControls = memo(function VideoControls({
             </Button>
           )}
 
-          {/* Speed */}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={(e) => {
-              onChangeSpeed()
-              e.currentTarget.blur()
-            }}
-            className="h-8 px-2.5 text-xs font-bold text-white/70 hover:text-white hover:bg-white/10 rounded-lg"
-            title="Playback Speed"
-          >
-            {playbackRate}x
-          </Button>
+          {/* +85s Anime Skip */}
+          {videoType !== 'embed' && (
+            <Button
+              variant="ghost"
+              size="sm"
+              onClick={(e) => {
+                onSeekBy(85)
+                e.currentTarget.blur()
+              }}
+              className="h-8 px-2 text-xs font-bold text-white/70 hover:text-primary hover:bg-white/10 rounded-lg gap-1"
+              title="Skip +85s Opening (Shift+ArrowRight)"
+            >
+              <FastForward className="h-3.5 w-3.5" />
+              <span>85s</span>
+            </Button>
+          )}
+
+          {/* Screenshot Capture */}
+          {videoType !== 'embed' && onCaptureScreenshot && (
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={(e) => {
+                onCaptureScreenshot()
+                e.currentTarget.blur()
+              }}
+              className="h-8 w-8 text-white/70 hover:text-white hover:bg-white/10 rounded-full"
+              title="Capture Screenshot"
+            >
+              <Camera className="h-4 w-4" />
+            </Button>
+          )}
+
+          {/* Speed Popover Menu */}
+          <div ref={speedMenuRef} className="relative">
+            <button
+              type="button"
+              aria-haspopup="listbox"
+              aria-expanded={isSpeedMenuOpen}
+              onClick={(e) => {
+                if (onSelectSpeed) {
+                  e.stopPropagation()
+                  setIsQualityMenuOpen(false)
+                  setIsSubtitleMenuOpen(false)
+                  setIsAudioMenuOpen(false)
+                  setIsSpeedMenuOpen((prev) => !prev)
+                } else {
+                  onChangeSpeed()
+                }
+                e.currentTarget.blur()
+              }}
+              className={cn(
+                'h-8 px-2.5 text-xs font-bold rounded-lg transition-colors cursor-pointer select-none',
+                isSpeedMenuOpen || playbackRate !== 1
+                  ? 'text-primary bg-primary/15 hover:bg-primary/25'
+                  : 'text-white/70 hover:text-white hover:bg-white/10'
+              )}
+              title="Playback Speed (< / >)"
+            >
+              {playbackRate}x
+            </button>
+
+            {isSpeedMenuOpen && onSelectSpeed && (
+              <div
+                role="listbox"
+                aria-label="Playback Speed"
+                onClick={(e) => e.stopPropagation()}
+                className="absolute bottom-full right-0 mb-2.5 min-w-[120px] rounded-xl bg-zinc-950/95 backdrop-blur-xl border border-white/15 shadow-2xl shadow-black/75 p-1.5 z-50 animate-in fade-in slide-in-from-bottom-2 duration-150"
+              >
+                <div className="px-2.5 py-1.5 text-[10px] font-bold uppercase tracking-wider text-white/40 border-b border-white/10 mb-1">
+                  Speed
+                </div>
+                <div className="space-y-0.5">
+                  {[0.5, 0.75, 1, 1.25, 1.5, 1.75, 2].map((rate) => {
+                    const active = Math.abs(playbackRate - rate) < 0.01
+                    return (
+                      <button
+                        key={rate}
+                        type="button"
+                        role="option"
+                        aria-selected={active}
+                        onClick={() => {
+                          onSelectSpeed(rate)
+                          setIsSpeedMenuOpen(false)
+                        }}
+                        className={cn(
+                          'w-full flex items-center justify-between gap-3 px-2.5 py-1.5 rounded-lg text-xs transition-colors cursor-pointer text-left',
+                          active
+                            ? 'bg-primary/15 text-primary font-bold'
+                            : 'text-white/80 hover:text-white hover:bg-white/10 font-medium'
+                        )}
+                      >
+                        <span>{rate === 1 ? 'Normal (1x)' : `${rate}x`}</span>
+                        {active && <Check className="h-3.5 w-3.5 text-primary shrink-0" />}
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+            )}
+          </div>
 
           {/* Picture-in-Picture */}
           <Button

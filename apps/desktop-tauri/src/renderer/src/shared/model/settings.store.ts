@@ -29,6 +29,8 @@ type SettingsState = SettingsSchema['app'] &
     setSmartDownloadsEnabled: (val: boolean) => Promise<void>
     setAutoNextAnime: (val: boolean) => Promise<void>
     setAutoSwitchServer: (val: boolean) => Promise<void>
+    autoSkipIntro: boolean
+    setAutoSkipIntro: (val: boolean) => Promise<void>
     setAutoOsPipOnBlur: (val: boolean) => Promise<void>
     setDiscordRpcEnabled: (val: boolean) => Promise<void>
     setDiscordRpcClientId: (val: string) => Promise<void>
@@ -134,6 +136,7 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
   autoNextAnime: true,
   autoSwitchServer: true,
   autoOsPipOnBlur: false,
+  autoSkipIntro: false,
   discordRpcEnabled: false,
   discordRpcClientId: '',
   devMode: false,
@@ -224,6 +227,15 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
       set({ autoOsPipOnBlur: val })
     } catch (e) {
       console.error('Failed to save autoOsPipOnBlur:', e)
+    }
+  },
+
+  setAutoSkipIntro: async (val) => {
+    try {
+      await DataService.db.setSetting('autoSkipIntro', val ? 'true' : 'false')
+      set({ autoSkipIntro: val })
+    } catch (e) {
+      console.error('Failed to save autoSkipIntro:', e)
     }
   },
 

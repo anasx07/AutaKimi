@@ -174,6 +174,24 @@ export default function AnimeViewer({
   const [isBuffering, setIsBuffering] = useState(false)
   const [isHold2x, setIsHold2x] = useState(false)
   const [resumeNotice, setResumeNotice] = useState<string | null>(null)
+  const [osdMessage, setOsdMessage] = useState<string | null>(null)
+  const osdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const autoSkippedIntroRef = useRef(false)
+
+  const showOsd = useCallback((message: string) => {
+    setOsdMessage(message)
+    if (osdTimerRef.current) clearTimeout(osdTimerRef.current)
+    osdTimerRef.current = setTimeout(() => {
+      osdTimerRef.current = null
+      setOsdMessage(null)
+    }, 1100)
+  }, [])
+
+  useEffect(() => {
+    return () => {
+      if (osdTimerRef.current) clearTimeout(osdTimerRef.current)
+    }
+  }, [])
   const [ambientEnabled, setAmbientEnabled] = useState<boolean>(() => {
     try {
       const saved = localStorage.getItem('autakimi-anime-ambient-mode')
@@ -308,7 +326,7 @@ export default function AnimeViewer({
   const [outroDismissed, setOutroDismissed] = useState(false)
   const [outroCountdown, setOutroCountdown] = useState<number | null>(null)
   const outroTriggeredRef = useRef(false)
-  const { autoNextAnime, setAutoNextAnime, autoSwitchServer } = useSettingsStore()
+  const { autoNextAnime, setAutoNextAnime, autoSwitchServer, autoSkipIntro } = useSettingsStore()
 
   const controlsTimeoutRef = useRef<any | null>(null)
   const failoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
@@ -394,6 +412,7 @@ export default function AnimeViewer({
     setOutroDismissed(false)
     setOutroCountdown(null)
     outroTriggeredRef.current = false
+    autoSkippedIntroRef.current = false
   }, [effectiveChapter?.id])
 
   // Resolve AniSkip OP / ED timestamps via MAL ID (tracker -> AniList search)
@@ -1075,8 +1094,9 @@ export default function AnimeViewer({
       const target = Math.max(0, Math.min(video.duration || 0, video.currentTime + seconds))
       video.currentTime = target
       setCurrentTime(target)
+      showOsd(seconds > 0 ? `+${seconds}s` : `${seconds}s`)
     },
-    [videoRef]
+    [videoRef, showOsd]
   )
 
   useMediaSession({
@@ -1202,8 +1222,27 @@ export default function AnimeViewer({
       currentTime < skipTimes.op.endTime
     ) {
       seekTo(skipTimes.op.endTime)
+      showOsd('Skipped Intro')
     }
-  }, [videoType, videoRef, skipTimes, currentTime, seekTo])
+  }, [videoType, videoRef, skipTimes, currentTime, seekTo, showOsd])
+
+  // Optional Auto-Skip Intro when enabled in Anime Settings
+  useEffect(() => {
+    if (
+      !autoSkipIntro ||
+      videoType === 'embed' ||
+      !skipTimes?.op ||
+      autoSkippedIntroRef.current ||
+      !videoRef.current
+    ) {
+      return
+    }
+    if (currentTime >= skipTimes.op.startTime && currentTime < skipTimes.op.endTime - 1) {
+      autoSkippedIntroRef.current = true
+      seekTo(skipTimes.op.endTime)
+      showOsd('Auto-skipped Intro')
+    }
+  }, [autoSkipIntro, videoType, skipTimes, currentTime, videoRef, seekTo, showOsd])
 
   // Start optional 10s outro countdown when entering AniSkip ED segment with autoNextAnime enabled
   useEffect(() => {
@@ -1249,12 +1288,13 @@ export default function AnimeViewer({
       isMutedRef.current = newVol === 0
       setVolume(newVol)
       setIsMuted(newVol === 0)
+      showOsd(`Volume ${Math.round(newVol * 100)}%`)
       try {
         localStorage.setItem('autakimi-anime-volume', String(newVol))
         localStorage.setItem('autakimi-anime-muted', String(newVol === 0))
       } catch {}
     },
-    [videoRef]
+    [videoRef, showOsd]
   )
 
   const toggleMute = useCallback(() => {
@@ -1301,20 +1341,56 @@ export default function AnimeViewer({
     [videoRef]
   )
 
+  const selectSpeed = useCallback(
+    (newSpeed: number) => {
+      setPlaybackRate(newSpeed)
+      playbackRateRef.current = newSpeed
+      if (videoRef.current) {
+        videoRef.current.playbackRate = newSpeed
+      }
+      showOsd(`Speed ${newSpeed}x`)
+      try {
+        localStorage.setItem('autakimi-anime-playback-rate', String(newSpeed))
+      } catch {}
+    },
+    [videoRef, showOsd]
+  )
+
   const changeSpeed = useCallback(() => {
-    const speedOptions = [0.5, 0.75, 1, 1.25, 1.5, 2]
+    const speedOptions = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
     const curIdx = speedOptions.indexOf(playbackRate)
     const nextIdx = (curIdx + 1) % speedOptions.length
-    const newSpeed = speedOptions[nextIdx]
-    setPlaybackRate(newSpeed)
-    playbackRateRef.current = newSpeed
-    if (videoRef.current) {
-      videoRef.current.playbackRate = newSpeed
-    }
+    selectSpeed(speedOptions[nextIdx])
+  }, [playbackRate, selectSpeed])
+
+  const captureScreenshot = useCallback(() => {
+    const video = videoRef.current
+    if (!video || videoType === 'embed' || video.videoWidth <= 0 || video.videoHeight <= 0) return
     try {
-      localStorage.setItem('autakimi-anime-playback-rate', String(newSpeed))
-    } catch {}
-  }, [playbackRate, videoRef])
+      const canvas = document.createElement('canvas')
+      canvas.width = video.videoWidth
+      canvas.height = video.videoHeight
+      const ctx = canvas.getContext('2d')
+      if (!ctx) return
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height)
+      canvas.toBlob((blob) => {
+        if (!blob) return
+        const url = URL.createObjectURL(blob)
+        const a = document.createElement('a')
+        const safeTitle = (effectiveManga?.title || 'anime').replace(/[^a-z0-9_-]+/gi, '_').slice(0, 40)
+        const epNum = effectiveChapter?.number ?? 'ep'
+        a.href = url
+        a.download = `autakimi-${safeTitle}-ep${epNum}.png`
+        document.body.appendChild(a)
+        a.click()
+        a.remove()
+        setTimeout(() => URL.revokeObjectURL(url), 1000)
+        showOsd('Screenshot saved')
+      }, 'image/png')
+    } catch {
+      showOsd('Screenshot blocked by stream')
+    }
+  }, [videoRef, videoType, effectiveManga?.title, effectiveChapter?.number, showOsd])
 
   const toggleFullscreen = useCallback(async () => {
     // Inline mode uses Element.requestFullscreen() so ONLY the video container (not Sidebar/Episodes) enters fullscreen
@@ -1492,7 +1568,9 @@ export default function AnimeViewer({
     reloadPlayer,
     isInline,
     isTheaterMode,
-    onToggleTheaterMode
+    onToggleTheaterMode,
+    playbackRate,
+    selectSpeed
   })
   keyboardCtxRef.current = {
     videoType,
@@ -1514,7 +1592,9 @@ export default function AnimeViewer({
     reloadPlayer,
     isInline,
     isTheaterMode,
-    onToggleTheaterMode
+    onToggleTheaterMode,
+    playbackRate,
+    selectSpeed
   }
 
   // Keyboard Shortcuts (disabled in Mini PiP so users can search/type freely in main pages)
@@ -1568,7 +1648,7 @@ export default function AnimeViewer({
         case 'j':
           e.preventDefault()
           if (ctx.videoType !== 'embed' && videoRef.current) {
-            ctx.seekBy(-10)
+            ctx.seekBy(e.shiftKey ? -85 : -10)
           } else {
             try {
               iframeRef.current?.contentWindow?.postMessage({ type: 'seek', offset: -10 }, '*')
@@ -1579,11 +1659,31 @@ export default function AnimeViewer({
         case 'l':
           e.preventDefault()
           if (ctx.videoType !== 'embed' && videoRef.current) {
-            ctx.seekBy(10)
+            ctx.seekBy(e.shiftKey ? 85 : 10)
           } else {
             try {
               iframeRef.current?.contentWindow?.postMessage({ type: 'seek', offset: 10 }, '*')
             } catch {}
+          }
+          break
+        case '<':
+        case ',':
+          if (ctx.videoType !== 'embed') {
+            e.preventDefault()
+            const opts = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
+            const idx = opts.indexOf(ctx.playbackRate)
+            const prevIdx = idx === -1 ? 2 : Math.max(0, idx - 1)
+            ctx.selectSpeed(opts[prevIdx])
+          }
+          break
+        case '>':
+        case '.':
+          if (ctx.videoType !== 'embed') {
+            e.preventDefault()
+            const opts = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
+            const idx = opts.indexOf(ctx.playbackRate)
+            const nextIdx = idx === -1 ? 2 : Math.min(opts.length - 1, idx + 1)
+            ctx.selectSpeed(opts[nextIdx])
           }
           break
         case 's':
@@ -1719,6 +1819,11 @@ export default function AnimeViewer({
         className="absolute inset-0 w-full h-full flex items-center justify-center bg-black overflow-hidden"
         onClick={togglePlay}
         onDoubleClick={isMini ? () => onExpandMini?.() : toggleFullscreen}
+        onWheel={(e) => {
+          if (isMini || isEpisodesOpen) return
+          e.preventDefault()
+          adjustVolume(e.deltaY < 0 ? 0.05 : -0.05)
+        }}
       >
         <video
           ref={videoRef}
@@ -1779,6 +1884,12 @@ export default function AnimeViewer({
               />
             ))}
         </video>
+
+        {osdMessage && !isMini && (
+          <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 px-4 py-2 rounded-xl bg-black/75 backdrop-blur-md border border-white/15 text-white text-sm font-bold tracking-wide pointer-events-none z-40 shadow-2xl animate-in fade-in zoom-in-95 duration-150">
+            {osdMessage}
+          </div>
+        )}
 
         {isBuffering && (
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-20">
@@ -2331,6 +2442,8 @@ export default function AnimeViewer({
               onToggleMute={toggleMute}
               onVolumeChange={handleVolumeChange}
               onChangeSpeed={changeSpeed}
+              onSelectSpeed={selectSpeed}
+              onCaptureScreenshot={captureScreenshot}
               onCycleVideoFit={cycleVideoFit}
               onToggleFullscreen={toggleFullscreen}
               onTogglePiP={togglePiP}
