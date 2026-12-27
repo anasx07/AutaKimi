@@ -558,6 +558,12 @@ export default function AnimeViewer({
     setCurrentQualityLabel,
     mp4QualityLabel,
     setMp4QualityLabel,
+    audioTracks,
+    selectedAudioTrack,
+    hlsSubtitleTracks,
+    selectedHlsSubtitleTrack,
+    handleAudioTrackChange,
+    handleHlsSubtitleTrackChange,
     handleLoadedMetadata,
     handleQualityChange,
     clearWatchdog
@@ -2332,9 +2338,34 @@ export default function AnimeViewer({
               onPrevEpisode={() => prevEpisode && setEffectiveEpisode(prevEpisode)}
               onNextEpisode={() => nextEpisode && setEffectiveEpisode(nextEpisode)}
               skipTimes={skipTimes}
-              subtitleTracks={subtitleTracks}
-              activeSubtitleIdx={activeSubtitleIdx}
-              onSelectSubtitle={setActiveSubtitleIdx}
+              subtitleTracks={
+                subtitleTracks.length > 0
+                  ? subtitleTracks
+                  : hlsSubtitleTracks.map((t) => ({
+                      url: `hls-track-${t.id}`,
+                      label: t.label,
+                      lang: t.lang,
+                      default: t.default
+                    }))
+              }
+              activeSubtitleIdx={
+                subtitleTracks.length > 0
+                  ? activeSubtitleIdx
+                  : selectedHlsSubtitleTrack >= 0
+                    ? hlsSubtitleTracks.findIndex((t) => t.id === selectedHlsSubtitleTrack)
+                    : -1
+              }
+              onSelectSubtitle={
+                subtitleTracks.length > 0
+                  ? setActiveSubtitleIdx
+                  : (idx) =>
+                      handleHlsSubtitleTrackChange(
+                        idx >= 0 ? (hlsSubtitleTracks[idx]?.id ?? idx) : -1
+                      )
+              }
+              audioTracks={audioTracks}
+              selectedAudioTrack={selectedAudioTrack}
+              onSelectAudioTrack={handleAudioTrackChange}
             />
           )}
 

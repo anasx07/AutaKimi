@@ -17,6 +17,13 @@ function formatTime(seconds: number): string {
   return `${pad(m)}:${pad(s)}`
 }
 
+export interface MediaTrackOption {
+  id: number
+  label: string
+  lang?: string
+  default?: boolean
+}
+
 export interface UseHlsPlayerOptions {
   episodeKey?: string
   activeServerUrl?: string
@@ -73,6 +80,10 @@ export function useHlsPlayer({
   const [selectedQuality, setSelectedQuality] = useState<number>(-1) // -1 = Auto
   const [currentQualityLabel, setCurrentQualityLabel] = useState<string>('')
   const [mp4QualityLabel, setMp4QualityLabel] = useState<string>('')
+  const [audioTracks, setAudioTracks] = useState<MediaTrackOption[]>([])
+  const [selectedAudioTrack, setSelectedAudioTrack] = useState<number>(-1)
+  const [hlsSubtitleTracks, setHlsSubtitleTracks] = useState<MediaTrackOption[]>([])
+  const [selectedHlsSubtitleTrack, setSelectedHlsSubtitleTrack] = useState<number>(-1)
 
   const clearWatchdog = useCallback(() => {
     if (watchdogRef.current) {
@@ -95,6 +106,10 @@ export function useHlsPlayer({
     setSelectedQuality(-1)
     setCurrentQualityLabel('')
     setMp4QualityLabel('')
+    setAudioTracks([])
+    setSelectedAudioTrack(-1)
+    setHlsSubtitleTracks([])
+    setSelectedHlsSubtitleTrack(-1)
 
     if (!activeServerUrl) return
 
@@ -176,9 +191,38 @@ export function useHlsPlayer({
           hls.loadSource(playbackUrl)
           hls.attachMedia(video)
 
+          const syncAudioTracks = () => {
+            if (!isMounted) return
+            const tracks = (hls.audioTracks || []).map((t, idx) => ({
+              id: typeof t.id === 'number' ? t.id : idx,
+              label: t.name || t.lang?.toUpperCase() || `Audio ${idx + 1}`,
+              lang: t.lang,
+              default: Boolean(t.default)
+            }))
+            setAudioTracks(tracks)
+            setSelectedAudioTrack(hls.audioTrack >= 0 ? hls.audioTrack : tracks.length > 0 ? 0 : -1)
+          }
+
+          const syncSubtitleTracks = () => {
+            if (!isMounted) return
+            const tracks = (hls.subtitleTracks || []).map((t, idx) => ({
+              id: typeof t.id === 'number' ? t.id : idx,
+              label: t.name || t.lang?.toUpperCase() || `Track ${idx + 1}`,
+              lang: t.lang,
+              default: Boolean(t.default)
+            }))
+            setHlsSubtitleTracks(tracks)
+            setSelectedHlsSubtitleTrack(hls.subtitleTrack)
+          }
+
+          hls.on(Hls.Events.AUDIO_TRACKS_UPDATED, syncAudioTracks)
+          hls.on(Hls.Events.SUBTITLE_TRACKS_UPDATED, syncSubtitleTracks)
+
           hls.on(Hls.Events.MANIFEST_PARSED, (_event, data) => {
             clearWatchdog()
             if (isMounted) {
+              syncAudioTracks()
+              syncSubtitleTracks()
               const rawLevels = (data as any)?.levels || hls.levels || []
               if (rawLevels && rawLevels.length > 0) {
                 const sorted = normalizeQualityLevels(
@@ -400,6 +444,21 @@ export function useHlsPlayer({
     [qualityLevels]
   )
 
+  const handleAudioTrackChange = useCallback((trackId: number) => {
+    setSelectedAudioTrack(trackId)
+    if (hlsRef.current) {
+      hlsRef.current.audioTrack = trackId
+    }
+  }, [])
+
+  const handleHlsSubtitleTrackChange = useCallback((trackId: number) => {
+    setSelectedHlsSubtitleTrack(trackId)
+    if (hlsRef.current) {
+      hlsRef.current.subtitleTrack = trackId
+      hlsRef.current.subtitleDisplay = trackId >= 0
+    }
+  }, [])
+
   return {
     videoRef,
     hlsRef,
@@ -413,6 +472,12 @@ export function useHlsPlayer({
     setCurrentQualityLabel,
     mp4QualityLabel,
     setMp4QualityLabel,
+    audioTracks,
+    selectedAudioTrack,
+    hlsSubtitleTracks,
+    selectedHlsSubtitleTrack,
+    handleAudioTrackChange,
+    handleHlsSubtitleTrackChange,
     handleLoadedMetadata,
     handleQualityChange,
     clearWatchdog
