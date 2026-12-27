@@ -31,6 +31,7 @@ import type { EpisodeSkipTimes } from '@common/services/skipTimes.service'
 import type { StreamSubtitleTrack } from '@common/services/episodePrefetch.service'
 import type { MediaTrackOption } from '../hooks/useHlsPlayer'
 import { Button } from '@renderer/shared/ui'
+import { AppIconGraphic } from '@renderer/shared/ui/AppIconGraphic'
 import { cn } from '@renderer/shared/lib/utils'
 
 export interface QualityLevel {
@@ -509,8 +510,8 @@ export const VideoControls = memo(function VideoControls({
         </div>
 
         {/* Center Branding / Player Indicator */}
-        <div className="absolute left-1/2 -translate-x-1/2 hidden sm:flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/5 border border-white/10 backdrop-blur-md select-none pointer-events-none shadow-sm">
-          <span className="w-1.5 h-1.5 rounded-full bg-primary animate-pulse" />
+        <div className="absolute left-1/2 -translate-x-1/2 hidden sm:flex items-center gap-1.5 pl-1.5 pr-3 py-1 rounded-full bg-white/5 border border-white/10 backdrop-blur-md select-none pointer-events-none shadow-sm">
+          <AppIconGraphic className="h-4 w-4" label="AutaKimi" />
           <span className="text-[11px] font-black tracking-wider uppercase italic text-white/90">
             AutaKimi <span className="text-primary not-italic font-bold">Player</span>
           </span>
