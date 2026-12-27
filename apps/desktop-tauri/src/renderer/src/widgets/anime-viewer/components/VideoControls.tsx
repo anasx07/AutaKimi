@@ -30,7 +30,7 @@ import {
 import type { EpisodeSkipTimes } from '@common/services/skipTimes.service'
 import type { StreamSubtitleTrack } from '@common/services/episodePrefetch.service'
 import type { MediaTrackOption } from '../hooks/useHlsPlayer'
-import { Button } from '@renderer/shared/ui'
+import { Button, ShinobiCatMark } from '@renderer/shared/ui'
 import { cn } from '@renderer/shared/lib/utils'
 
 export interface QualityLevel {
@@ -510,37 +510,7 @@ export const VideoControls = memo(function VideoControls({
 
         {/* Center Branding / Player Indicator */}
         <div className="absolute left-1/2 -translate-x-1/2 hidden sm:flex items-center gap-1.5 pl-2 pr-3 py-1 rounded-full bg-white/5 border border-white/10 backdrop-blur-md select-none pointer-events-none shadow-sm">
-          <svg
-            viewBox="56 44 156 120"
-            aria-hidden="true"
-            className="h-4 w-5 shrink-0 text-white/90"
-            fill="none"
-            xmlns="http://www.w3.org/2000/svg"
-          >
-            {/* Theme-adaptive headband tail */}
-            <path
-              d="M170 85 L204 74 L193 87 L205 96 L170 95 Z"
-              className="fill-primary"
-            />
-            {/* Signature Shinobi Cat head silhouette */}
-            <path
-              d="M72 132 C64 114 65 86 72 56 C73 50 78 48 83 52 L103 68 C114 65 126 65 137 68 L157 52 C162 48 167 50 168 56 C175 86 176 114 168 132 C159 149 140 156 120 156 C100 156 81 149 72 132 Z"
-              fill="rgba(255,255,255,0.08)"
-              stroke="currentColor"
-              strokeWidth="10"
-              strokeLinejoin="round"
-            />
-            {/* Theme-adaptive headband strap */}
-            <path
-              d="M66 86 Q120 75 174 86 L174 103 Q120 92 66 103 Z"
-              className="fill-primary"
-            />
-            {/* Metal plate highlight */}
-            <rect x="98" y="81" width="44" height="17" rx="5" fill="rgba(255,255,255,0.88)" />
-            {/* Eyes */}
-            <circle cx="99" cy="123" r="8" fill="currentColor" />
-            <circle cx="141" cy="123" r="8" fill="currentColor" />
-          </svg>
+          <ShinobiCatMark className="h-4 w-5 text-white/90" label="AutaKimi" />
           <span className="text-[11px] font-black tracking-wider uppercase italic text-white/90">
             AutaKimi <span className="text-primary not-italic font-bold">Player</span>
           </span>
