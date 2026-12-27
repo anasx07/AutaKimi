@@ -56,6 +56,7 @@ export const StoreInitializer: React.FC<StoreInitializerProps> = ({ children }) 
         const savedHistoryMediaType = lockMediaTabsVal ? effectiveBaseMedia : ((rawSettings['history_media_type'] as 'manga' | 'anime') || (savedBrowseMediaType === 'anime' ? 'anime' : undefined))
         useSettingsStore.setState({
           devMode: devModeVal,
+          autoSkipIntro: rawSettings['autoSkipIntro'] === 'true',
           lockMediaTabs: lockMediaTabsVal,
           ...(savedBrowseMediaType === 'anime' || savedBrowseMediaType === 'manga'
             ? { browseMediaType: savedBrowseMediaType }
