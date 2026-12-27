@@ -435,6 +435,20 @@ export default function AnimeViewer({
   const s = servers[activeServerIdx]
   const activeServerUrl = typeof s === 'object' ? (s as any)?.url : s
   const videoType = useMemo(() => detectVideoStreamType(s), [s])
+  const subtitleTracks = useMemo(
+    () => (typeof s === 'object' && Array.isArray(s?.subtitles) ? s.subtitles : []),
+    [s]
+  )
+  const [activeSubtitleIdx, setActiveSubtitleIdx] = useState<number>(-1)
+
+  useEffect(() => {
+    if (subtitleTracks.length === 0) {
+      setActiveSubtitleIdx(-1)
+      return
+    }
+    const defaultIdx = subtitleTracks.findIndex((sub) => sub.default)
+    setActiveSubtitleIdx(defaultIdx >= 0 ? defaultIdx : 0)
+  }, [activeServerUrl, subtitleTracks])
 
   const failoverToNextServer = useCallback(
     (reason?: string) => {
@@ -977,6 +991,14 @@ export default function AnimeViewer({
       markChapterRead(effectiveManga.id, effectiveChapter.id, true, currentSec)
     }
   }
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video || !video.textTracks) return
+    for (let i = 0; i < video.textTracks.length; i++) {
+      video.textTracks[i].mode = i === activeSubtitleIdx ? 'showing' : 'disabled'
+    }
+  }, [activeSubtitleIdx, subtitleTracks, videoRef])
 
   const handleVideoEnded = () => {
     setIsPlaying(false)
@@ -2300,6 +2322,9 @@ export default function AnimeViewer({
               onPrevEpisode={() => prevEpisode && setEffectiveEpisode(prevEpisode)}
               onNextEpisode={() => nextEpisode && setEffectiveEpisode(nextEpisode)}
               skipTimes={skipTimes}
+              subtitleTracks={subtitleTracks}
+              activeSubtitleIdx={activeSubtitleIdx}
+              onSelectSubtitle={setActiveSubtitleIdx}
             />
           )}
 

@@ -10,11 +10,19 @@ export const DEFAULT_EPISODE_PREFETCH_MAX_ENTRIES = 12;
 
 export type VideoStreamType = "hls" | "mp4" | "embed";
 
+export interface StreamSubtitleTrack {
+  url: string;
+  lang?: string;
+  label?: string;
+  default?: boolean;
+}
+
 export interface NormalizedStreamServer {
   name: string;
   url: string;
   type: VideoStreamType;
   headers?: Record<string, string>;
+  subtitles?: StreamSubtitleTrack[];
 }
 
 export interface ServerProbeResult {
@@ -164,6 +172,19 @@ export function normalizeStreamServers(
         const obj = srv as Record<string, unknown>;
         const url =
           typeof obj.url === "string" ? obj.url : String(obj.url || "");
+        const subtitles = Array.isArray(obj.subtitles)
+          ? obj.subtitles
+              .filter(
+                (sub): sub is Record<string, unknown> =>
+                  Boolean(sub && typeof sub === "object" && typeof (sub as Record<string, unknown>).url === "string" && (sub as Record<string, unknown>).url),
+              )
+              .map((sub): StreamSubtitleTrack => ({
+                url: String(sub.url),
+                lang: typeof sub.lang === "string" ? sub.lang : undefined,
+                label: typeof sub.label === "string" ? sub.label : undefined,
+                default: typeof sub.default === "boolean" ? sub.default : undefined,
+              }))
+          : undefined;
         return {
           name:
             typeof obj.name === "string" && obj.name
@@ -175,6 +196,7 @@ export function normalizeStreamServers(
             obj.headers && typeof obj.headers === "object"
               ? (obj.headers as Record<string, string>)
               : undefined,
+          subtitles: subtitles && subtitles.length > 0 ? subtitles : undefined,
         };
       }
       const url = String(srv || "");
