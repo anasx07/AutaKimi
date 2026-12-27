@@ -547,6 +547,7 @@ export default function AnimeViewer({
     handleQualityChange,
     clearWatchdog
   } = useHlsPlayer({
+    episodeKey: effectiveChapter?.id,
     activeServerUrl,
     videoType,
     serverConfig: s,

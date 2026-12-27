@@ -18,6 +18,7 @@ function formatTime(seconds: number): string {
 }
 
 export interface UseHlsPlayerOptions {
+  episodeKey?: string
   activeServerUrl?: string
   videoType: 'hls' | 'mp4' | 'embed'
   serverConfig?: any
@@ -34,6 +35,7 @@ export interface UseHlsPlayerOptions {
 }
 
 export function useHlsPlayer({
+  episodeKey,
   activeServerUrl,
   videoType,
   serverConfig,
@@ -52,7 +54,16 @@ export function useHlsPlayer({
   const hlsRef = useRef<Hls | null>(null)
   const watchdogRef = useRef<NodeJS.Timeout | null>(null)
   const hasResumedRef = useRef(false)
+  const serverSwitchResumeRef = useRef<number>(0)
+  const prevEpisodeKeyRef = useRef<string | undefined>(episodeKey)
   const startPausedRef = useRef(startPaused)
+
+  useEffect(() => {
+    if (prevEpisodeKeyRef.current !== episodeKey) {
+      prevEpisodeKeyRef.current = episodeKey
+      serverSwitchResumeRef.current = 0
+    }
+  }, [episodeKey])
 
   useEffect(() => {
     startPausedRef.current = startPaused
@@ -285,9 +296,19 @@ export function useHlsPlayer({
     setupPlayer()
 
     const videoEl = videoRef.current
+    const currentEpisodeKey = episodeKey
     return () => {
       isMounted = false
       clearWatchdog()
+      if (
+        videoEl &&
+        currentEpisodeKey &&
+        prevEpisodeKeyRef.current === currentEpisodeKey &&
+        Number.isFinite(videoEl.currentTime) &&
+        videoEl.currentTime > 1
+      ) {
+        serverSwitchResumeRef.current = videoEl.currentTime
+      }
       if (hlsRef.current) {
         hlsRef.current.destroy()
         hlsRef.current = null
@@ -299,6 +320,7 @@ export function useHlsPlayer({
       }
     }
   }, [
+    episodeKey,
     activeServerUrl,
     videoType,
     headersKey,
@@ -325,8 +347,13 @@ export function useHlsPlayer({
       setMp4QualityLabel(`${video.videoHeight}p`)
     }
 
-    // Seamless exact handoff between Inline Watch <-> Bottom-Right PiP takes precedence
-    if (!hasResumedRef.current && exactHandoffSeconds > 0 && exactHandoffSeconds < dur - 1) {
+    // Exact timestamp preservation across server switches & Inline <-> PiP handoff takes precedence
+    const switchResumeSec = serverSwitchResumeRef.current
+    if (!hasResumedRef.current && switchResumeSec > 1 && (dur === 0 || switchResumeSec < dur - 1)) {
+      video.currentTime = switchResumeSec
+      serverSwitchResumeRef.current = 0
+      hasResumedRef.current = true
+    } else if (!hasResumedRef.current && exactHandoffSeconds > 0 && exactHandoffSeconds < dur - 1) {
       video.currentTime = exactHandoffSeconds
       hasResumedRef.current = true
     } else if (
