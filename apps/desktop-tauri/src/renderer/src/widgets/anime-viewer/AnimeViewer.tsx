@@ -19,11 +19,6 @@ import {
 import type { Chapter } from '@common/types'
 import { computeContiguousBufferedPercent } from '@common/utils/videoQuality'
 import {
-  parseEpisodeNumber,
-  evaluateSkipUIState,
-  type EpisodeSkipTimes
-} from '@common/services/skipTimes.service'
-import {
   detectVideoStreamType,
   selectPreferredServerIndex,
   makeEpisodePrefetchKey,
@@ -52,6 +47,9 @@ import { MiniPipControls } from './components/MiniPipControls'
 import { useHlsPlayer } from './hooks/useHlsPlayer'
 import { useMediaSession } from './hooks/useMediaSession'
 import { useAmbientGlow } from './hooks/useAmbientGlow'
+import { useSkipTimes } from './hooks/useSkipTimes'
+import { useServerFailover } from './hooks/useServerFailover'
+import { usePlayerShortcuts } from './hooks/usePlayerShortcuts'
 import {
   usePipPlayerStore,
   recordLivePlaybackSeconds,
@@ -65,7 +63,6 @@ import {
 } from '@renderer/app/components/pipPlayerStore'
 
 import {
-  isTextEditableTarget,
   mapEntryToServerItems,
   resolveEffectiveServerIndex,
   fetchAndNormalizeEpisode,
@@ -176,7 +173,6 @@ export default function AnimeViewer({
   const [resumeNotice, setResumeNotice] = useState<string | null>(null)
   const [osdMessage, setOsdMessage] = useState<string | null>(null)
   const osdTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const autoSkippedIntroRef = useRef(false)
 
   const showOsd = useCallback((message: string) => {
     setOsdMessage(message)
@@ -322,25 +318,11 @@ export default function AnimeViewer({
   const [isSwitchingServer, setIsSwitchingServer] = useState(false)
   const [switchingNotice, setSwitchingNotice] = useState<string | null>(null)
   const [autoNextCountdown, setAutoNextCountdown] = useState<number | null>(null)
-  const [skipTimes, setSkipTimes] = useState<EpisodeSkipTimes | null>(null)
-  const [outroDismissed, setOutroDismissed] = useState(false)
-  const [outroCountdown, setOutroCountdown] = useState<number | null>(null)
-  const outroTriggeredRef = useRef(false)
   const { autoNextAnime, setAutoNextAnime, autoSwitchServer, autoSkipIntro } = useSettingsStore()
 
   const controlsTimeoutRef = useRef<any | null>(null)
-  const failoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const loadGenerationRef = useRef(0)
   const prefetchedTransitionsRef = useRef<Set<string>>(new Set())
-
-  useEffect(() => {
-    return () => {
-      if (failoverTimerRef.current) {
-        clearTimeout(failoverTimerRef.current)
-        failoverTimerRef.current = null
-      }
-    }
-  }, [])
 
   // Cinema Mode: Auto-hide controls
   useEffect(() => {
@@ -406,62 +388,6 @@ export default function AnimeViewer({
     return () => clearTimeout(timer)
   }, [autoNextCountdown, nextEpisode, setEffectiveEpisode])
 
-  // Reset Skip Intro / Outro state when episode changes
-  useEffect(() => {
-    setSkipTimes(null)
-    setOutroDismissed(false)
-    setOutroCountdown(null)
-    outroTriggeredRef.current = false
-    autoSkippedIntroRef.current = false
-  }, [effectiveChapter?.id])
-
-  // Resolve AniSkip OP / ED timestamps via MAL ID (tracker -> AniList search)
-  const durationBucket = duration > 60 ? Math.floor(duration) : 0
-  useEffect(() => {
-    if (!effectiveManga || !effectiveChapter) return
-    const episodeNumber = parseEpisodeNumber(effectiveChapter.number, effectiveChapter.title)
-    if (!episodeNumber) return
-
-    let cancelled = false
-    const loadSkipTimes = async () => {
-      try {
-        let malId: number | undefined
-        let anilistId: number | undefined
-        const trackers = await DataService.tracker.getByManga(effectiveManga.id).catch(() => [])
-        if (Array.isArray(trackers)) {
-          const malTracker = trackers.find((t: any) => t.provider === 'mal')
-          const aniTracker = trackers.find((t: any) => t.provider === 'anilist')
-          const rawMal = malTracker
-            ? Number(malTracker.remoteId ?? (malTracker as any).remote_id)
-            : 0
-          const rawAni = aniTracker
-            ? Number(aniTracker.remoteId ?? (aniTracker as any).remote_id)
-            : 0
-          if (Number.isFinite(rawMal) && rawMal > 0) malId = rawMal
-          if (Number.isFinite(rawAni) && rawAni > 0) anilistId = rawAni
-        }
-
-        const result = await DataService.tracker.getSkipTimes({
-          malId,
-          anilistId,
-          title: effectiveManga.title,
-          episodeNumber,
-          episodeLength: durationBucket
-        })
-        if (!cancelled && result) {
-          setSkipTimes(result)
-        }
-      } catch {
-        // Silent failure: fallback UI remains active
-      }
-    }
-
-    loadSkipTimes()
-    return () => {
-      cancelled = true
-    }
-  }, [effectiveManga, effectiveChapter, durationBucket])
-
   const s = servers[activeServerIdx]
   const activeServerUrl = typeof s === 'object' ? (s as any)?.url : s
   const videoType = useMemo(() => detectVideoStreamType(s), [s])
@@ -480,89 +406,16 @@ export default function AnimeViewer({
     setActiveSubtitleIdx(defaultIdx >= 0 ? defaultIdx : 0)
   }, [activeServerUrl, subtitleTracks])
 
-  const failoverToNextServer = useCallback(
-    (reason?: string) => {
-      console.warn(`[AnimeViewer] Server failover triggered: ${reason || 'Unknown failure'}`)
-
-      setServers((prevServers) => {
-        if (!prevServers || prevServers.length === 0) {
-          setError(reason || 'Failed to play video stream on this server.')
-          return prevServers
-        }
-
-        // Mark current server as dead
-        const updated = [...prevServers]
-        if (updated[activeServerIdx]) {
-          updated[activeServerIdx] = {
-            ...updated[activeServerIdx],
-            status: 'dead',
-            error: reason
-          }
-        }
-
-        if (!autoSwitchServer || updated.length <= 1) {
-          setError(reason || `Server ${activeServerIdx + 1} failed to respond.`)
-          return updated
-        }
-
-        // Search for next viable server:
-        // Priority 1: Next server that is known 'alive' AND direct stream
-        let nextIdx = -1
-        for (let step = 1; step < updated.length; step++) {
-          const checkIdx = (activeServerIdx + step) % updated.length
-          const srv = updated[checkIdx]
-          if (srv?.status === 'alive' && (srv.type === 'hls' || srv.type === 'mp4')) {
-            nextIdx = checkIdx
-            break
-          }
-        }
-
-        // Priority 2: Next server that is known 'alive' (any type)
-        if (nextIdx === -1) {
-          for (let step = 1; step < updated.length; step++) {
-            const checkIdx = (activeServerIdx + step) % updated.length
-            if (updated[checkIdx]?.status === 'alive') {
-              nextIdx = checkIdx
-              break
-            }
-          }
-        }
-
-        // Priority 3: Next server that is 'checking' or 'untested'
-        if (nextIdx === -1) {
-          for (let step = 1; step < updated.length; step++) {
-            const checkIdx = (activeServerIdx + step) % updated.length
-            if (updated[checkIdx]?.status !== 'dead') {
-              nextIdx = checkIdx
-              break
-            }
-          }
-        }
-
-        if (nextIdx !== -1) {
-          const target = updated[nextIdx]
-          const targetName = target.name || `Server ${nextIdx + 1}`
-          setIsSwitchingServer(true)
-          setSwitchingNotice(`Switching to ${targetName} (${nextIdx + 1}/${updated.length})`)
-
-          if (failoverTimerRef.current) {
-            clearTimeout(failoverTimerRef.current)
-          }
-          failoverTimerRef.current = setTimeout(() => {
-            failoverTimerRef.current = null
-            setActiveServerIdx(nextIdx)
-            setIsSwitchingServer(false)
-            setError(null)
-          }, 350)
-        } else {
-          setError('All streaming servers for this episode were tested and unreachable.')
-        }
-
-        return updated
-      })
-    },
-    [activeServerIdx, autoSwitchServer]
-  )
+  const { failoverToNextServer, handleManualSwitch } = useServerFailover({
+    servers,
+    setServers,
+    activeServerIdx,
+    setActiveServerIdx,
+    autoSwitchServer,
+    setError,
+    setIsSwitchingServer,
+    setSwitchingNotice
+  })
 
   // Modular HLS and video player hook
   const {
@@ -642,27 +495,6 @@ export default function AnimeViewer({
       }
     }
   }, [videoRef, effectiveManga?.id, effectiveChapter?.id])
-
-  const handleManualSwitch = useCallback(() => {
-    if (servers.length <= 1) return
-
-    // Find next server (prefer alive or not dead)
-    let nextIdx = (activeServerIdx + 1) % servers.length
-    for (let step = 1; step < servers.length; step++) {
-      const checkIdx = (activeServerIdx + step) % servers.length
-      if (servers[checkIdx]?.status !== 'dead') {
-        nextIdx = checkIdx
-        break
-      }
-    }
-
-    setActiveServerIdx(nextIdx)
-    const targetServer = servers[nextIdx]
-    const sName = typeof targetServer === 'object' ? targetServer.name : targetServer
-    if (sName) {
-      localStorage.setItem('autakimi-anime-preferred-server', sName)
-    }
-  }, [servers, activeServerIdx])
 
   const effectiveMangaRef = useRef(effectiveManga)
   effectiveMangaRef.current = effectiveManga
@@ -1201,81 +1033,28 @@ export default function AnimeViewer({
     isPlaying
   })
 
-  const skipUIState = useMemo(
-    () =>
-      evaluateSkipUIState({
-        skipTimes,
-        currentTime,
-        duration,
-        hasNextEpisode: Boolean(nextEpisode),
-        outroDismissed
-      }),
-    [skipTimes, currentTime, duration, nextEpisode, outroDismissed]
-  )
-
-  const handleSkipIntro = useCallback(() => {
-    if (
-      videoType !== 'embed' &&
-      videoRef.current &&
-      skipTimes?.op &&
-      currentTime >= skipTimes.op.startTime &&
-      currentTime < skipTimes.op.endTime
-    ) {
-      seekTo(skipTimes.op.endTime)
-      showOsd('Skipped Intro')
-    }
-  }, [videoType, videoRef, skipTimes, currentTime, seekTo, showOsd])
-
-  // Optional Auto-Skip Intro when enabled in Anime Settings
-  useEffect(() => {
-    if (
-      !autoSkipIntro ||
-      videoType === 'embed' ||
-      !skipTimes?.op ||
-      autoSkippedIntroRef.current ||
-      !videoRef.current
-    ) {
-      return
-    }
-    if (currentTime >= skipTimes.op.startTime && currentTime < skipTimes.op.endTime - 1) {
-      autoSkippedIntroRef.current = true
-      seekTo(skipTimes.op.endTime)
-      showOsd('Auto-skipped Intro')
-    }
-  }, [autoSkipIntro, videoType, skipTimes, currentTime, videoRef, seekTo, showOsd])
-
-  // Start optional 10s outro countdown when entering AniSkip ED segment with autoNextAnime enabled
-  useEffect(() => {
-    if (
-      skipUIState.isExactOutro &&
-      autoNextAnime &&
-      autoNextCountdown === null &&
-      !outroTriggeredRef.current
-    ) {
-      outroTriggeredRef.current = true
-      setOutroCountdown(10)
-    } else if (!skipUIState.isExactOutro || !autoNextAnime) {
-      if (outroCountdown !== null) {
-        setOutroCountdown(null)
-      }
-      if (!skipUIState.isExactOutro) {
-        outroTriggeredRef.current = false
-      }
-    }
-  }, [skipUIState.isExactOutro, autoNextAnime, autoNextCountdown, outroCountdown])
-
-  useEffect(() => {
-    if (outroCountdown === null) return
-    if (outroCountdown <= 0) {
-      setOutroCountdown(null)
-      if (nextEpisode) setEffectiveEpisode(nextEpisode)
-      return
-    }
-    const timer = setTimeout(() => {
-      setOutroCountdown((prev) => (prev !== null ? prev - 1 : null))
-    }, 1000)
-    return () => clearTimeout(timer)
-  }, [outroCountdown, nextEpisode, setEffectiveEpisode])
+  const {
+    skipTimes,
+    skipUIState,
+    outroCountdown,
+    setOutroCountdown,
+    setOutroDismissed,
+    handleSkipIntro
+  } = useSkipTimes({
+    manga: effectiveManga,
+    chapter: effectiveChapter,
+    nextEpisode,
+    videoRef,
+    videoType,
+    currentTime,
+    duration,
+    autoNextAnime,
+    autoSkipIntro,
+    autoNextCountdown,
+    seekTo,
+    showOsd,
+    setEffectiveEpisode
+  })
 
   const adjustVolume = useCallback(
     (delta: number) => {
@@ -1548,251 +1327,39 @@ export default function AnimeViewer({
     }
   }, [videoRef])
 
-  const keyboardCtxRef = useRef({
-    videoType,
-    togglePlay,
-    stopHold2x,
-    seekBy,
-    handleSkipIntro,
-    togglePiP,
-    adjustVolume,
-    toggleFullscreen,
-    isFullscreen,
-    toggleMute,
-    nextEpisode,
-    prevEpisode,
-    isEpisodesOpen,
-    setIsEpisodesOpen,
-    setEffectiveEpisode,
-    closeAndStopPlayer,
-    reloadPlayer,
-    isInline,
-    isTheaterMode,
-    onToggleTheaterMode,
-    playbackRate,
-    selectSpeed
+  usePlayerShortcuts({
+    enabled: !isMini,
+    videoRef,
+    iframeRef,
+    spaceHoldTimerRef,
+    isHold2xRef,
+    spaceDownRef,
+    setIsHold2x,
+    context: {
+      videoType,
+      togglePlay,
+      stopHold2x,
+      seekBy,
+      handleSkipIntro,
+      togglePiP,
+      adjustVolume,
+      toggleFullscreen,
+      isFullscreen,
+      toggleMute,
+      nextEpisode,
+      prevEpisode,
+      isEpisodesOpen,
+      setIsEpisodesOpen,
+      setEffectiveEpisode,
+      closeAndStopPlayer,
+      reloadPlayer,
+      isInline,
+      isTheaterMode,
+      onToggleTheaterMode,
+      playbackRate,
+      selectSpeed
+    }
   })
-  keyboardCtxRef.current = {
-    videoType,
-    togglePlay,
-    stopHold2x,
-    seekBy,
-    handleSkipIntro,
-    togglePiP,
-    adjustVolume,
-    toggleFullscreen,
-    isFullscreen,
-    toggleMute,
-    nextEpisode,
-    prevEpisode,
-    isEpisodesOpen,
-    setIsEpisodesOpen,
-    setEffectiveEpisode,
-    closeAndStopPlayer,
-    reloadPlayer,
-    isInline,
-    isTheaterMode,
-    onToggleTheaterMode,
-    playbackRate,
-    selectSpeed
-  }
-
-  // Keyboard Shortcuts (disabled in Mini PiP so users can search/type freely in main pages)
-  // Listeners stay mounted across timeupdate ticks via keyboardCtxRef so spaceDownRef is never reset mid-keystroke.
-  useEffect(() => {
-    if (isMini) return
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (isTextEditableTarget(e.target) || e.metaKey || e.ctrlKey || e.altKey) {
-        return
-      }
-
-      const ctx = keyboardCtxRef.current
-      switch (e.key.toLowerCase()) {
-        case ' ':
-          e.preventDefault()
-          e.stopPropagation()
-          if (ctx.videoType === 'embed' || !videoRef.current) {
-            if (!e.repeat) {
-              try {
-                iframeRef.current?.contentWindow?.postMessage({ type: 'togglePlay' }, '*')
-              } catch {}
-            }
-            break
-          }
-          if (e.repeat) break
-          spaceDownRef.current = true
-          if (spaceHoldTimerRef.current) clearTimeout(spaceHoldTimerRef.current)
-          spaceHoldTimerRef.current = setTimeout(() => {
-            spaceHoldTimerRef.current = null
-            if (!videoRef.current) return
-            isHold2xRef.current = true
-            setIsHold2x(true)
-            videoRef.current.playbackRate = 2
-          }, 220)
-          break
-        case 'k':
-          e.preventDefault()
-          if (ctx.videoType !== 'embed' && videoRef.current) {
-            ctx.togglePlay()
-          } else {
-            try {
-              iframeRef.current?.contentWindow?.postMessage({ type: 'togglePlay' }, '*')
-            } catch {}
-          }
-          break
-        case 'f':
-          e.preventDefault()
-          ctx.toggleFullscreen()
-          break
-        case 'arrowleft':
-        case 'j':
-          e.preventDefault()
-          if (ctx.videoType !== 'embed' && videoRef.current) {
-            ctx.seekBy(e.shiftKey ? -85 : -10)
-          } else {
-            try {
-              iframeRef.current?.contentWindow?.postMessage({ type: 'seek', offset: -10 }, '*')
-            } catch {}
-          }
-          break
-        case 'arrowright':
-        case 'l':
-          e.preventDefault()
-          if (ctx.videoType !== 'embed' && videoRef.current) {
-            ctx.seekBy(e.shiftKey ? 85 : 10)
-          } else {
-            try {
-              iframeRef.current?.contentWindow?.postMessage({ type: 'seek', offset: 10 }, '*')
-            } catch {}
-          }
-          break
-        case '<':
-        case ',':
-          if (ctx.videoType !== 'embed') {
-            e.preventDefault()
-            const opts = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
-            const idx = opts.indexOf(ctx.playbackRate)
-            const prevIdx = idx === -1 ? 2 : Math.max(0, idx - 1)
-            ctx.selectSpeed(opts[prevIdx])
-          }
-          break
-        case '>':
-        case '.':
-          if (ctx.videoType !== 'embed') {
-            e.preventDefault()
-            const opts = [0.5, 0.75, 1, 1.25, 1.5, 1.75, 2]
-            const idx = opts.indexOf(ctx.playbackRate)
-            const nextIdx = idx === -1 ? 2 : Math.min(opts.length - 1, idx + 1)
-            ctx.selectSpeed(opts[nextIdx])
-          }
-          break
-        case 's':
-          e.preventDefault()
-          ctx.handleSkipIntro()
-          break
-        case 'i':
-          e.preventDefault()
-          if (ctx.videoType !== 'embed') {
-            ctx.togglePiP()
-          }
-          break
-        case 'arrowup':
-          e.preventDefault()
-          if (ctx.videoType !== 'embed' && videoRef.current) {
-            ctx.adjustVolume(0.1)
-          } else {
-            try {
-              iframeRef.current?.contentWindow?.postMessage({ type: 'volume', delta: 0.1 }, '*')
-            } catch {}
-          }
-          break
-        case 'arrowdown':
-          e.preventDefault()
-          if (ctx.videoType !== 'embed' && videoRef.current) {
-            ctx.adjustVolume(-0.1)
-          } else {
-            try {
-              iframeRef.current?.contentWindow?.postMessage({ type: 'volume', delta: -0.1 }, '*')
-            } catch {}
-          }
-          break
-        case 'n':
-          if (ctx.nextEpisode) ctx.setEffectiveEpisode(ctx.nextEpisode)
-          break
-        case 'p':
-          if (ctx.prevEpisode) ctx.setEffectiveEpisode(ctx.prevEpisode)
-          break
-        case 'm':
-          e.preventDefault()
-          ctx.toggleMute()
-          break
-        case 'e':
-          e.preventDefault()
-          ctx.setIsEpisodesOpen((prev) => !prev)
-          break
-        case 't':
-          e.preventDefault()
-          if (ctx.isFullscreen) {
-            ctx.toggleFullscreen()
-          } else if (ctx.isInline && ctx.onToggleTheaterMode) {
-            ctx.onToggleTheaterMode()
-          }
-          break
-        case 'escape':
-          if (ctx.isFullscreen) {
-            e.preventDefault()
-            ctx.toggleFullscreen()
-          } else if (ctx.isEpisodesOpen) {
-            ctx.setIsEpisodesOpen(false)
-          } else if (ctx.isInline && ctx.isTheaterMode && ctx.onToggleTheaterMode) {
-            ctx.onToggleTheaterMode()
-          } else {
-            ctx.closeAndStopPlayer()
-          }
-          break
-        case 'r':
-          e.preventDefault()
-          ctx.reloadPlayer()
-          break
-      }
-    }
-
-    const handleKeyUp = (e: KeyboardEvent) => {
-      if (e.key !== ' ') return
-      if (!spaceDownRef.current) return
-      e.preventDefault()
-      e.stopPropagation()
-      spaceDownRef.current = false
-      const ctx = keyboardCtxRef.current
-      if (isHold2xRef.current) {
-        ctx.stopHold2x()
-      } else {
-        if (spaceHoldTimerRef.current) {
-          clearTimeout(spaceHoldTimerRef.current)
-          spaceHoldTimerRef.current = null
-        }
-        if (ctx.videoType !== 'embed' && videoRef.current) {
-          ctx.togglePlay()
-        }
-      }
-    }
-
-    const handleWindowBlur = () => {
-      spaceDownRef.current = false
-      keyboardCtxRef.current.stopHold2x()
-    }
-
-    window.addEventListener('keydown', handleKeyDown, { capture: true })
-    window.addEventListener('keyup', handleKeyUp, { capture: true })
-    window.addEventListener('blur', handleWindowBlur)
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown, { capture: true })
-      window.removeEventListener('keyup', handleKeyUp, { capture: true })
-      window.removeEventListener('blur', handleWindowBlur)
-      spaceDownRef.current = false
-      keyboardCtxRef.current.stopHold2x()
-    }
-  }, [isMini, videoRef])
 
   if (!effectiveChapter || !effectiveManga) return null
 
