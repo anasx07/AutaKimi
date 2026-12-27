@@ -1700,14 +1700,14 @@ export default function AnimeViewer({
 
               {/* Centered Title Section */}
               <div className="absolute left-1/2 -translate-x-1/2 flex flex-col items-center min-w-0 text-center pointer-events-none">
-                <h1 className="text-base font-black tracking-tighter text-white truncate max-w-[200px] sm:max-w-md uppercase italic drop-shadow-md">
+                <h1 className="text-base font-black tracking-tighter text-white truncate max-w-[220px] sm:max-w-lg px-2 uppercase italic drop-shadow-md">
                   {effectiveManga.title}
                 </h1>
                 <div className="flex items-center gap-2 text-[10px] text-white/40 font-bold uppercase tracking-widest drop-shadow-sm">
                   <span className="bg-primary/20 text-primary px-1.5 py-0.5 rounded text-[9px]">
                     EP {effectiveChapter.number}
                   </span>
-                  <span className="truncate max-w-[150px] opacity-60 italic">
+                  <span className="truncate max-w-[160px] pr-1 opacity-60 italic">
                     {effectiveChapter.title || 'Watching Now'}
                   </span>
                 </div>
