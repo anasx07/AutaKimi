@@ -310,8 +310,18 @@ export default function AnimeViewer({
   const { autoNextAnime, setAutoNextAnime, autoSwitchServer } = useSettingsStore()
 
   const controlsTimeoutRef = useRef<any | null>(null)
+  const failoverTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
   const loadGenerationRef = useRef(0)
   const prefetchedTransitionsRef = useRef<Set<string>>(new Set())
+
+  useEffect(() => {
+    return () => {
+      if (failoverTimerRef.current) {
+        clearTimeout(failoverTimerRef.current)
+        failoverTimerRef.current = null
+      }
+    }
+  }, [])
 
   // Cinema Mode: Auto-hide controls
   useEffect(() => {
@@ -515,7 +525,11 @@ export default function AnimeViewer({
           setIsSwitchingServer(true)
           setSwitchingNotice(`Switching to ${targetName} (${nextIdx + 1}/${updated.length})`)
 
-          setTimeout(() => {
+          if (failoverTimerRef.current) {
+            clearTimeout(failoverTimerRef.current)
+          }
+          failoverTimerRef.current = setTimeout(() => {
+            failoverTimerRef.current = null
             setActiveServerIdx(nextIdx)
             setIsSwitchingServer(false)
             setError(null)

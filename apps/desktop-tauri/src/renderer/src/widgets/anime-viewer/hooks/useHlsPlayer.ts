@@ -102,7 +102,7 @@ export function useHlsPlayer({
 
     clearWatchdog()
 
-    // Active Watchdog: 4500ms for direct/HLS streams
+    // Active Watchdog: 10000ms for direct/HLS streams (avoids false failovers on slow TLS/HLS hosts)
     if (videoType === 'embed') {
       return () => {
         isMounted = false
@@ -110,7 +110,7 @@ export function useHlsPlayer({
       }
     }
 
-    const timeoutDuration = 4500
+    const timeoutDuration = 10000
     watchdogRef.current = setTimeout(() => {
       if (!isMounted) return
       const video = videoRef.current
