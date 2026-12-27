@@ -136,6 +136,7 @@ export default function AnimeViewer({
   )
 
   const containerRef = useRef<HTMLDivElement | null>(null)
+  const iframeRef = useRef<HTMLIFrameElement | null>(null)
 
   // Native Player State
   const [isPlaying, setIsPlaying] = useState(false)
@@ -362,7 +363,7 @@ export default function AnimeViewer({
   // Auto-next countdown timer listener for iframe postMessage
   useEffect(() => {
     const handleMessage = (e: MessageEvent) => {
-      const iframe = document.querySelector('iframe')
+      const iframe = iframeRef.current
       if (!iframe || e.source !== iframe.contentWindow) return
       if (e.data?.type === 'videoEnded' || e.data?.event === 'ended') {
         if (autoNextAnime && nextEpisode) {
@@ -1089,7 +1090,7 @@ export default function AnimeViewer({
         videoRef.current.play().catch(() => {})
       } else {
         try {
-          document.querySelector('iframe')?.contentWindow?.postMessage({ type: 'togglePlay' }, '*')
+          iframeRef.current?.contentWindow?.postMessage({ type: 'togglePlay' }, '*')
         } catch {}
       }
     },
@@ -1098,7 +1099,7 @@ export default function AnimeViewer({
         videoRef.current.pause()
       } else {
         try {
-          document.querySelector('iframe')?.contentWindow?.postMessage({ type: 'togglePlay' }, '*')
+          iframeRef.current?.contentWindow?.postMessage({ type: 'togglePlay' }, '*')
         } catch {}
       }
     },
@@ -1114,9 +1115,7 @@ export default function AnimeViewer({
         seekBy(offset)
       } else {
         try {
-          document
-            .querySelector('iframe')
-            ?.contentWindow?.postMessage({ type: 'seek', offset }, '*')
+          iframeRef.current?.contentWindow?.postMessage({ type: 'seek', offset }, '*')
         } catch {}
       }
     }
@@ -1439,7 +1438,7 @@ export default function AnimeViewer({
       videoRef.current.currentTime = cur
       videoRef.current.play().catch(() => {})
     } else {
-      const iframe = document.querySelector('iframe')
+      const iframe = iframeRef.current
       if (iframe && iframe.src) {
         try {
           const currentSrc = iframe.src
@@ -1529,8 +1528,7 @@ export default function AnimeViewer({
           if (ctx.videoType === 'embed' || !videoRef.current) {
             if (!e.repeat) {
               try {
-                const iframe = document.querySelector('iframe')
-                iframe?.contentWindow?.postMessage({ type: 'togglePlay' }, '*')
+                iframeRef.current?.contentWindow?.postMessage({ type: 'togglePlay' }, '*')
               } catch {}
             }
             break
@@ -1552,8 +1550,7 @@ export default function AnimeViewer({
             ctx.togglePlay()
           } else {
             try {
-              const iframe = document.querySelector('iframe')
-              iframe?.contentWindow?.postMessage({ type: 'togglePlay' }, '*')
+              iframeRef.current?.contentWindow?.postMessage({ type: 'togglePlay' }, '*')
             } catch {}
           }
           break
@@ -1568,8 +1565,7 @@ export default function AnimeViewer({
             ctx.seekBy(-10)
           } else {
             try {
-              const iframe = document.querySelector('iframe')
-              iframe?.contentWindow?.postMessage({ type: 'seek', offset: -10 }, '*')
+              iframeRef.current?.contentWindow?.postMessage({ type: 'seek', offset: -10 }, '*')
             } catch {}
           }
           break
@@ -1580,8 +1576,7 @@ export default function AnimeViewer({
             ctx.seekBy(10)
           } else {
             try {
-              const iframe = document.querySelector('iframe')
-              iframe?.contentWindow?.postMessage({ type: 'seek', offset: 10 }, '*')
+              iframeRef.current?.contentWindow?.postMessage({ type: 'seek', offset: 10 }, '*')
             } catch {}
           }
           break
@@ -1601,8 +1596,7 @@ export default function AnimeViewer({
             ctx.adjustVolume(0.1)
           } else {
             try {
-              const iframe = document.querySelector('iframe')
-              iframe?.contentWindow?.postMessage({ type: 'volume', delta: 0.1 }, '*')
+              iframeRef.current?.contentWindow?.postMessage({ type: 'volume', delta: 0.1 }, '*')
             } catch {}
           }
           break
@@ -1612,8 +1606,7 @@ export default function AnimeViewer({
             ctx.adjustVolume(-0.1)
           } else {
             try {
-              const iframe = document.querySelector('iframe')
-              iframe?.contentWindow?.postMessage({ type: 'volume', delta: -0.1 }, '*')
+              iframeRef.current?.contentWindow?.postMessage({ type: 'volume', delta: -0.1 }, '*')
             } catch {}
           }
           break
@@ -1700,9 +1693,11 @@ export default function AnimeViewer({
   const mediaSurface = activeServerUrl ? (
     videoType === 'embed' ? (
       <iframe
+        ref={iframeRef}
         key={activeEmbedUrl}
         src={activeEmbedUrl}
         className="absolute inset-0 w-full h-full border-none shadow-2xl bg-black"
+        sandbox="allow-scripts allow-same-origin allow-forms allow-presentation"
         allowFullScreen
         allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
         title="Video Player"
