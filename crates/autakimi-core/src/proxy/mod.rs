@@ -44,6 +44,7 @@ fn resolve_and_proxy_uri(
     base_url: &Url,
     raw_uri: &str,
     referer: Option<&str>,
+    discovered_urls: &mut Vec<Url>,
 ) -> String {
     let trimmed = raw_uri.trim();
     if trimmed.is_empty() || trimmed.starts_with("data:") {
@@ -53,6 +54,7 @@ fn resolve_and_proxy_uri(
         Ok(u) if u.scheme() == "http" || u.scheme() == "https" => u,
         _ => return raw_uri.to_string(),
     };
+    discovered_urls.push(resolved.clone());
     let encoded_url = percent_encode_query(resolved.as_str());
     match referer {
         Some(r) if !r.trim().is_empty() => {
@@ -70,6 +72,7 @@ fn rewrite_uri_attributes(
     token: &str,
     base_url: &Url,
     referer: Option<&str>,
+    discovered_urls: &mut Vec<Url>,
 ) -> String {
     let mut out = String::with_capacity(line.len() + 64);
     let mut rest = line;
@@ -78,7 +81,13 @@ fn rewrite_uri_attributes(
         out.push_str(before);
         if let Some(end_quote) = after_marker.find('"') {
             let uri = &after_marker[..end_quote];
-            out.push_str(&resolve_and_proxy_uri(token, base_url, uri, referer));
+            out.push_str(&resolve_and_proxy_uri(
+                token,
+                base_url,
+                uri,
+                referer,
+                discovered_urls,
+            ));
             out.push('"');
             rest = &after_marker[end_quote + 1..];
         } else {
@@ -91,30 +100,53 @@ fn rewrite_uri_attributes(
     out
 }
 
-fn rewrite_m3u8_playlist(
+fn rewrite_m3u8_playlist_collecting(
     body: &str,
     token: &str,
     base_url: &Url,
     referer: Option<&str>,
-) -> String {
+) -> (String, Vec<Url>) {
     let mut out = String::with_capacity(body.len() + 512);
+    let mut discovered_urls = Vec::new();
     for line in body.lines() {
         let trimmed = line.trim();
         if trimmed.is_empty() {
             out.push('\n');
         } else if trimmed.starts_with('#') {
             if trimmed.contains("URI=\"") {
-                out.push_str(&rewrite_uri_attributes(line, token, base_url, referer));
+                out.push_str(&rewrite_uri_attributes(
+                    line,
+                    token,
+                    base_url,
+                    referer,
+                    &mut discovered_urls,
+                ));
             } else {
                 out.push_str(line);
             }
             out.push('\n');
         } else {
-            out.push_str(&resolve_and_proxy_uri(token, base_url, trimmed, referer));
+            out.push_str(&resolve_and_proxy_uri(
+                token,
+                base_url,
+                trimmed,
+                referer,
+                &mut discovered_urls,
+            ));
             out.push('\n');
         }
     }
-    out
+    (out, discovered_urls)
+}
+
+#[cfg(test)]
+fn rewrite_m3u8_playlist(
+    body: &str,
+    token: &str,
+    base_url: &Url,
+    referer: Option<&str>,
+) -> String {
+    rewrite_m3u8_playlist_collecting(body, token, base_url, referer).0
 }
 
 #[derive(Debug, Clone)]
@@ -153,6 +185,43 @@ impl ProxyState {
             origin,
             StreamHeaderRule {
                 headers,
+                expires_at: now + RULE_TTL,
+            },
+        );
+    }
+
+    pub fn register_stream_headers_if_absent(
+        &self,
+        raw_url: &str,
+        headers: &HashMap<String, String>,
+    ) {
+        if headers.is_empty() {
+            return;
+        }
+        let Ok(parsed) = Url::parse(raw_url) else {
+            return;
+        };
+        let origin = parsed.origin().ascii_serialization().to_ascii_lowercase();
+        let mut guard = self
+            .stream_rules
+            .write()
+            .unwrap_or_else(|p| p.into_inner());
+        let now = Instant::now();
+        if let Some(existing) = guard.get(&origin) {
+            if existing.expires_at > now {
+                return;
+            }
+        }
+        guard.retain(|_, rule| rule.expires_at > now);
+        if guard.len() >= MAX_STREAM_RULES && !guard.contains_key(&origin) {
+            if let Some(first_key) = guard.keys().next().cloned() {
+                guard.remove(&first_key);
+            }
+        }
+        guard.insert(
+            origin,
+            StreamHeaderRule {
+                headers: headers.clone(),
                 expires_at: now + RULE_TTL,
             },
         );
@@ -342,8 +411,9 @@ async fn stream_proxy_handler(
         .and_then(|v| v.to_str().ok())
         .map(|s| s.to_string());
 
-    let effective_referer = state
-        .get_stream_headers(&current_url)
+    let manifest_headers = state.get_stream_headers(&current_url);
+    let effective_referer = manifest_headers
+        .as_ref()
         .and_then(|h| {
             h.iter()
                 .find(|(k, _)| k.eq_ignore_ascii_case("referer"))
@@ -449,8 +519,17 @@ async fn stream_proxy_handler(
         let Ok(body_text) = upstream.text().await else {
             return (StatusCode::BAD_GATEWAY, "Failed reading HLS playlist").into_response();
         };
-        let rewritten =
-            rewrite_m3u8_playlist(&body_text, &token, &current_url, effective_referer.as_deref());
+        let (rewritten, discovered_urls) = rewrite_m3u8_playlist_collecting(
+            &body_text,
+            &token,
+            &current_url,
+            effective_referer.as_deref(),
+        );
+        if let Some(ref headers) = manifest_headers {
+            for child_url in &discovered_urls {
+                state.register_stream_headers_if_absent(child_url.as_str(), headers);
+            }
+        }
         let mut resp = Response::new(Body::from(rewritten));
         *resp.status_mut() = status;
         resp.headers_mut().insert(
@@ -595,5 +674,51 @@ https://cdn.example.com/seg-1.ts?x=1
         assert!(out.contains("\n/tok123/stream?url=https%3A%2F%2Fstrm4.uqload.vc%2Fhls2%2F04%2Findex-v1-a1.m3u8%3Ft%3Dabc&referer=https%3A%2F%2Fuqload.vc%2F\n"));
         assert!(out.contains("\n/tok123/stream?url=https%3A%2F%2Fcdn.example.com%2Fseg-1.ts%3Fx%3D1&referer=https%3A%2F%2Fuqload.vc%2F\n"));
         assert!(out.contains("URI=\"/tok123/stream?url=https%3A%2F%2Fstrm4.uqload.vc%2Fhls2%2F04%2Fiframes.m3u8&referer=https%3A%2F%2Fuqload.vc%2F\""));
+    }
+
+    #[tokio::test]
+    async fn propagates_custom_headers_to_cross_origin_hls_segments() {
+        let dir = tempfile::tempdir().unwrap();
+        let cache = DiskCache::new(dir.path().to_path_buf(), 1024 * 1024).unwrap();
+        let server = LocalProxyServer::start(cache, dir.path().to_path_buf())
+            .await
+            .unwrap();
+
+        let mut headers = HashMap::new();
+        headers.insert("Origin".to_string(), "https://player.example.com".to_string());
+        headers.insert("Cookie".to_string(), "cf_clearance=secret123".to_string());
+        headers.insert("User-Agent".to_string(), "CustomAgent/1.0".to_string());
+        server
+            .state()
+            .register_stream_headers("https://manifest.example.com/master.m3u8", headers.clone());
+
+        let base = Url::parse("https://manifest.example.com/master.m3u8").unwrap();
+        let playlist = "\
+#EXTM3U
+#EXT-X-KEY:METHOD=AES-128,URI=\"https://keys.cdn.net/k.bin\"
+https://segments.cdn.net/seg-1.ts
+";
+        let (_, discovered) = rewrite_m3u8_playlist_collecting(playlist, "tok", &base, None);
+        for url in &discovered {
+            server
+                .state()
+                .register_stream_headers_if_absent(url.as_str(), &headers);
+        }
+
+        let seg_headers = server
+            .state()
+            .get_stream_headers(&Url::parse("https://segments.cdn.net/seg-2.ts").unwrap())
+            .expect("segment CDN origin should inherit headers");
+        assert_eq!(seg_headers.get("Origin").map(String::as_str), Some("https://player.example.com"));
+        assert_eq!(seg_headers.get("Cookie").map(String::as_str), Some("cf_clearance=secret123"));
+        assert_eq!(seg_headers.get("User-Agent").map(String::as_str), Some("CustomAgent/1.0"));
+
+        let key_headers = server
+            .state()
+            .get_stream_headers(&Url::parse("https://keys.cdn.net/k.bin").unwrap())
+            .expect("key CDN origin should inherit headers");
+        assert_eq!(key_headers.get("Cookie").map(String::as_str), Some("cf_clearance=secret123"));
+
+        server.stop();
     }
 }
