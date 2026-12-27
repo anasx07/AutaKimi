@@ -54,6 +54,52 @@ export interface ResolveWhatsNewOptions {
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    version: '3.0.0-beta.3',
+    date: '2026-12-27',
+    summary:
+      'True parallel async extension fetching, native external link opening, real Tauri bridge implementations, Sendvid placeholder filtering, and Media Details crash fix.',
+    bannerUrl: 'https://anasx07.github.io/AutaKimi/images/winter-v3-banner.jpg',
+    desktop: [
+      {
+        kind: 'feature',
+        title: 'True Parallel Async Fetch in QuickJS Sandbox',
+        description:
+          'Replaced blocking HTTP fetch calls inside the QuickJS runtime with a cooperative async event loop so Promise.all / Promise.any inside extensions execute concurrently, and forwarded extension console logs for easier debugging.'
+      },
+      {
+        kind: 'fix',
+        title: 'Media Details Crash Fix',
+        description:
+          'Guarded non-array genres fields before calling .map() so titles with malformed metadata no longer crash the Media Details page.'
+      },
+      {
+        kind: 'fix',
+        title: 'Native External Link Opener',
+        description:
+          'Added a native open_external Tauri command replacing window.open() so external links and updater fallback URLs are never silently blocked by WebView2.'
+      },
+      {
+        kind: 'fix',
+        title: 'Real Tauri Bridge Implementations',
+        description:
+          'Wired clearCookies, cancelExtensionExecution, onCacheInvalidate, and offline AniList queue flushing (tracker_process_queue) to native Rust commands.'
+      },
+      {
+        kind: 'fix',
+        title: 'Sendvid Placeholder Stream Filter',
+        description:
+          'Rejects tiny/placeholder Sendvid MP4 streams during stream probing so unavailable videos are no longer ranked as alive/DIRECT.'
+      },
+      {
+        kind: 'fix',
+        title: 'Extension Version Fallback & Reliability Polish',
+        description:
+          'Updated the remaining ExtensionResolver version fallback from 1.0.0 to 0.0.0, removed panicking expect() in Discord RPC, added favicon.ico, cleaned up DevTools warnings, and updated caniuse-lite.'
+      }
+    ],
+    mobile: []
+  },
+  {
     version: '3.0.0-beta.2',
     date: '2026-12-23',
     summary:
