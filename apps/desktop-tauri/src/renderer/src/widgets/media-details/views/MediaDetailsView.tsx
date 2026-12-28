@@ -1,8 +1,8 @@
 import { lazy, Suspense, useState, useRef, useEffect, useMemo } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { ArrowLeft, Share2, Download, ShieldAlert, AlignLeft, Play, Tv, Loader2, X, RectangleHorizontal } from 'lucide-react'
-import { usePipPlayerStore } from '@renderer/app/components/pipPlayerStore'
-import { sharedTabNavigationMemory } from '@renderer/app/components/navigationMemory'
+import { usePipPlayerStore } from '@renderer/app/model/pipPlayerStore'
+import { sharedTabNavigationMemory } from '@renderer/app/model/navigationMemory'
 import {
   useUIStore,
   useLibraryStore,

@@ -3,7 +3,7 @@ import { DataService } from '@renderer/shared/api'
 import { NormalizedManga } from '@common/utils/mangaNormalizer'
 import { Chapter } from '@renderer/shared/api/sources/types'
 import { useExtensionStore } from './extension.store'
-import { usePipPlayerStore } from '@renderer/app/components/pipPlayerStore'
+import { usePipPlayerStore } from '@renderer/app/model/pipPlayerStore'
 
 interface LibraryState {
   library: NormalizedManga[]

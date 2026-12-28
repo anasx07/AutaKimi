@@ -60,7 +60,7 @@ import {
   clearChapterStartPaused,
   shouldTriggerAutoOsPipOnBlur,
   type PipSession
-} from '@renderer/app/components/pipPlayerStore'
+} from '@renderer/app/model/pipPlayerStore'
 
 import {
   mapEntryToServerItems,
