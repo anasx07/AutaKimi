@@ -188,20 +188,11 @@ export class RepositoryService {
     try {
       const res = await networkClient.fetch(manifestUrl, { cache: "no-store" });
       if (!res.ok || !res.value.ok) {
-        if (res.ok && res.value.status === 404) {
-          console.log(
-            `[RepositoryService] No manifest.json found at ${baseUrl}. Falling back to legacy structure.`,
-          );
-          return legacyManifest;
-        }
         return legacyManifest;
       }
 
       const contentType = res.value.headers.get("content-type") || "";
       if (contentType.includes("text/html")) {
-        console.log(
-          `[RepositoryService] HTML returned for manifest.json at ${baseUrl}. Falling back to legacy structure.`,
-        );
         return legacyManifest;
       }
 

@@ -65,11 +65,6 @@ export const useDownloadStore = create<DownloadState>((set) => ({
       }
       const updated = { ...existing, ...task }
 
-      // Log for debugging
-      if (task.status === 'completed' || task.status === 'error') {
-        console.log(`[useDownloadStore] Task ${task.status}:`, key)
-      }
-
       return {
         activeTasks: {
           ...state.activeTasks,

@@ -172,9 +172,6 @@ export class ExtensionEngine {
               const text = await resp.text();
               if (text && !text.startsWith("404") && text.length > 50) {
                 code = text;
-                console.log(
-                  `[ExtensionEngine] Resolved JS scraper for ${ext.pkg} -> ${name}.js`,
-                );
                 break outer;
               }
             }
