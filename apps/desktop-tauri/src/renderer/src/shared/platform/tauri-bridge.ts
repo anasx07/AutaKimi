@@ -306,7 +306,8 @@ export function initTauriBridgeIfNeeded(): boolean {
     trackers: {
       getByManga: (mangaId: string) => tauriCall<Tracker[]>('db_get_trackers', { mangaId }),
       save: (tracker: Tracker) => tauriCall<void>('db_save_tracker', { tracker }),
-      delete: () => Promise.resolve({ ok: true, value: undefined }),
+      delete: (args: { mangaId: string; provider: string }) =>
+        tauriCall<void>('db_delete_tracker', { mangaId: args.mangaId, provider: args.provider }),
       authAniList: () => Promise.resolve({ ok: false, error: 'Use token login in Tauri shell' }),
       getUserAniList: () => tauriCall('tracker_get_user_anilist'),
       setTokenAniList: (token: string) => tauriCall<void>('tracker_set_token_anilist', { token }),
