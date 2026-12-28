@@ -31,8 +31,6 @@ export default function DownloadQueueProcessor(): null {
       const nextItem = downloadQueue[0]
       setIsFetchingPages(true)
 
-      console.log(`[Queue Processor] Fetching pages for queued chapter ${nextItem.chapter.id}...`)
-
       try {
         const runner = await ExtensionResolver.resolve(nextItem.extension)
         if (!runner) throw new Error('Extension not found')
@@ -53,9 +51,6 @@ export default function DownloadQueueProcessor(): null {
             extensionName: nextItem.extensionName || nextItem.extension,
             chapterTitle: nextItem.chapter.title || `Chapter ${nextItem.chapter.number}`
           })
-          console.log(
-            `[Queue Processor] Handed off chapter ${nextItem.chapter.id} to main process download manager.`
-          )
         }
       } catch (e: unknown) {
         const msg = e instanceof Error ? e.message : String(e)

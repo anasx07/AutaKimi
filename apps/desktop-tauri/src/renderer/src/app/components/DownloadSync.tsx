@@ -32,10 +32,6 @@ export const DownloadSync = (): null => {
       const { task } = event
       const { status, cached, total, error, mangaId, chapterId } = task
 
-      if (status !== 'downloading') {
-        console.log(`[DownloadSync] Received state update: ${status} for ${mangaId}:${chapterId}`)
-      }
-
       switch (status) {
         case 'downloading':
         case 'progress' as any:
@@ -76,7 +72,6 @@ export const DownloadSync = (): null => {
           break
 
         case 'canceled':
-          console.log(`[DownloadSync] Task canceled: ${mangaId}:${chapterId}`)
           removeActiveTask(mangaId, chapterId)
           removeFromDownloadQueue(chapterId)
           break
