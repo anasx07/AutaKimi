@@ -32,6 +32,12 @@ pub fn new_sync_state() -> Arc<Mutex<SyncServerState>> {
     Arc::new(Mutex::new(SyncServerState::default()))
 }
 
+impl SyncServerState {
+    pub fn is_running(&self) -> bool {
+        self.running
+    }
+}
+
 #[derive(Clone)]
 struct SyncRouteState {
     core: Arc<AutaKimiCore>,

@@ -15,7 +15,7 @@ use autakimi_core::{
 };
 use serde::Deserialize;
 use serde_json::Value;
-use tauri::{Manager, State};
+use tauri::{Emitter, Manager, State};
 
 pub struct AppState {
     pub core: Arc<AutaKimiCore>,
@@ -319,7 +319,44 @@ fn window_close(window: tauri::Window) -> Result<(), String> {
 
 #[tauri::command]
 fn window_set_fullscreen(window: tauri::Window, fullscreen: bool) -> Result<(), String> {
-    window.set_fullscreen(fullscreen).map_err(|e| e.to_string())
+    window.set_fullscreen(fullscreen).map_err(|e| e.to_string())?;
+    let _ = window.emit("window-fullscreen-change", fullscreen);
+    Ok(())
+}
+
+#[tauri::command]
+fn get_system_state(state: State<'_, AppState>) -> Value {
+    let active_keys: Vec<String> = state
+        .download_cancels
+        .read()
+        .unwrap_or_else(|p| p.into_inner())
+        .keys()
+        .cloned()
+        .collect();
+    let sync_running = state
+        .sync
+        .lock()
+        .unwrap_or_else(|p| p.into_inner())
+        .is_running();
+
+    let mut active_downloads = serde_json::Map::new();
+    for key in active_keys {
+        active_downloads.insert(
+            key.clone(),
+            serde_json::json!({
+                "key": key,
+                "status": "downloading"
+            }),
+        );
+    }
+
+    serde_json::json!({
+        "activeDownloads": active_downloads,
+        "downloads": {},
+        "sync": {
+            "status": if sync_running { "running" } else { "idle" }
+        }
+    })
 }
 
 #[tauri::command]
@@ -494,6 +531,7 @@ fn main() {
             window_close,
             window_set_fullscreen,
             window_is_fullscreen,
+            get_system_state,
             open_external,
             commands::sources::sources_get_repos,
             commands::sources::sources_add_repo,
