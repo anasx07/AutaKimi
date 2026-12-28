@@ -34,8 +34,6 @@ async function tauriCall<T>(cmd: string, args?: Record<string, unknown>): Promis
   }
 }
 
-const noopUnsub = (): (() => void) => () => {}
-
 function subscribeTauriEvent<T>(eventName: string, callback: (payload: T) => void): () => void {
   const internals = getTauriInternals()
   if (!internals?.invoke || typeof internals.transformCallback !== 'function') {
@@ -259,7 +257,7 @@ export function initTauriBridgeIfNeeded(): boolean {
       setFullScreen: (fullscreen: boolean) =>
         tauriCall<void>('window_set_fullscreen', { fullscreen }),
       isFullScreen: () => tauriCall<boolean>('window_is_fullscreen'),
-      onFullScreenChange: noopUnsub,
+      onFullScreenChange: (cb) => subscribeTauriEvent<boolean>('window-fullscreen-change', cb),
       updateOverlay: () => Promise.resolve({ ok: true, value: undefined }),
       setIcon: () => Promise.resolve({ ok: true, value: undefined }),
       openExternal: (url: string) => {
@@ -300,9 +298,8 @@ export function initTauriBridgeIfNeeded(): boolean {
     cfFetchHtml: (url: string, silent = false) => tauriCall<string>('cf_fetch_html', { url, silent }),
     setStreamHeaders: (args) => tauriCall<void>('proxy_set_stream_headers', { args }),
     probeStream: (args) => tauriCall('net_probe_stream', { args }),
-    getSystemState: () =>
-      Promise.resolve({ ok: true, value: { downloads: {}, sync: { status: 'idle' } } }),
-    onSystemStateUpdate: noopUnsub,
+    getSystemState: () => tauriCall('get_system_state'),
+    onSystemStateUpdate: (cb) => subscribeTauriEvent('system-state-update', cb),
     trackers: {
       getByManga: (mangaId: string) => tauriCall<Tracker[]>('db_get_trackers', { mangaId }),
       save: (tracker: Tracker) => tauriCall<void>('db_save_tracker', { tracker }),
