@@ -15,8 +15,8 @@ import { cn } from '@renderer/shared/lib/utils'
 import { DataService } from '@renderer/shared/api'
 import { useLibraryStore, useSettingsStore, useUIStore } from '@renderer/shared/model'
 import { AppIconGraphic } from '@renderer/shared/ui/AppIconGraphic'
-import { SIDEBAR_COLLAPSE_STORAGE_KEY, resolveSidebarCollapsedState } from './sidebarState'
-import { resolveBrowseNavTarget, sharedTabNavigationMemory } from './navigationMemory'
+import { SIDEBAR_COLLAPSE_STORAGE_KEY, resolveSidebarCollapsedState } from '../model/sidebarState'
+import { resolveBrowseNavTarget, sharedTabNavigationMemory } from '../model/navigationMemory'
 import { openCommandPalette } from './CommandPalette'
 
 interface SidebarProps {

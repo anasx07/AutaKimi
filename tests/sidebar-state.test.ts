@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { resolveSidebarCollapsedState } from "../apps/desktop-tauri/src/renderer/src/app/components/sidebarState";
+import { resolveSidebarCollapsedState } from "../apps/desktop-tauri/src/renderer/src/app/model/sidebarState";
 
 describe("resolveSidebarCollapsedState", () => {
   it("follows normal user preference outside watch mode", () => {

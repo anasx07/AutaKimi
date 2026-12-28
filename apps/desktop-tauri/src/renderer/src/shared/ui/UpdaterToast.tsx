@@ -7,7 +7,7 @@ import {
   X
 } from 'lucide-react'
 import { useUIStore, useLibraryStore } from '@renderer/shared/model'
-import { usePipPlayerStore } from '@renderer/app/components/pipPlayerStore'
+import { usePipPlayerStore } from '@renderer/app/model/pipPlayerStore'
 import { DataService } from '@renderer/shared/api'
 import { Button } from './Button'
 import { cn } from '@renderer/shared/lib/utils'
