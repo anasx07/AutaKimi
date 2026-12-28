@@ -25,11 +25,15 @@ export default defineConfig({
     }
   },
   resolve: {
-    alias: {
-      '@renderer': resolve(__dirname, 'src/renderer/src'),
-      '@common': resolve(__dirname, '../../packages/sdk/src'),
-      '@autakimi/sdk': resolve(__dirname, '../../packages/sdk/src')
-    }
+    alias: [
+      { find: '@renderer', replacement: resolve(__dirname, 'src/renderer/src') },
+      { find: '@common', replacement: resolve(__dirname, '../../packages/sdk/src') },
+      { find: '@autakimi/sdk', replacement: resolve(__dirname, '../../packages/sdk/src') },
+      {
+        find: /^\.\/localFileInterceptor(\.ts)?$/,
+        replacement: resolve(__dirname, '../../packages/sdk/src/services/localFileInterceptor.native.ts')
+      }
+    ]
   },
   server: {
     port: 5173,
