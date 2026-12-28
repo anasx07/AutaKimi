@@ -41,7 +41,29 @@ export default defineConfig({
   },
   build: {
     outDir: resolve(__dirname, 'out/renderer'),
-    emptyOutDir: true
+    emptyOutDir: true,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined
+          if (id.includes('/hls.js/') || id.includes('\\hls.js\\')) return 'vendor-hls'
+          if (id.includes('/framer-motion/') || id.includes('\\framer-motion\\')) return 'vendor-motion'
+          if (id.includes('/lucide-react/') || id.includes('\\lucide-react\\')) return 'vendor-icons'
+          if (id.includes('/@tanstack/') || id.includes('\\@tanstack\\')) return 'vendor-query'
+          if (
+            id.includes('/react/') ||
+            id.includes('\\react\\') ||
+            id.includes('/react-dom/') ||
+            id.includes('\\react-dom\\') ||
+            id.includes('/react-router') ||
+            id.includes('\\react-router')
+          ) {
+            return 'vendor-react'
+          }
+          return undefined
+        }
+      }
+    }
   },
   plugins: [react()]
 })
