@@ -54,6 +54,60 @@ export interface ResolveWhatsNewOptions {
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    version: '3.0.0-beta.4',
+    date: '2026-12-28',
+    summary:
+      'Major Anime Viewer upgrade with CC subtitles, dual-audio tracks, speed menu, +85s skip, screenshots, Auto-Skip Intro, CF-ready chapter downloads, tracker unlink fix, and much smaller/faster Vite bundles.',
+    bannerUrl: 'https://anasx07.github.io/AutaKimi/images/winter-v3-banner.jpg',
+    shared: [
+      {
+        kind: 'fix',
+        title: 'Preserve Subtitle Tracks & Keiyoushi Version Fallback',
+        description:
+          'Preserves valid subtitle tracks during server normalization, fixes Keiyoushi missing-version fallback from 1.0.0 to 0.0.0, and removes verbose console logging from SDK paths.'
+      }
+    ],
+    desktop: [
+      {
+        kind: 'feature',
+        title: 'Subtitles (CC), Dual-Audio & Video Controls Polish',
+        description:
+          'Added CC/Subtitles and dual-audio HLS track selectors, playback speed popover (0.5x–2x with < / > shortcuts), +85s Anime Skip (Shift+Arrow), PNG screenshot capture, scroll-wheel volume with OSD feedback, and an Auto-Skip Intro toggle in Anime Settings.'
+      },
+      {
+        kind: 'feature',
+        title: 'Theme-Adaptive ShinobiCatMark Player Badge',
+        description:
+          'Replaced the pulsing dot in the player bar with a reusable, theme-adaptive line-art ShinobiCatMark matching Library/Downloads.'
+      },
+      {
+        kind: 'fix',
+        title: 'Proxy Stream Stability & Cross-Origin HLS Headers',
+        description:
+          'Switched LocalProxyServer to connect_timeout(10s) + read_timeout(30s) so long MP4 streams never get cut off mid-episode, and propagated Origin/Cookie/User-Agent headers to cross-origin HLS CDN segments.'
+      },
+      {
+        kind: 'fix',
+        title: 'Playback Timestamp Preservation, 10s Watchdog & Iframe Sandbox',
+        description:
+          'Switching servers mid-episode now keeps your exact playback timestamp, the HLS startup watchdog was relaxed to 10s with timer cleanup, embed iframes are sandboxed against pop-unders, and italic player titles no longer clip.'
+      },
+      {
+        kind: 'fix',
+        title: 'Tracker Unlink, CF-Aware Downloads & Tauri Event Sync',
+        description:
+          'Implemented real db_delete_tracker so unlinking AniList persists, replayed cached CF cookies & default User-Agent with real image extensions on chapter downloads, and wired getSystemState, onSystemStateUpdate, and onFullScreenChange.'
+      },
+      {
+        kind: 'improvement',
+        title: 'Smaller Bundles & Cleaner Project Structure',
+        description:
+          'Split Vite vendor chunks (AnimeViewer 704 kB → 105 kB, main index 878 kB → 477 kB), aliased localFileInterceptor to its browser stub (0 Node warnings), decomposed AnimeViewer into focused hooks, and moved app stores to app/model.'
+      }
+    ],
+    mobile: []
+  },
+  {
     version: '3.0.0-beta.3',
     date: '2026-12-27',
     summary:
