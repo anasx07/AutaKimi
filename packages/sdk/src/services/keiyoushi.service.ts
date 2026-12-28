@@ -134,7 +134,7 @@ export class KeiyoushiService {
         const primarySource = item.sources?.[0] || {};
         const pkg = item.packageName || item.pkg || "";
         const name = item.name || primarySource.name || "Keiyoushi Source";
-        const version = item.versionName || item.version || "1.0.0";
+        const version = item.versionName || item.version || "0.0.0";
         const resources = item.resources || {};
 
         const baseUrlDir = targetUrl.replace(/\/[^/]+\.json$/, "/");
