@@ -4,7 +4,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 
 use autakimi_core::{
-    download_batch, DiskCache, DownloadTaskItem, DEFAULT_DOWNLOAD_CONCURRENCY, DEFAULT_MAX_RETRIES,
+    download_batch, lookup_cookie_for_host, DiskCache, DownloadTaskItem,
+    DEFAULT_DOWNLOAD_CONCURRENCY, DEFAULT_MAX_RETRIES,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -58,6 +59,51 @@ fn make_key(manga_id: &str, chapter_id: &str) -> String {
     format!("{manga_id}::{chapter_id}")
 }
 
+const DEFAULT_DOWNLOAD_UA: &str = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36";
+
+fn infer_page_extension(page_url: &str) -> &'static str {
+    let lower = url::Url::parse(page_url)
+        .ok()
+        .map(|u| u.path().to_ascii_lowercase())
+        .unwrap_or_else(|| page_url.split('?').next().unwrap_or(page_url).to_ascii_lowercase());
+    if lower.ends_with(".webp") {
+        "webp"
+    } else if lower.ends_with(".png") {
+        "png"
+    } else if lower.ends_with(".gif") {
+        "gif"
+    } else if lower.ends_with(".avif") {
+        "avif"
+    } else if lower.ends_with(".jpeg") {
+        "jpeg"
+    } else {
+        "jpg"
+    }
+}
+
+fn enrich_download_headers(
+    base_headers: &HashMap<String, String>,
+    cf_cookies: &HashMap<String, String>,
+    page_url: &str,
+) -> HashMap<String, String> {
+    let mut out = base_headers.clone();
+    let has_ua = out.keys().any(|k| k.eq_ignore_ascii_case("user-agent"));
+    if !has_ua {
+        out.insert("User-Agent".to_string(), DEFAULT_DOWNLOAD_UA.to_string());
+    }
+    let has_cookie = out.keys().any(|k| k.eq_ignore_ascii_case("cookie"));
+    if !has_cookie {
+        if let Ok(parsed) = url::Url::parse(page_url) {
+            if let Some(host) = parsed.host_str() {
+                if let Some(cookie) = lookup_cookie_for_host(cf_cookies, host) {
+                    out.insert("Cookie".to_string(), cookie.to_string());
+                }
+            }
+        }
+    }
+    out
+}
+
 #[tauri::command]
 pub async fn download_start(
     app: AppHandle,
@@ -88,14 +134,24 @@ pub async fn download_start(
         .unwrap_or_default(),
     );
 
+    let cf_cookies_snapshot = state
+        .cf_cookies
+        .read()
+        .unwrap_or_else(|p| p.into_inner())
+        .clone();
+
     let items: Vec<DownloadTaskItem> = args
         .page_urls
         .into_iter()
         .enumerate()
-        .map(|(idx, url)| DownloadTaskItem {
-            url,
-            dest_path: dest_dir.join(format!("{:03}.jpg", idx + 1)),
-            headers: headers.clone(),
+        .map(|(idx, url)| {
+            let ext = infer_page_extension(&url);
+            let enriched_headers = enrich_download_headers(&headers, &cf_cookies_snapshot, &url);
+            DownloadTaskItem {
+                url,
+                dest_path: dest_dir.join(format!("{:03}.{ext}", idx + 1)),
+                headers: enriched_headers,
+            }
         })
         .collect();
 
@@ -380,4 +436,40 @@ pub fn download_get_all_manga_downloads(state: State<'_, AppState>) -> Vec<Value
         }
     }
     out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn infers_real_image_extension_from_page_url() {
+        assert_eq!(infer_page_extension("https://cdn.example.com/01.webp?t=1"), "webp");
+        assert_eq!(infer_page_extension("https://cdn.example.com/02.PNG"), "png");
+        assert_eq!(infer_page_extension("https://cdn.example.com/03.avif"), "avif");
+        assert_eq!(infer_page_extension("https://cdn.example.com/04.gif"), "gif");
+        assert_eq!(infer_page_extension("https://cdn.example.com/05.jpeg"), "jpeg");
+        assert_eq!(infer_page_extension("https://cdn.example.com/page?id=9"), "jpg");
+    }
+
+    #[test]
+    fn enriches_download_headers_with_cf_cookies_and_default_ua() {
+        let base = HashMap::new();
+        let mut cf = HashMap::new();
+        cf.insert("mangaleknet.com".to_string(), "cf_clearance=abc".to_string());
+
+        let enriched = enrich_download_headers(&base, &cf, "https://cdn.mangaleknet.com/p/1.webp");
+        assert!(enriched.get("User-Agent").is_some());
+        assert_eq!(enriched.get("Cookie").map(String::as_str), Some("cf_clearance=abc"));
+
+        // Explicit Cookie and User-Agent must not be overwritten
+        let mut custom = HashMap::new();
+        custom.insert("user-agent".to_string(), "CustomUA/1.0".to_string());
+        custom.insert("cookie".to_string(), "session=xyz".to_string());
+        let kept = enrich_download_headers(&custom, &cf, "https://cdn.mangaleknet.com/p/1.webp");
+        assert_eq!(kept.get("user-agent").map(String::as_str), Some("CustomUA/1.0"));
+        assert_eq!(kept.get("cookie").map(String::as_str), Some("session=xyz"));
+        assert!(!kept.contains_key("User-Agent"));
+        assert!(!kept.contains_key("Cookie"));
+    }
 }
