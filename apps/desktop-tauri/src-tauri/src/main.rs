@@ -276,6 +276,19 @@ fn db_save_tracker(state: State<'_, AppState>, tracker: Tracker) -> Result<(), S
 }
 
 #[tauri::command]
+fn db_delete_tracker(
+    state: State<'_, AppState>,
+    manga_id: String,
+    provider: String,
+) -> Result<(), String> {
+    state
+        .core
+        .db
+        .delete_tracker(&manga_id, &provider)
+        .map_err(map_err)
+}
+
+#[tauri::command]
 fn window_minimize(window: tauri::Window) -> Result<(), String> {
     window.minimize().map_err(|e| e.to_string())
 }
@@ -473,6 +486,7 @@ fn main() {
             db_clear_history,
             db_get_trackers,
             db_save_tracker,
+            db_delete_tracker,
             window_minimize,
             window_maximize,
             window_restore,

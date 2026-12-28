@@ -748,6 +748,16 @@ impl Database {
         })
     }
 
+    pub fn delete_tracker(&self, manga_id: &str, provider: &str) -> CoreResult<()> {
+        self.with_conn(|conn| {
+            conn.execute(
+                "DELETE FROM trackers WHERE manga_id = ?1 AND provider = ?2",
+                params![manga_id, provider],
+            )?;
+            Ok(())
+        })
+    }
+
     pub fn get_anilist_queue(&self) -> CoreResult<Vec<AniListQueueEntry>> {
         self.with_conn(|conn| {
             let mut stmt = conn.prepare(
