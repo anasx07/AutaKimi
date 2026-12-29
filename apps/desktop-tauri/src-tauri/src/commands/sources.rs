@@ -40,7 +40,7 @@ pub struct ProbeStreamResult {
     pub error: Option<String>,
 }
 
-fn read_repo_urls(state: &AppState) -> Vec<String> {
+pub(crate) fn read_repo_urls(state: &AppState) -> Vec<String> {
     let raw = match state.core.db.get_setting(REPOS_SETTING_KEY) {
         Ok(Some(v)) => v,
         _ => return Vec::new(),
@@ -57,7 +57,7 @@ fn save_repo_urls(state: &AppState, urls: &[String]) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
-fn derive_base_url(manifest_url: &str, manifest_base: Option<&str>) -> String {
+pub(crate) fn derive_base_url(manifest_url: &str, manifest_base: Option<&str>) -> String {
     if let Some(base) = manifest_base.filter(|b| !b.trim().is_empty()) {
         if base.ends_with('/') {
             return base.to_string();
@@ -99,6 +99,11 @@ pub fn sources_remove_repo(state: State<'_, AppState>, url: String) -> Result<Va
         .write()
         .unwrap_or_else(|p| p.into_inner())
         .clear();
+    state
+        .plugin_cache
+        .write()
+        .unwrap_or_else(|p| p.into_inner())
+        .clear();
     let _ = std::fs::remove_file(catalog_snapshot_path(&state));
     Ok(json!({ "success": true, "repos": repos }))
 }
@@ -116,7 +121,8 @@ fn catalog_items(value: Value) -> Vec<Value> {
 #[tauri::command]
 pub async fn sources_refresh_all(state: State<'_, AppState>) -> Result<Value, String> {
     let count = refresh_catalog(&state).await;
-    Ok(json!({ "success": true, "count": count }))
+    let plugin_count = crate::commands::plugins::refresh_plugins(&state).await;
+    Ok(json!({ "success": true, "count": count, "pluginCount": plugin_count }))
 }
 
 pub async fn refresh_catalog(state: &AppState) -> usize {

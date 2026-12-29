@@ -16,8 +16,42 @@ pub struct RepositoryManifest {
     pub name: Option<String>,
     pub base_url: Option<String>,
     pub templates: Option<String>,
+    pub plugins: Option<String>,
     pub catalogs: Option<CatalogUrls>,
     pub repo_color: Option<String>,
+}
+
+fn default_installable() -> bool {
+    true
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginDefinition {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub author: String,
+    #[serde(default)]
+    pub version: String,
+    #[serde(default)]
+    pub target: String,
+    #[serde(default)]
+    pub code: String,
+    #[serde(default = "default_installable")]
+    pub installable: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub repo_url: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct PluginCatalog {
+    #[serde(default)]
+    pub version: Option<String>,
+    #[serde(default)]
+    pub plugins: Vec<PluginDefinition>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
@@ -65,6 +99,35 @@ pub async fn fetch_manifest(client: &reqwest::Client, manifest_url: &str) -> Cor
         .await
         .map_err(|e| CoreError::InvalidInput(format!("Invalid manifest JSON: {e}")))?;
     Ok(manifest)
+}
+
+/// Fetches and validates a remote `plugins.json` catalog with SSRF protection.
+pub async fn fetch_plugins(
+    client: &reqwest::Client,
+    plugins_url: &str,
+) -> CoreResult<Vec<PluginDefinition>> {
+    let validated = validate_public_url(plugins_url)?;
+    let resp = client
+        .get(validated)
+        .send()
+        .await
+        .map_err(|e| CoreError::InvalidInput(format!("Failed fetching plugins: {e}")))?;
+
+    if resp.status() == reqwest::StatusCode::NOT_FOUND {
+        return Ok(Vec::new());
+    }
+    if !resp.status().is_success() {
+        return Err(CoreError::InvalidInput(format!(
+            "HTTP {} fetching plugins",
+            resp.status()
+        )));
+    }
+
+    let catalog: PluginCatalog = resp
+        .json()
+        .await
+        .map_err(|e| CoreError::InvalidInput(format!("Invalid plugins JSON: {e}")))?;
+    Ok(catalog.plugins)
 }
 
 #[cfg(test)]

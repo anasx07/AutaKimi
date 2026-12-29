@@ -11,7 +11,8 @@ use std::time::Duration;
 
 use autakimi_core::{
     AutaKimiCore, Chapter, Extension, HistoryEntry, LibraryEntry, ListQueryArgs, LocalProxyServer,
-    MangaCacheEntry, ProxyState, ReadingProgress, ToggleLibraryResult, Tracker, TrackerClient,
+    MangaCacheEntry, PluginDefinition, ProxyState, ReadingProgress, ToggleLibraryResult, Tracker,
+    TrackerClient,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -21,6 +22,7 @@ pub struct AppState {
     pub core: Arc<AutaKimiCore>,
     pub http: reqwest::Client,
     pub catalog_cache: Arc<RwLock<Vec<Value>>>,
+    pub plugin_cache: Arc<RwLock<Vec<PluginDefinition>>>,
     pub cf_cookies: Arc<RwLock<HashMap<String, String>>>,
     pub proxy_base_url: String,
     pub proxy_state: ProxyState,
@@ -474,6 +476,7 @@ fn main() {
                 core: core.clone(),
                 http,
                 catalog_cache: Arc::new(RwLock::new(Vec::new())),
+                plugin_cache: Arc::new(RwLock::new(Vec::new())),
                 cf_cookies: Arc::new(RwLock::new(cf_cookies)),
                 proxy_base_url,
                 proxy_state,
@@ -547,6 +550,10 @@ fn main() {
             commands::sources::net_probe_stream,
             commands::proxy::proxy_get_base_url,
             commands::proxy::proxy_set_stream_headers,
+            commands::plugins::plugins_get_all,
+            commands::plugins::plugins_install,
+            commands::plugins::plugins_uninstall,
+            commands::plugins::plugins_toggle,
             commands::downloads::download_start,
             commands::downloads::download_cancel,
             commands::downloads::download_remove,
