@@ -27,6 +27,9 @@ pub struct PluginView {
     pub installed: bool,
     pub update_available: bool,
     pub installable: bool,
+    pub compatible: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub compatibility_reason: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub repo_url: Option<String>,
     pub code: String,
@@ -106,6 +109,34 @@ pub async fn refresh_plugins(state: &AppState) -> usize {
     count
 }
 
+fn plugin_compatibility(target: &str, code: &str, platforms: &[String]) -> (bool, Option<String>) {
+    if !platforms.is_empty()
+        && !platforms
+            .iter()
+            .any(|p| p.eq_ignore_ascii_case("tauri") || p.eq_ignore_ascii_case("all"))
+    {
+        return (
+            false,
+            Some(format!(
+                "Targets unsupported platform(s): {}",
+                platforms.join(", ")
+            )),
+        );
+    }
+
+    if target.eq_ignore_ascii_case("main-cloudflare")
+        || code.contains("win.webContents")
+        || code.contains("sendInputEvent")
+    {
+        return (
+            false,
+            Some("Requires legacy Electron v2 APIs (not compatible with Tauri v3)".into()),
+        );
+    }
+
+    (true, None)
+}
+
 fn merge_plugins(
     remote: &[PluginDefinition],
     installed: &[InstalledPlugin],
@@ -120,6 +151,8 @@ fn merge_plugins(
         let update_available = inst
             .map(|i| compare_versions(&def.version, &i.version) > 0)
             .unwrap_or(false);
+        let (compatible, compatibility_reason) =
+            plugin_compatibility(&def.target, &def.code, &def.platforms);
 
         let view = PluginView {
             id: def.id.clone(),
@@ -129,10 +162,12 @@ fn merge_plugins(
             version: def.version.clone(),
             installed_version: inst.map(|i| i.version.clone()),
             target: def.target.clone(),
-            enabled: inst.map(|i| i.enabled).unwrap_or(false),
+            enabled: compatible && inst.map(|i| i.enabled).unwrap_or(false),
             installed: inst.is_some(),
-            update_available,
-            installable: def.installable,
+            update_available: compatible && update_available,
+            installable: def.installable && compatible,
+            compatible,
+            compatibility_reason,
             repo_url: def
                 .repo_url
                 .clone()
@@ -149,6 +184,8 @@ fn merge_plugins(
         if seen_ids.contains_key(&inst.id) {
             continue;
         }
+        let (compatible, compatibility_reason) =
+            plugin_compatibility(&inst.target, &inst.code, &[]);
         result.push(PluginView {
             id: inst.id.clone(),
             name: inst.name.clone(),
@@ -157,10 +194,12 @@ fn merge_plugins(
             version: inst.version.clone(),
             installed_version: Some(inst.version.clone()),
             target: inst.target.clone(),
-            enabled: inst.enabled,
+            enabled: compatible && inst.enabled,
             installed: true,
             update_available: false,
-            installable: true,
+            installable: compatible,
+            compatible,
+            compatibility_reason,
             repo_url: inst.repo_url.clone(),
             code: inst.code.clone(),
         });
@@ -218,6 +257,16 @@ pub fn plugins_install(
     } else {
         plugin.code
     };
+    let platforms = cached
+        .as_ref()
+        .map(|c| c.platforms.as_slice())
+        .unwrap_or(&[]);
+    let (compatible, reason) = plugin_compatibility(&plugin.target, &code, platforms);
+    if !compatible {
+        return Err(reason.unwrap_or_else(|| {
+            format!("Plugin '{}' is not compatible with Tauri v3", plugin.id)
+        }));
+    }
     let version = if plugin.version.is_empty() {
         cached
             .as_ref()
@@ -278,9 +327,7 @@ const PLUGIN_TIMEOUT_SECS: u64 = 15;
 const PLUGIN_MEMORY_LIMIT_BYTES: usize = 32 * 1024 * 1024; // 32 MB
 
 fn is_legacy_electron_plugin(plugin: &InstalledPlugin) -> bool {
-    plugin.target.eq_ignore_ascii_case("main-cloudflare")
-        || plugin.code.contains("win.webContents")
-        || plugin.code.contains("sendInputEvent")
+    !plugin_compatibility(&plugin.target, &plugin.code, &[]).0
 }
 
 fn build_plugin_harness(code: &str) -> String {
@@ -430,6 +477,7 @@ mod tests {
                 version: "1.2.0".into(),
                 target: "renderer-reader".into(),
                 code: "return () => {}".into(),
+                platforms: vec![],
                 installable: true,
                 repo_url: Some("https://repo.example.com/manifest.json".into()),
             },
@@ -441,6 +489,19 @@ mod tests {
                 version: "1.0.0".into(),
                 target: "renderer-reader".into(),
                 code: "return () => {}".into(),
+                platforms: vec!["tauri".into()],
+                installable: true,
+                repo_url: Some("https://repo.example.com/manifest.json".into()),
+            },
+            PluginDefinition {
+                id: "legacy-cf".into(),
+                name: "Legacy Electron Plugin".into(),
+                description: "Electron only".into(),
+                author: "Community".into(),
+                version: "1.0.0".into(),
+                target: "main-cloudflare".into(),
+                code: "win.webContents.executeJavaScript('1')".into(),
+                platforms: vec![],
                 installable: true,
                 repo_url: Some("https://repo.example.com/manifest.json".into()),
             },
@@ -474,7 +535,13 @@ mod tests {
         ];
 
         let merged = merge_plugins(&remote, &installed);
-        assert_eq!(merged.len(), 3);
+        assert_eq!(merged.len(), 4);
+
+        let legacy = merged.iter().find(|p| p.id == "legacy-cf").unwrap();
+        assert!(!legacy.compatible);
+        assert!(!legacy.installable);
+        assert!(!legacy.enabled);
+        assert!(legacy.compatibility_reason.is_some());
 
         let glow = merged.iter().find(|p| p.id == "ambient-glow").unwrap();
         assert!(!glow.installed);

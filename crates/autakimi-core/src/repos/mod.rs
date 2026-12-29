@@ -40,6 +40,8 @@ pub struct PluginDefinition {
     pub target: String,
     #[serde(default)]
     pub code: String,
+    #[serde(default)]
+    pub platforms: Vec<String>,
     #[serde(default = "default_installable")]
     pub installable: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
