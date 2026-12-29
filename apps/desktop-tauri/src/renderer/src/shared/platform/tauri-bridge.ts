@@ -9,6 +9,11 @@ import type {
   Manga,
   Tracker
 } from '@common/types'
+import type {
+  InstallPluginArgs,
+  PluginExecuteResult,
+  PluginView
+} from '@common/services/plugin.service'
 
 interface TauriInternals {
   invoke?: <T>(cmd: string, args?: Record<string, unknown>) => Promise<T>
@@ -178,15 +183,15 @@ export function initTauriBridgeIfNeeded(): boolean {
       selectDirectory: () => Promise.resolve({ ok: true, value: null })
     },
     plugins: {
-      getAll: () => tauriCall('plugins_get_all'),
+      getAll: () => tauriCall<PluginView[]>('plugins_get_all'),
       toggle: (id: string, enabled: boolean) =>
         tauriCall<{ success: boolean }>('plugins_toggle', { id, enabled }),
-      install: (plugin: unknown) =>
+      install: (plugin: InstallPluginArgs) =>
         tauriCall<{ success: boolean }>('plugins_install', { plugin }),
       uninstall: (id: string) =>
         tauriCall<{ success: boolean }>('plugins_uninstall', { id }),
       execute: (id: string, context?: Record<string, unknown>) =>
-        tauriCall<{ ok: boolean; pluginId: string; result: unknown }>('plugins_execute', {
+        tauriCall<PluginExecuteResult>('plugins_execute', {
           id,
           context: context ?? null
         }),

@@ -22,24 +22,7 @@ import { useSettingsStore, useUIStore } from '@renderer/shared/model'
 import { getRepoMeta } from '@common/services/repoIdentity'
 import { cn } from '@renderer/shared/lib/utils'
 
-interface PluginManifest {
-  id: string
-  name: string
-  description: string
-  author: string
-  version: string
-  installedVersion?: string
-  target: string
-  platforms?: string[]
-  permissions?: string[]
-  enabled: boolean
-  installed?: boolean
-  updateAvailable?: boolean
-  installable?: boolean
-  compatible?: boolean
-  compatibilityReason?: string
-  code?: string
-}
+import type { PluginView as PluginManifest } from '@common/services/plugin.service'
 
 export interface RepositoriesPageProps {
   hideHeader?: boolean
