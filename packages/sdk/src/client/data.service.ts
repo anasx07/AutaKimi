@@ -12,6 +12,11 @@ import type {
 } from '../types'
 import { NetworkClient } from '../services/network'
 import type { SkipTimesRequest } from '../services/skipTimes.service'
+import type {
+  InstallPluginArgs,
+  PluginExecuteResult,
+  PluginView
+} from '../services/plugin.service'
 import { normalizeManga } from '../utils/mangaNormalizer'
 import type { DiscordPresenceMediaInput, DiscordRpcStatus } from '../utils/discordPresence'
 import { getApi, callIpc } from './index'
@@ -243,35 +248,56 @@ export const SourceService = {
 }
 
 export const PluginService = {
-  getAll: () => callIpc(() => getApi().plugins.getAll()),
+  getAll: () => callIpc(() => getApi().plugins.getAll()) as Promise<PluginView[]>,
   toggle: (id: string, enabled: boolean) => callIpc(() => getApi().plugins.toggle(id, enabled)),
-  install: (plugin: Parameters<ElectronApi['plugins']['install']>[0]) =>
-    callIpc(() => getApi().plugins.install(plugin)),
+  install: (plugin: InstallPluginArgs) =>
+    callIpc(() =>
+      getApi().plugins.install(
+        plugin as unknown as Parameters<ElectronApi['plugins']['install']>[0]
+      )
+    ),
   uninstall: (id: string) => callIpc(() => getApi().plugins.uninstall(id)),
   execute: (id: string, context?: Record<string, unknown>) =>
     callIpc(() => {
-      const fn = (getApi().plugins as { execute?: (id: string, context?: Record<string, unknown>) => Promise<any> }).execute
+      const fn = (
+        getApi().plugins as {
+          execute?: (
+            id: string,
+            context?: Record<string, unknown>
+          ) => Promise<IpcResult<PluginExecuteResult>>
+        }
+      ).execute
       if (!fn) {
-        return Promise.resolve({ ok: false, error: 'Plugin executor is not supported on this platform' })
+        return Promise.resolve({
+          ok: true as const,
+          value: { ok: false, error: 'Plugin executor is not supported on this platform' }
+        })
       }
       return fn(id, context)
-    }),
+    }) as Promise<PluginExecuteResult>,
   getSettings: (id: string) =>
     callIpc(() => {
-      const fn = (getApi().plugins as { getSettings?: (id: string) => Promise<any> }).getSettings
-      if (!fn) return Promise.resolve({ ok: true, value: {} })
+      const fn = (
+        getApi().plugins as {
+          getSettings?: (id: string) => Promise<IpcResult<Record<string, unknown>>>
+        }
+      ).getSettings
+      if (!fn) return Promise.resolve({ ok: true as const, value: {} })
       return fn(id)
-    }),
+    }) as Promise<Record<string, unknown>>,
   setSettings: (id: string, settings: Record<string, unknown>) =>
     callIpc(() => {
       const fn = (
         getApi().plugins as {
-          setSettings?: (id: string, settings: Record<string, unknown>) => Promise<any>
+          setSettings?: (
+            id: string,
+            settings: Record<string, unknown>
+          ) => Promise<IpcResult<{ success: boolean }>>
         }
       ).setSettings
-      if (!fn) return Promise.resolve({ ok: true, value: { success: true } })
+      if (!fn) return Promise.resolve({ ok: true as const, value: { success: true } })
       return fn(id, settings)
-    })
+    }) as Promise<{ success: boolean }>
 }
 
 export const SyncService = {

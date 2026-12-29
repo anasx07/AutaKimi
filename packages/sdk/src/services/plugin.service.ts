@@ -10,7 +10,39 @@ export interface PluginManifest {
   author: string
   version: string
   target: PluginTarget
+  platforms?: string[]
+  permissions?: string[]
   installable?: boolean
+}
+
+export interface PluginView extends PluginManifest {
+  installedVersion?: string
+  enabled: boolean
+  installed: boolean
+  updateAvailable: boolean
+  installable: boolean
+  compatible: boolean
+  compatibilityReason?: string
+  repoUrl?: string
+}
+
+export interface InstallPluginArgs {
+  id: string
+  name: string
+  description?: string
+  author?: string
+  version?: string
+  target?: PluginTarget
+  code?: string
+  permissions?: string[]
+  repoUrl?: string
+}
+
+export interface PluginExecuteResult {
+  ok: boolean
+  pluginId?: string
+  result?: unknown
+  error?: string
 }
 
 export interface AutakimiPlugin extends PluginManifest {
