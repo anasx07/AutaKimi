@@ -54,6 +54,53 @@ export interface ResolveWhatsNewOptions {
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    version: '3.0.0-beta.5',
+    date: '2026-12-29',
+    summary:
+      'Complete Tauri v3 Plugin System with sandboxed QuickJS runtime, compatibility badges & filters, permissions prompt, per-plugin settings, backup support, and Save button sync fix.',
+    bannerUrl: 'https://anasx07.github.io/AutaKimi/images/winter-v3-banner.jpg',
+    shared: [],
+    desktop: [
+      {
+        kind: 'feature',
+        title: 'Generic Plugin System & Sandboxed QuickJS Runtime',
+        description:
+          'Discover, install, update, toggle, uninstall, and execute plugins safely inside an isolated QuickJS sandbox (15s timeout, 32 MB memory cap, SSRF-guarded fetch) with SQLite persistence.'
+      },
+      {
+        kind: 'feature',
+        title: 'Permissions Prompt & Per-Plugin JSON Settings',
+        description:
+          'Plugins can declare requested permissions shown in a confirmation dialog before install, and store per-plugin JSON settings in SQLite preserved across updates.'
+      },
+      {
+        kind: 'feature',
+        title: 'Compatibility Badges & Filter Pills',
+        description:
+          'Added target/platform badges and All / Compatible / Incompatible filters in Browse → Repos → Plugins; legacy Electron-only plugins are automatically marked incompatible and blocked from install.'
+      },
+      {
+        kind: 'improvement',
+        title: 'Instant Plugin Loading, Caching & Integrity Checks',
+        description:
+          'Persisted plugin_snapshot.json with a 15-minute TTL and negative caching, stripped raw plugin code from UI IPC payloads, enforced 4 MB / 512 KB size caps, and verified optional SHA-256 digests.'
+      },
+      {
+        kind: 'improvement',
+        title: 'Per-Plugin Loading States, Toasts & Backup Support',
+        description:
+          'Replaced global loading locks with per-plugin busy indicators, optimistic toggle rollback, toast feedback, and included installed plugins plus enabled states in Backup & Restore.'
+      },
+      {
+        kind: 'fix',
+        title: 'Save / In Library Button State Sync',
+        description:
+          'Preserved canonical media IDs when merging extension details so the Save button reliably flips to Saved after adding an item to the library, with accurate error rollback and toasts.'
+      }
+    ],
+    mobile: []
+  },
+  {
     version: '3.0.0-beta.4',
     date: '2026-12-28',
     summary:
