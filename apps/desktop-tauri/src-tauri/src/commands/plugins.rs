@@ -1,5 +1,5 @@
 use std::collections::HashMap;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use autakimi_core::{
     compare_versions, execute_extension_js, fetch_manifest, fetch_plugins, InstalledPlugin,
@@ -11,6 +11,31 @@ use tauri::State;
 
 use crate::commands::sources::{derive_base_url, read_repo_urls};
 use crate::AppState;
+
+const PLUGIN_CACHE_TTL: Duration = Duration::from_secs(15 * 60);
+
+#[derive(Default)]
+pub struct PluginCacheState {
+    pub items: Vec<PluginDefinition>,
+    pub last_fetched: Option<Instant>,
+}
+
+impl PluginCacheState {
+    pub fn is_fresh(&self, ttl: Duration) -> bool {
+        self.last_fetched
+            .is_some_and(|t| t.elapsed() < ttl)
+    }
+
+    pub fn set(&mut self, items: Vec<PluginDefinition>) {
+        self.items = items;
+        self.last_fetched = Some(Instant::now());
+    }
+
+    pub fn clear(&mut self) {
+        self.items.clear();
+        self.last_fetched = None;
+    }
+}
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -102,10 +127,11 @@ pub async fn refresh_plugins(state: &AppState) -> usize {
     }
 
     let count = discovered.len();
-    *state
+    state
         .plugin_cache
         .write()
-        .unwrap_or_else(|p| p.into_inner()) = discovered;
+        .unwrap_or_else(|p| p.into_inner())
+        .set(discovered);
     count
 }
 
@@ -211,12 +237,12 @@ fn merge_plugins(
 
 #[tauri::command]
 pub async fn plugins_get_all(state: State<'_, AppState>) -> Result<Vec<PluginView>, String> {
-    let cache_empty = state
+    let is_fresh = state
         .plugin_cache
         .read()
         .unwrap_or_else(|p| p.into_inner())
-        .is_empty();
-    if cache_empty && !read_repo_urls(&state).is_empty() {
+        .is_fresh(PLUGIN_CACHE_TTL);
+    if !is_fresh && !read_repo_urls(&state).is_empty() {
         refresh_plugins(&state).await;
     }
 
@@ -224,6 +250,7 @@ pub async fn plugins_get_all(state: State<'_, AppState>) -> Result<Vec<PluginVie
         .plugin_cache
         .read()
         .unwrap_or_else(|p| p.into_inner())
+        .items
         .clone();
     let installed = state
         .core
@@ -248,6 +275,7 @@ pub fn plugins_install(
         .plugin_cache
         .read()
         .unwrap_or_else(|p| p.into_inner())
+        .items
         .iter()
         .find(|p| p.id == plugin.id)
         .cloned();
@@ -416,6 +444,20 @@ pub async fn plugins_execute(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn plugin_cache_supports_ttl_negative_caching_and_clear() {
+        let mut cache = PluginCacheState::default();
+        assert!(!cache.is_fresh(Duration::from_secs(60)));
+
+        // Negative cache: empty list still counts as fresh after a completed fetch
+        cache.set(Vec::new());
+        assert!(cache.is_fresh(Duration::from_secs(60)));
+        assert!(!cache.is_fresh(Duration::from_nanos(0)));
+
+        cache.clear();
+        assert!(!cache.is_fresh(Duration::from_secs(60)));
+    }
 
     #[tokio::test]
     async fn executes_plugin_function_inside_quickjs_sandbox() {
