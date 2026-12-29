@@ -34,6 +34,8 @@ interface PluginManifest {
   installed?: boolean
   updateAvailable?: boolean
   installable?: boolean
+  compatible?: boolean
+  compatibilityReason?: string
   code?: string
 }
 
@@ -764,7 +766,11 @@ export default function RepositoriesPage({
                             v{plugin.version}
                           </span>
                         )}
-                        {plugin.installed ? (
+                        {plugin.compatible === false ? (
+                          <span className="text-[9px] px-2 py-0.5 rounded-full bg-destructive/10 text-destructive font-mono font-bold uppercase border border-destructive/20">
+                            Incompatible
+                          </span>
+                        ) : plugin.installed ? (
                           <span className="text-[9px] px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-500 font-mono font-bold uppercase border border-emerald-500/20">
                             Installed
                           </span>
@@ -786,6 +792,11 @@ export default function RepositoriesPage({
                       <span className="text-xs leading-relaxed text-muted-foreground">
                         {plugin.description}
                       </span>
+                      {plugin.compatible === false && plugin.compatibilityReason && (
+                        <span className="text-[11px] font-medium text-destructive/90">
+                          {plugin.compatibilityReason}
+                        </span>
+                      )}
                       <div className="flex items-center gap-2 text-[10px] text-muted-foreground/60 font-medium uppercase tracking-wider">
                         <span>By: {plugin.author}</span>
                         <span>•</span>
@@ -795,7 +806,16 @@ export default function RepositoriesPage({
                   }
                 >
                   <div className="flex items-center gap-2.5">
-                    {!plugin.installable ? (
+                    {plugin.compatible === false && !plugin.installed ? (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled
+                        className="px-3.5 py-1.5 rounded-xl text-[10px] font-bold uppercase tracking-wider opacity-60 cursor-not-allowed"
+                      >
+                        Incompatible
+                      </Button>
+                    ) : !plugin.installable && plugin.compatible !== false ? (
                       <Switch
                         checked={plugin.enabled}
                         onCheckedChange={(val) => handleTogglePlugin(plugin.id, !!val)}
@@ -829,7 +849,8 @@ export default function RepositoriesPage({
                           Uninstall
                         </Button>
                         <Switch
-                          checked={plugin.enabled}
+                          checked={plugin.compatible !== false && plugin.enabled}
+                          disabled={plugin.compatible === false}
                           onCheckedChange={(val) => handleTogglePlugin(plugin.id, !!val)}
                         />
                       </>
