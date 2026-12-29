@@ -189,7 +189,11 @@ export function initTauriBridgeIfNeeded(): boolean {
         tauriCall<{ ok: boolean; pluginId: string; result: unknown }>('plugins_execute', {
           id,
           context: context ?? null
-        })
+        }),
+      getSettings: (id: string) =>
+        tauriCall<Record<string, unknown>>('plugins_get_settings', { id }),
+      setSettings: (id: string, settings: Record<string, unknown>) =>
+        tauriCall<{ success: boolean }>('plugins_set_settings', { id, settings })
     },
     db: {
       getExtensions: () => tauriCall<Extension[]>('db_get_extensions'),

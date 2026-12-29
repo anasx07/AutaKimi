@@ -31,6 +31,7 @@ interface PluginManifest {
   installedVersion?: string
   target: string
   platforms?: string[]
+  permissions?: string[]
   enabled: boolean
   installed?: boolean
   updateAvailable?: boolean
@@ -70,6 +71,7 @@ export default function RepositoriesPage({
   const [updatingPluginId, setUpdatingPluginId] = useState<string | null>(null)
   const [updatingAllPlugins, setUpdatingAllPlugins] = useState(false)
   const [pluginFilter, setPluginFilter] = useState<'all' | 'compatible' | 'incompatible'>('all')
+  const [pendingInstallPlugin, setPendingInstallPlugin] = useState<PluginManifest | null>(null)
 
   const setPluginBusy = (id: string, busy: boolean) => {
     setBusyPluginIds((prev) => {
@@ -288,8 +290,13 @@ export default function RepositoriesPage({
     }
   }
 
-  const handleInstallPlugin = async (plugin: PluginManifest) => {
+  const handleInstallPlugin = async (plugin: PluginManifest, confirmed = false) => {
+    if (!confirmed && plugin.permissions && plugin.permissions.length > 0) {
+      setPendingInstallPlugin(plugin)
+      return
+    }
     try {
+      setPendingInstallPlugin(null)
       setPluginBusy(plugin.id, true)
       await DataService.plugins.install(plugin)
       await loadPlugins()
@@ -899,6 +906,14 @@ export default function RepositoriesPage({
                             {plat}
                           </span>
                         ))}
+                        {plugin.permissions?.map((perm) => (
+                          <span
+                            key={perm}
+                            className="px-1.5 py-0.5 rounded-md border font-mono text-[9px] bg-amber-500/10 text-amber-500 border-amber-500/25 lowercase"
+                          >
+                            {perm}
+                          </span>
+                        ))}
                       </div>
                     </div>
                   }
@@ -974,6 +989,51 @@ export default function RepositoriesPage({
                 </SettingsRow>
               ))
             )}
+          </Card>
+        </div>
+      )}
+
+      {pendingInstallPlugin && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 backdrop-blur-sm p-4">
+          <Card className="w-full max-w-md p-5 space-y-4 border-border/60 shadow-2xl rounded-2xl">
+            <div className="space-y-1">
+              <h3 className="text-base font-bold text-foreground">
+                Install {pendingInstallPlugin.name}?
+              </h3>
+              <p className="text-xs text-muted-foreground">
+                This plugin requests the following permissions before running in the AutaKimi
+                sandbox:
+              </p>
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {pendingInstallPlugin.permissions?.map((perm) => (
+                <span
+                  key={perm}
+                  className="px-2.5 py-1 rounded-lg border font-mono text-xs bg-amber-500/10 text-amber-500 border-amber-500/25"
+                >
+                  {perm}
+                </span>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2">
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPendingInstallPlugin(null)}
+                className="rounded-xl text-xs font-bold"
+              >
+                Cancel
+              </Button>
+              <Button
+                size="sm"
+                onClick={() => handleInstallPlugin(pendingInstallPlugin, true)}
+                className="rounded-xl text-xs font-bold"
+              >
+                Confirm & Install
+              </Button>
+            </div>
           </Card>
         </div>
       )}

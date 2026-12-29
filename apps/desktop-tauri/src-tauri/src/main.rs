@@ -555,6 +555,8 @@ fn main() {
             commands::plugins::plugins_uninstall,
             commands::plugins::plugins_toggle,
             commands::plugins::plugins_execute,
+            commands::plugins::plugins_get_settings,
+            commands::plugins::plugins_set_settings,
             commands::downloads::download_start,
             commands::downloads::download_cancel,
             commands::downloads::download_remove,

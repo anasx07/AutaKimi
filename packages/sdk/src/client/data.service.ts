@@ -255,6 +255,22 @@ export const PluginService = {
         return Promise.resolve({ ok: false, error: 'Plugin executor is not supported on this platform' })
       }
       return fn(id, context)
+    }),
+  getSettings: (id: string) =>
+    callIpc(() => {
+      const fn = (getApi().plugins as { getSettings?: (id: string) => Promise<any> }).getSettings
+      if (!fn) return Promise.resolve({ ok: true, value: {} })
+      return fn(id)
+    }),
+  setSettings: (id: string, settings: Record<string, unknown>) =>
+    callIpc(() => {
+      const fn = (
+        getApi().plugins as {
+          setSettings?: (id: string, settings: Record<string, unknown>) => Promise<any>
+        }
+      ).setSettings
+      if (!fn) return Promise.resolve({ ok: true, value: { success: true } })
+      return fn(id, settings)
     })
 }
 

@@ -98,6 +98,8 @@ pub struct PluginView {
     pub target: String,
     #[serde(default)]
     pub platforms: Vec<String>,
+    #[serde(default)]
+    pub permissions: Vec<String>,
     pub enabled: bool,
     pub installed: bool,
     pub update_available: bool,
@@ -124,6 +126,8 @@ pub struct InstallPluginArgs {
     pub target: String,
     #[serde(default)]
     pub code: String,
+    #[serde(default)]
+    pub permissions: Vec<String>,
     #[serde(default)]
     pub repo_url: Option<String>,
 }
@@ -261,6 +265,7 @@ fn merge_plugins(
             installed_version: inst.map(|i| i.version.clone()),
             target: def.target.clone(),
             platforms: def.platforms.clone(),
+            permissions: def.permissions.clone(),
             enabled: compatible && inst.map(|i| i.enabled).unwrap_or(false),
             installed: inst.is_some(),
             update_available: compatible && update_available,
@@ -293,6 +298,7 @@ fn merge_plugins(
             installed_version: Some(inst.version.clone()),
             target: inst.target.clone(),
             platforms: Vec::new(),
+            permissions: inst.permissions.clone(),
             enabled: compatible && inst.enabled,
             installed: true,
             update_available: false,
@@ -378,6 +384,15 @@ pub fn plugins_install(
         plugin.version
     };
 
+    let permissions = if plugin.permissions.is_empty() {
+        cached
+            .as_ref()
+            .map(|c| c.permissions.clone())
+            .unwrap_or_default()
+    } else {
+        plugin.permissions
+    };
+
     let record = InstalledPlugin {
         id: plugin.id,
         name: plugin.name,
@@ -387,6 +402,8 @@ pub fn plugins_install(
         target: plugin.target,
         code,
         enabled: true,
+        permissions,
+        settings_json: None,
         repo_url: plugin
             .repo_url
             .or_else(|| cached.and_then(|c| c.repo_url)),
@@ -421,6 +438,40 @@ pub fn plugins_toggle(
         .core
         .db
         .toggle_plugin(&id, enabled)
+        .map_err(|e| e.to_string())?;
+    Ok(json!({ "success": true }))
+}
+
+#[tauri::command]
+pub fn plugins_get_settings(state: State<'_, AppState>, id: String) -> Result<Value, String> {
+    let installed = state
+        .core
+        .db
+        .get_installed_plugins()
+        .map_err(|e| e.to_string())?;
+    let plugin = installed
+        .into_iter()
+        .find(|p| p.id == id)
+        .ok_or_else(|| format!("Plugin '{id}' is not installed"))?;
+    let parsed = plugin
+        .settings_json
+        .as_deref()
+        .and_then(|raw| serde_json::from_str::<Value>(raw).ok())
+        .unwrap_or_else(|| json!({}));
+    Ok(parsed)
+}
+
+#[tauri::command]
+pub fn plugins_set_settings(
+    state: State<'_, AppState>,
+    id: String,
+    settings: Value,
+) -> Result<Value, String> {
+    let serialized = serde_json::to_string(&settings).map_err(|e| e.to_string())?;
+    state
+        .core
+        .db
+        .update_plugin_settings(&id, &serialized)
         .map_err(|e| e.to_string())?;
     Ok(json!({ "success": true }))
 }
@@ -583,6 +634,7 @@ mod tests {
             code: "return () => {}".into(),
             sha256: None,
             platforms: vec!["tauri".into()],
+            permissions: vec![],
             installable: true,
             repo_url: Some("https://repo.example.com/manifest.json".into()),
         }];
@@ -638,6 +690,8 @@ mod tests {
             target: "main-cloudflare".into(),
             code: "win.webContents.executeJavaScript('1')".into(),
             enabled: true,
+            permissions: vec![],
+            settings_json: None,
             repo_url: None,
             installed_at: None,
         };
@@ -652,6 +706,8 @@ mod tests {
             target: "renderer-reader".into(),
             code: "return async (ctx) => ctx".into(),
             enabled: true,
+            permissions: vec![],
+            settings_json: None,
             repo_url: None,
             installed_at: None,
         };
@@ -671,6 +727,7 @@ mod tests {
                 code: "return () => {}".into(),
                 sha256: None,
                 platforms: vec![],
+                permissions: vec![],
                 installable: true,
                 repo_url: Some("https://repo.example.com/manifest.json".into()),
             },
@@ -684,6 +741,7 @@ mod tests {
                 code: "return () => {}".into(),
                 sha256: None,
                 platforms: vec!["tauri".into()],
+                permissions: vec![],
                 installable: true,
                 repo_url: Some("https://repo.example.com/manifest.json".into()),
             },
@@ -697,6 +755,7 @@ mod tests {
                 code: "win.webContents.executeJavaScript('1')".into(),
                 sha256: None,
                 platforms: vec![],
+                permissions: vec![],
                 installable: true,
                 repo_url: Some("https://repo.example.com/manifest.json".into()),
             },
@@ -712,6 +771,8 @@ mod tests {
                 target: "renderer-reader".into(),
                 code: "return () => {}".into(),
                 enabled: true,
+                permissions: vec![],
+                settings_json: None,
                 repo_url: Some("https://repo.example.com/manifest.json".into()),
                 installed_at: Some("2026-12-29T00:00:00Z".into()),
             },
@@ -724,6 +785,8 @@ mod tests {
                 target: "renderer-ui".into(),
                 code: "return () => {}".into(),
                 enabled: false,
+                permissions: vec![],
+                settings_json: None,
                 repo_url: None,
                 installed_at: Some("2026-12-29T00:00:00Z".into()),
             },
