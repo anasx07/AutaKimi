@@ -66,10 +66,19 @@ export default function RepositoriesPage({
 
   // Plugins State
   const [plugins, setPlugins] = useState<PluginManifest[]>([])
-  const [loadingPlugins, setLoadingPlugins] = useState(true)
+  const [busyPluginIds, setBusyPluginIds] = useState<Set<string>>(() => new Set())
   const [updatingPluginId, setUpdatingPluginId] = useState<string | null>(null)
   const [updatingAllPlugins, setUpdatingAllPlugins] = useState(false)
   const [pluginFilter, setPluginFilter] = useState<'all' | 'compatible' | 'incompatible'>('all')
+
+  const setPluginBusy = (id: string, busy: boolean) => {
+    setBusyPluginIds((prev) => {
+      const next = new Set(prev)
+      if (busy) next.add(id)
+      else next.delete(id)
+      return next
+    })
+  }
 
   const compatiblePluginsCount = useMemo(
     () => plugins.filter((p) => p.compatible !== false).length,
@@ -148,20 +157,12 @@ export default function RepositoriesPage({
 
   const loadPlugins = async () => {
     try {
-      setLoadingPlugins(true)
-      let data: PluginManifest[] = []
-      try {
-        data = await DataService.plugins.getAll()
-        setPlugins(data)
-        const updatesCount = (data || []).filter((p) => p.installed && p.updateAvailable).length
-        onPluginUpdatesCountChange?.(updatesCount)
-      } catch (err) {
-        console.error('Failed to load plugins:', err)
-      }
-    } catch (e) {
-      console.error('Fatal load error:', e)
-    } finally {
-      setLoadingPlugins(false)
+      const data = await DataService.plugins.getAll()
+      setPlugins(data)
+      const updatesCount = (data || []).filter((p) => p.installed && p.updateAvailable).length
+      onPluginUpdatesCountChange?.(updatesCount)
+    } catch (err) {
+      console.error('Failed to load plugins:', err)
     }
   }
 
@@ -268,36 +269,62 @@ export default function RepositoriesPage({
   }
 
   const handleTogglePlugin = async (id: string, enabled: boolean) => {
+    const previous = plugins.find((p) => p.id === id)?.enabled
     try {
+      setPluginBusy(id, true)
       setPlugins((prev) => prev.map((p) => (p.id === id ? { ...p, enabled } : p)))
       await DataService.plugins.toggle(id, enabled)
-    } catch (e) {
+    } catch (e: any) {
       console.error('Failed to toggle plugin:', e)
-      loadPlugins()
+      if (previous !== undefined) {
+        setPlugins((prev) => prev.map((p) => (p.id === id ? { ...p, enabled: previous } : p)))
+      }
+      useUIStore.getState().addToast({
+        type: 'error',
+        message: `Failed to toggle plugin: ${e?.message || 'Unknown error'}`
+      })
+    } finally {
+      setPluginBusy(id, false)
     }
   }
 
   const handleInstallPlugin = async (plugin: PluginManifest) => {
     try {
-      setLoadingPlugins(true)
+      setPluginBusy(plugin.id, true)
       await DataService.plugins.install(plugin)
       await loadPlugins()
-    } catch (e) {
+      useUIStore.getState().addToast({
+        type: 'success',
+        message: `Installed "${plugin.name}" v${plugin.version}`
+      })
+    } catch (e: any) {
       console.error('Failed to install plugin:', e)
+      useUIStore.getState().addToast({
+        type: 'error',
+        message: `Failed to install "${plugin.name}": ${e?.message || 'Unknown error'}`
+      })
     } finally {
-      setLoadingPlugins(false)
+      setPluginBusy(plugin.id, false)
     }
   }
 
-  const handleUninstallPlugin = async (id: string) => {
+  const handleUninstallPlugin = async (plugin: PluginManifest) => {
     try {
-      setLoadingPlugins(true)
-      await DataService.plugins.uninstall(id)
+      setPluginBusy(plugin.id, true)
+      await DataService.plugins.uninstall(plugin.id)
       await loadPlugins()
-    } catch (e) {
+      useUIStore.getState().addToast({
+        type: 'success',
+        message: `Uninstalled "${plugin.name}"`
+      })
+    } catch (e: any) {
       console.error('Failed to uninstall plugin:', e)
+      useUIStore.getState().addToast({
+        type: 'error',
+        message: `Failed to uninstall "${plugin.name}": ${e?.message || 'Unknown error'}`
+      })
     } finally {
-      setLoadingPlugins(false)
+      setPluginBusy(plugin.id, false)
     }
   }
 
@@ -911,17 +938,22 @@ export default function RepositoriesPage({
                         <Button
                           size="sm"
                           variant="ghost"
-                          onClick={() => handleUninstallPlugin(plugin.id)}
+                          onClick={() => handleUninstallPlugin(plugin)}
                           disabled={
-                            loadingPlugins || updatingPluginId === plugin.id || updatingAllPlugins
+                            busyPluginIds.has(plugin.id) ||
+                            updatingPluginId === plugin.id ||
+                            updatingAllPlugins
                           }
-                          className="h-8 px-3 rounded-xl text-[10px] font-bold uppercase tracking-wider text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors"
+                          className="h-8 px-3 rounded-xl text-[10px] font-bold uppercase tracking-wider text-muted-foreground hover:text-destructive hover:bg-destructive/10 transition-colors gap-1.5"
                         >
+                          {busyPluginIds.has(plugin.id) && (
+                            <RefreshCw className="w-3 h-3 animate-spin" />
+                          )}
                           Uninstall
                         </Button>
                         <Switch
                           checked={plugin.compatible !== false && plugin.enabled}
-                          disabled={plugin.compatible === false}
+                          disabled={plugin.compatible === false || busyPluginIds.has(plugin.id)}
                           onCheckedChange={(val) => handleTogglePlugin(plugin.id, !!val)}
                         />
                       </>
@@ -929,9 +961,12 @@ export default function RepositoriesPage({
                       <Button
                         size="sm"
                         onClick={() => handleInstallPlugin(plugin)}
-                        disabled={loadingPlugins}
-                        className="px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest"
+                        disabled={busyPluginIds.has(plugin.id)}
+                        className="px-4 py-1.5 rounded-xl text-[10px] font-black uppercase tracking-widest gap-1.5"
                       >
+                        {busyPluginIds.has(plugin.id) && (
+                          <RefreshCw className="w-3 h-3 animate-spin" />
+                        )}
                         Install
                       </Button>
                     )}
