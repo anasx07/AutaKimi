@@ -184,7 +184,12 @@ export function initTauriBridgeIfNeeded(): boolean {
       install: (plugin: unknown) =>
         tauriCall<{ success: boolean }>('plugins_install', { plugin }),
       uninstall: (id: string) =>
-        tauriCall<{ success: boolean }>('plugins_uninstall', { id })
+        tauriCall<{ success: boolean }>('plugins_uninstall', { id }),
+      execute: (id: string, context?: Record<string, unknown>) =>
+        tauriCall<{ ok: boolean; pluginId: string; result: unknown }>('plugins_execute', {
+          id,
+          context: context ?? null
+        })
     },
     db: {
       getExtensions: () => tauriCall<Extension[]>('db_get_extensions'),

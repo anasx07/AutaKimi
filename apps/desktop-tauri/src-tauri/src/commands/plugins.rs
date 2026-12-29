@@ -1,7 +1,9 @@
 use std::collections::HashMap;
+use std::time::Duration;
 
 use autakimi_core::{
-    compare_versions, fetch_manifest, fetch_plugins, InstalledPlugin, PluginDefinition,
+    compare_versions, execute_extension_js, fetch_manifest, fetch_plugins, InstalledPlugin,
+    PluginDefinition, RuntimeOptions,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -272,9 +274,150 @@ pub fn plugins_toggle(
     Ok(json!({ "success": true }))
 }
 
+const PLUGIN_TIMEOUT_SECS: u64 = 15;
+const PLUGIN_MEMORY_LIMIT_BYTES: usize = 32 * 1024 * 1024; // 32 MB
+
+fn is_legacy_electron_plugin(plugin: &InstalledPlugin) -> bool {
+    plugin.target.eq_ignore_ascii_case("main-cloudflare")
+        || plugin.code.contains("win.webContents")
+        || plugin.code.contains("sendInputEvent")
+}
+
+fn build_plugin_harness(code: &str) -> String {
+    format!(
+        r#"return (async function() {{
+  var __pluginDef = (function() {{
+{code}
+  }})();
+  if (typeof __pluginDef === 'function') {{
+    return await __pluginDef(params);
+  }}
+  if (__pluginDef && typeof __pluginDef.run === 'function') {{
+    return await __pluginDef.run(params);
+  }}
+  return __pluginDef === undefined ? null : __pluginDef;
+}})();"#
+    )
+}
+
+#[tauri::command]
+pub async fn plugins_execute(
+    state: State<'_, AppState>,
+    id: String,
+    context: Option<Value>,
+) -> Result<Value, String> {
+    let installed = state
+        .core
+        .db
+        .get_installed_plugins()
+        .map_err(|e| e.to_string())?;
+    let plugin = installed
+        .into_iter()
+        .find(|p| p.id == id)
+        .ok_or_else(|| format!("Plugin '{id}' is not installed"))?;
+
+    if !plugin.enabled {
+        return Err(format!("Plugin '{id}' is disabled"));
+    }
+
+    if is_legacy_electron_plugin(&plugin) {
+        return Err(format!(
+            "Plugin '{id}' targets legacy Electron APIs and cannot run in the Tauri QuickJS sandbox"
+        ));
+    }
+
+    if plugin.code.trim().is_empty() {
+        return Err(format!("Plugin '{id}' has no executable code"));
+    }
+
+    let mut params = match context {
+        Some(Value::Object(map)) => map,
+        _ => serde_json::Map::new(),
+    };
+    params
+        .entry("pluginId".to_string())
+        .or_insert_with(|| json!(plugin.id));
+    params
+        .entry("target".to_string())
+        .or_insert_with(|| json!(plugin.target));
+    params
+        .entry("version".to_string())
+        .or_insert_with(|| json!(plugin.version));
+
+    let cancel_flag = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let wrapped = build_plugin_harness(&plugin.code);
+    let options = RuntimeOptions {
+        memory_limit_bytes: PLUGIN_MEMORY_LIMIT_BYTES,
+        timeout: Duration::from_secs(PLUGIN_TIMEOUT_SECS),
+        allowed_hosts: Vec::new(),
+        cookies: state
+            .cf_cookies
+            .read()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone(),
+        user_agent: None,
+        cancel_flag: Some(cancel_flag),
+    };
+
+    let result = execute_extension_js(wrapped, Value::Object(params), options)
+        .await
+        .map_err(|e| format!("Plugin '{id}' execution error: {e}"))?;
+
+    Ok(json!({ "ok": true, "pluginId": plugin.id, "result": result }))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[tokio::test]
+    async fn executes_plugin_function_inside_quickjs_sandbox() {
+        let code = r#"return async (context) => {
+            return { greeting: "hello " + context.name, target: context.target };
+        };"#;
+        let wrapped = build_plugin_harness(code);
+        let result = execute_extension_js(
+            wrapped,
+            json!({ "name": "AutaKimi", "target": "renderer-reader" }),
+            RuntimeOptions::default(),
+        )
+        .await
+        .expect("sandboxed plugin should execute cleanly");
+
+        assert_eq!(result["greeting"], "hello AutaKimi");
+        assert_eq!(result["target"], "renderer-reader");
+    }
+
+    #[test]
+    fn detects_legacy_electron_plugins() {
+        let legacy = InstalledPlugin {
+            id: "legacy-cf".into(),
+            name: "Legacy".into(),
+            description: String::new(),
+            author: String::new(),
+            version: "1.0.0".into(),
+            target: "main-cloudflare".into(),
+            code: "win.webContents.executeJavaScript('1')".into(),
+            enabled: true,
+            repo_url: None,
+            installed_at: None,
+        };
+        assert!(is_legacy_electron_plugin(&legacy));
+
+        let modern = InstalledPlugin {
+            id: "reader-helper".into(),
+            name: "Reader Helper".into(),
+            description: String::new(),
+            author: String::new(),
+            version: "1.0.0".into(),
+            target: "renderer-reader".into(),
+            code: "return async (ctx) => ctx".into(),
+            enabled: true,
+            repo_url: None,
+            installed_at: None,
+        };
+        assert!(!is_legacy_electron_plugin(&modern));
+    }
 
     #[test]
     fn merges_remote_and_installed_plugins_with_update_detection() {
