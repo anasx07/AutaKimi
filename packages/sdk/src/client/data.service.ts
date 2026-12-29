@@ -247,7 +247,15 @@ export const PluginService = {
   toggle: (id: string, enabled: boolean) => callIpc(() => getApi().plugins.toggle(id, enabled)),
   install: (plugin: Parameters<ElectronApi['plugins']['install']>[0]) =>
     callIpc(() => getApi().plugins.install(plugin)),
-  uninstall: (id: string) => callIpc(() => getApi().plugins.uninstall(id))
+  uninstall: (id: string) => callIpc(() => getApi().plugins.uninstall(id)),
+  execute: (id: string, context?: Record<string, unknown>) =>
+    callIpc(() => {
+      const fn = (getApi().plugins as { execute?: (id: string, context?: Record<string, unknown>) => Promise<any> }).execute
+      if (!fn) {
+        return Promise.resolve({ ok: false, error: 'Plugin executor is not supported on this platform' })
+      }
+      return fn(id, context)
+    })
 }
 
 export const SyncService = {

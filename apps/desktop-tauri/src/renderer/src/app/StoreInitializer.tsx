@@ -12,6 +12,7 @@ import {
   useDownloadStore
 } from '@renderer/shared/model'
 import { SettingsMapper } from '@renderer/shared/lib/settings.mapper'
+import { pluginService } from '@common/services/plugin.service'
 
 interface StoreInitializerProps {
   children: React.ReactNode
@@ -92,6 +93,25 @@ export const StoreInitializer: React.FC<StoreInitializerProps> = ({ children }) 
         if (systemState.activeDownloads) {
           useDownloadStore.getState().hydrateTasks(systemState.activeDownloads as any)
         }
+
+        // 6b. Register sandboxed QuickJS plugin executor & hydrate enabled plugins
+        pluginService.setExecutor(async (plugin, context) => {
+          const safeContext =
+            context && typeof context === 'object' ? (context as Record<string, unknown>) : undefined
+          await DataService.plugins.execute(plugin.id, safeContext)
+        })
+        void DataService.plugins
+          .getAll()
+          .then((list) => {
+            const plugins = Array.isArray(list) ? list : []
+            for (const p of plugins) {
+              if (p?.id) pluginService.registerDynamicPlugin(p)
+            }
+            pluginService.setEnabledPlugins(
+              plugins.filter((p) => p?.installed && p?.enabled).map((p) => p.id)
+            )
+          })
+          .catch(() => {})
 
         if (import.meta.env.DEV) {
           console.debug(`[StoreInitializer] Total Boot Time: ${(performance.now() - bootStart).toFixed(2)} ms`)
