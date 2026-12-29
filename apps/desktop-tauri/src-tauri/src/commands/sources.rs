@@ -85,6 +85,11 @@ pub fn sources_add_repo(state: State<'_, AppState>, url: String) -> Result<Value
     if !repos.iter().any(|r| r == &clean) {
         repos.push(clean);
         save_repo_urls(&state, &repos)?;
+        state
+            .plugin_cache
+            .write()
+            .unwrap_or_else(|p| p.into_inner())
+            .clear();
     }
     Ok(json!({ "success": true, "repos": repos }))
 }
