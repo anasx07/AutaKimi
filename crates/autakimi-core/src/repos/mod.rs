@@ -19,6 +19,8 @@ pub struct RepositoryManifest {
     pub plugins: Option<String>,
     pub catalogs: Option<CatalogUrls>,
     pub repo_color: Option<String>,
+    #[serde(default)]
+    pub is_keiyoushi: bool,
 }
 
 fn default_installable() -> bool {
