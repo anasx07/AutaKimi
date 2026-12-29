@@ -1,0 +1,353 @@
+use std::collections::HashMap;
+
+use autakimi_core::{
+    compare_versions, fetch_manifest, fetch_plugins, InstalledPlugin, PluginDefinition,
+};
+use serde::{Deserialize, Serialize};
+use serde_json::{json, Value};
+use tauri::State;
+
+use crate::commands::sources::{derive_base_url, read_repo_urls};
+use crate::AppState;
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct PluginView {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub author: String,
+    pub version: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub installed_version: Option<String>,
+    pub target: String,
+    pub enabled: bool,
+    pub installed: bool,
+    pub update_available: bool,
+    pub installable: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub repo_url: Option<String>,
+    pub code: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct InstallPluginArgs {
+    pub id: String,
+    pub name: String,
+    #[serde(default)]
+    pub description: String,
+    #[serde(default)]
+    pub author: String,
+    #[serde(default)]
+    pub version: String,
+    #[serde(default)]
+    pub target: String,
+    #[serde(default)]
+    pub code: String,
+    #[serde(default)]
+    pub repo_url: Option<String>,
+}
+
+/// Fetches `plugins.json` from every active repository whose manifest declares
+/// a `plugins` path (or hosts `plugins.json`), deduplicating by plugin `id`
+/// and keeping the highest semver version.
+pub async fn refresh_plugins(state: &AppState) -> usize {
+    let repos = read_repo_urls(state);
+    let client = state.http.clone();
+    let mut discovered: Vec<PluginDefinition> = Vec::new();
+    let mut seen: HashMap<String, usize> = HashMap::new();
+
+    for repo_url in repos {
+        let manifest = match fetch_manifest(&client, &repo_url).await {
+            Ok(m) => m,
+            Err(_) => continue,
+        };
+
+        let Some(plugins_path) = manifest.plugins.filter(|p| !p.trim().is_empty()) else {
+            continue;
+        };
+
+        let base_url = derive_base_url(&repo_url, manifest.base_url.as_deref());
+        let plugins_url = if plugins_path.starts_with("http://") || plugins_path.starts_with("https://") {
+            plugins_path
+        } else {
+            format!("{base_url}{plugins_path}")
+        };
+
+        let Ok(items) = fetch_plugins(&client, &plugins_url).await else {
+            continue;
+        };
+
+        for mut item in items {
+            if item.id.trim().is_empty() {
+                continue;
+            }
+            item.repo_url = Some(repo_url.clone());
+
+            if let Some(&idx) = seen.get(&item.id) {
+                if compare_versions(&item.version, &discovered[idx].version) > 0 {
+                    discovered[idx] = item;
+                }
+            } else {
+                seen.insert(item.id.clone(), discovered.len());
+                discovered.push(item);
+            }
+        }
+    }
+
+    let count = discovered.len();
+    *state
+        .plugin_cache
+        .write()
+        .unwrap_or_else(|p| p.into_inner()) = discovered;
+    count
+}
+
+fn merge_plugins(
+    remote: &[PluginDefinition],
+    installed: &[InstalledPlugin],
+) -> Vec<PluginView> {
+    let installed_map: HashMap<&str, &InstalledPlugin> =
+        installed.iter().map(|p| (p.id.as_str(), p)).collect();
+    let mut result: Vec<PluginView> = Vec::new();
+    let mut seen_ids: HashMap<String, usize> = HashMap::new();
+
+    for def in remote {
+        let inst = installed_map.get(def.id.as_str()).copied();
+        let update_available = inst
+            .map(|i| compare_versions(&def.version, &i.version) > 0)
+            .unwrap_or(false);
+
+        let view = PluginView {
+            id: def.id.clone(),
+            name: def.name.clone(),
+            description: def.description.clone(),
+            author: def.author.clone(),
+            version: def.version.clone(),
+            installed_version: inst.map(|i| i.version.clone()),
+            target: def.target.clone(),
+            enabled: inst.map(|i| i.enabled).unwrap_or(false),
+            installed: inst.is_some(),
+            update_available,
+            installable: def.installable,
+            repo_url: def
+                .repo_url
+                .clone()
+                .or_else(|| inst.and_then(|i| i.repo_url.clone())),
+            code: def.code.clone(),
+        };
+
+        seen_ids.insert(def.id.clone(), result.len());
+        result.push(view);
+    }
+
+    // Preserve installed plugins even if their source repository was removed or offline
+    for inst in installed {
+        if seen_ids.contains_key(&inst.id) {
+            continue;
+        }
+        result.push(PluginView {
+            id: inst.id.clone(),
+            name: inst.name.clone(),
+            description: inst.description.clone(),
+            author: inst.author.clone(),
+            version: inst.version.clone(),
+            installed_version: Some(inst.version.clone()),
+            target: inst.target.clone(),
+            enabled: inst.enabled,
+            installed: true,
+            update_available: false,
+            installable: true,
+            repo_url: inst.repo_url.clone(),
+            code: inst.code.clone(),
+        });
+    }
+
+    result.sort_by_key(|a| a.name.to_lowercase());
+    result
+}
+
+#[tauri::command]
+pub async fn plugins_get_all(state: State<'_, AppState>) -> Result<Vec<PluginView>, String> {
+    let cache_empty = state
+        .plugin_cache
+        .read()
+        .unwrap_or_else(|p| p.into_inner())
+        .is_empty();
+    if cache_empty && !read_repo_urls(&state).is_empty() {
+        refresh_plugins(&state).await;
+    }
+
+    let remote = state
+        .plugin_cache
+        .read()
+        .unwrap_or_else(|p| p.into_inner())
+        .clone();
+    let installed = state
+        .core
+        .db
+        .get_installed_plugins()
+        .map_err(|e| e.to_string())?;
+
+    Ok(merge_plugins(&remote, &installed))
+}
+
+#[tauri::command]
+pub fn plugins_install(
+    state: State<'_, AppState>,
+    plugin: InstallPluginArgs,
+) -> Result<Value, String> {
+    if plugin.id.trim().is_empty() {
+        return Err("Plugin id is required".into());
+    }
+
+    // If caller passed a slim manifest without code, hydrate from cached remote definition
+    let cached = state
+        .plugin_cache
+        .read()
+        .unwrap_or_else(|p| p.into_inner())
+        .iter()
+        .find(|p| p.id == plugin.id)
+        .cloned();
+
+    let code = if plugin.code.is_empty() {
+        cached.as_ref().map(|c| c.code.clone()).unwrap_or_default()
+    } else {
+        plugin.code
+    };
+    let version = if plugin.version.is_empty() {
+        cached
+            .as_ref()
+            .map(|c| c.version.clone())
+            .unwrap_or_else(|| "0.0.0".into())
+    } else {
+        plugin.version
+    };
+
+    let record = InstalledPlugin {
+        id: plugin.id,
+        name: plugin.name,
+        description: plugin.description,
+        author: plugin.author,
+        version,
+        target: plugin.target,
+        code,
+        enabled: true,
+        repo_url: plugin
+            .repo_url
+            .or_else(|| cached.and_then(|c| c.repo_url)),
+        installed_at: None,
+    };
+
+    state
+        .core
+        .db
+        .install_plugin(&record)
+        .map_err(|e| e.to_string())?;
+    Ok(json!({ "success": true }))
+}
+
+#[tauri::command]
+pub fn plugins_uninstall(state: State<'_, AppState>, id: String) -> Result<Value, String> {
+    state
+        .core
+        .db
+        .uninstall_plugin(&id)
+        .map_err(|e| e.to_string())?;
+    Ok(json!({ "success": true }))
+}
+
+#[tauri::command]
+pub fn plugins_toggle(
+    state: State<'_, AppState>,
+    id: String,
+    enabled: bool,
+) -> Result<Value, String> {
+    state
+        .core
+        .db
+        .toggle_plugin(&id, enabled)
+        .map_err(|e| e.to_string())?;
+    Ok(json!({ "success": true }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn merges_remote_and_installed_plugins_with_update_detection() {
+        let remote = vec![
+            PluginDefinition {
+                id: "reader-zoom".into(),
+                name: "Reader Zoom".into(),
+                description: "Zoom presets".into(),
+                author: "Community".into(),
+                version: "1.2.0".into(),
+                target: "renderer-reader".into(),
+                code: "return () => {}".into(),
+                installable: true,
+                repo_url: Some("https://repo.example.com/manifest.json".into()),
+            },
+            PluginDefinition {
+                id: "ambient-glow".into(),
+                name: "Ambient Glow".into(),
+                description: "Dynamic glow".into(),
+                author: "Community".into(),
+                version: "1.0.0".into(),
+                target: "renderer-reader".into(),
+                code: "return () => {}".into(),
+                installable: true,
+                repo_url: Some("https://repo.example.com/manifest.json".into()),
+            },
+        ];
+
+        let installed = vec![
+            InstalledPlugin {
+                id: "reader-zoom".into(),
+                name: "Reader Zoom".into(),
+                description: "Zoom presets".into(),
+                author: "Community".into(),
+                version: "1.0.0".into(),
+                target: "renderer-reader".into(),
+                code: "return () => {}".into(),
+                enabled: true,
+                repo_url: Some("https://repo.example.com/manifest.json".into()),
+                installed_at: Some("2026-12-29T00:00:00Z".into()),
+            },
+            InstalledPlugin {
+                id: "local-only".into(),
+                name: "Local Theme Tweaks".into(),
+                description: "Custom CSS tweaks".into(),
+                author: "User".into(),
+                version: "0.1.0".into(),
+                target: "renderer-ui".into(),
+                code: "return () => {}".into(),
+                enabled: false,
+                repo_url: None,
+                installed_at: Some("2026-12-29T00:00:00Z".into()),
+            },
+        ];
+
+        let merged = merge_plugins(&remote, &installed);
+        assert_eq!(merged.len(), 3);
+
+        let glow = merged.iter().find(|p| p.id == "ambient-glow").unwrap();
+        assert!(!glow.installed);
+        assert!(!glow.enabled);
+        assert!(!glow.update_available);
+
+        let zoom = merged.iter().find(|p| p.id == "reader-zoom").unwrap();
+        assert!(zoom.installed);
+        assert!(zoom.enabled);
+        assert!(zoom.update_available);
+        assert_eq!(zoom.installed_version.as_deref(), Some("1.0.0"));
+        assert_eq!(zoom.version, "1.2.0");
+
+        let local = merged.iter().find(|p| p.id == "local-only").unwrap();
+        assert!(local.installed);
+        assert!(!local.enabled);
+        assert!(!local.update_available);
+    }
+}

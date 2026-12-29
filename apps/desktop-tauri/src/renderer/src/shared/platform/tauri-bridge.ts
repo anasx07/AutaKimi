@@ -178,10 +178,13 @@ export function initTauriBridgeIfNeeded(): boolean {
       selectDirectory: () => Promise.resolve({ ok: true, value: null })
     },
     plugins: {
-      getAll: () => Promise.resolve({ ok: true, value: [] }),
-      toggle: () => Promise.resolve({ ok: true, value: { success: true } }),
-      install: () => Promise.resolve({ ok: true, value: { success: true } }),
-      uninstall: () => Promise.resolve({ ok: true, value: { success: true } })
+      getAll: () => tauriCall('plugins_get_all'),
+      toggle: (id: string, enabled: boolean) =>
+        tauriCall<{ success: boolean }>('plugins_toggle', { id, enabled }),
+      install: (plugin: unknown) =>
+        tauriCall<{ success: boolean }>('plugins_install', { plugin }),
+      uninstall: (id: string) =>
+        tauriCall<{ success: boolean }>('plugins_uninstall', { id })
     },
     db: {
       getExtensions: () => tauriCall<Extension[]>('db_get_extensions'),

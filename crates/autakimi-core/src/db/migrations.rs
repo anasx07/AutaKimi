@@ -127,6 +127,19 @@ CREATE TABLE IF NOT EXISTS anilist_sync_queue (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_anilist_queue_media ON anilist_sync_queue (media_id);
 CREATE INDEX IF NOT EXISTS idx_anilist_queue_created ON anilist_sync_queue (created_at);
+
+CREATE TABLE IF NOT EXISTS plugins (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT DEFAULT '',
+  author TEXT DEFAULT '',
+  version TEXT NOT NULL,
+  target TEXT DEFAULT '',
+  code TEXT DEFAULT '',
+  enabled INTEGER DEFAULT 1,
+  repo_url TEXT,
+  installed_at TEXT
+);
 "#;
 
 pub fn run_migrations(conn: &Connection) -> CoreResult<()> {
@@ -145,8 +158,8 @@ pub fn run_migrations(conn: &Connection) -> CoreResult<()> {
     }
 
     let current_version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-    if current_version < 24 {
-        conn.pragma_update(None, "user_version", 24_i64)?;
+    if current_version < 25 {
+        conn.pragma_update(None, "user_version", 25_i64)?;
     }
 
     Ok(())

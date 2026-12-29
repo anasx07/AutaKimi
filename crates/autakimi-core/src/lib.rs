@@ -24,7 +24,10 @@ pub use download::{
 pub use error::{CoreError, CoreResult};
 pub use models::*;
 pub use proxy::{LocalProxyServer, ProxyState};
-pub use repos::{compare_versions, fetch_manifest, CatalogIndex, RepositoryManifest};
+pub use repos::{
+    compare_versions, fetch_manifest, fetch_plugins, CatalogIndex, PluginCatalog, PluginDefinition,
+    RepositoryManifest,
+};
 #[cfg(feature = "js-runtime")]
 pub use runtime::{execute_extension_js, lookup_cookie_for_host, RuntimeOptions};
 pub use security::ssrf::{is_private_or_loopback_host, validate_public_url};

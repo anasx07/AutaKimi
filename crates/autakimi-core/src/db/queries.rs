@@ -6,8 +6,8 @@ use rusqlite::{params, OptionalExtension};
 use crate::db::Database;
 use crate::error::CoreResult;
 use crate::models::{
-    Chapter, Extension, HistoryEntry, LibraryEntry, ListQueryArgs, MangaCacheEntry,
-    ReadingProgress, ToggleLibraryResult, Tracker,
+    Chapter, Extension, HistoryEntry, InstalledPlugin, LibraryEntry, ListQueryArgs,
+    MangaCacheEntry, ReadingProgress, ToggleLibraryResult, Tracker,
 };
 
 /// Extracts a semver string from compiled extension JS when the stored DB version
@@ -800,6 +800,90 @@ impl Database {
             Ok(())
         })
     }
+
+    // ── Plugins ─────────────────────────────────────────────────────────────
+
+    pub fn get_installed_plugins(&self) -> CoreResult<Vec<InstalledPlugin>> {
+        self.with_conn(|conn| {
+            let mut stmt = conn.prepare(
+                "SELECT id, name, description, author, version, target, code, enabled, repo_url, installed_at
+                 FROM plugins ORDER BY name ASC",
+            )?;
+            let rows = stmt
+                .query_map([], |r| {
+                    Ok(InstalledPlugin {
+                        id: r.get(0)?,
+                        name: r.get(1)?,
+                        description: r.get::<_, Option<String>>(2)?.unwrap_or_default(),
+                        author: r.get::<_, Option<String>>(3)?.unwrap_or_default(),
+                        version: r.get(4)?,
+                        target: r.get::<_, Option<String>>(5)?.unwrap_or_default(),
+                        code: r.get::<_, Option<String>>(6)?.unwrap_or_default(),
+                        enabled: r.get::<_, i64>(7)? != 0,
+                        repo_url: r.get(8)?,
+                        installed_at: r.get(9)?,
+                    })
+                })?
+                .collect::<Result<Vec<_>, _>>()?;
+            Ok(rows)
+        })
+    }
+
+    pub fn install_plugin(&self, plugin: &InstalledPlugin) -> CoreResult<()> {
+        let now = plugin
+            .installed_at
+            .clone()
+            .unwrap_or_else(|| Utc::now().to_rfc3339());
+        let default_enabled: i64 = if plugin.enabled { 1 } else { 0 };
+        self.with_conn(|conn| {
+            conn.execute(
+                "INSERT INTO plugins
+                 (id, name, description, author, version, target, code, enabled, repo_url, installed_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7,
+                         COALESCE((SELECT enabled FROM plugins WHERE id = ?1), ?8),
+                         ?9, ?10)
+                 ON CONFLICT(id) DO UPDATE SET
+                   name = excluded.name,
+                   description = excluded.description,
+                   author = excluded.author,
+                   version = excluded.version,
+                   target = excluded.target,
+                   code = excluded.code,
+                   repo_url = COALESCE(excluded.repo_url, plugins.repo_url),
+                   installed_at = excluded.installed_at",
+                params![
+                    plugin.id,
+                    plugin.name,
+                    plugin.description,
+                    plugin.author,
+                    plugin.version,
+                    plugin.target,
+                    plugin.code,
+                    default_enabled,
+                    plugin.repo_url,
+                    now
+                ],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn toggle_plugin(&self, id: &str, enabled: bool) -> CoreResult<()> {
+        self.with_conn(|conn| {
+            conn.execute(
+                "UPDATE plugins SET enabled = ?2 WHERE id = ?1",
+                params![id, if enabled { 1_i64 } else { 0_i64 }],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn uninstall_plugin(&self, id: &str) -> CoreResult<()> {
+        self.with_conn(|conn| {
+            conn.execute("DELETE FROM plugins WHERE id = ?1", params![id])?;
+            Ok(())
+        })
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -881,6 +965,46 @@ mod tests {
 
         // Maintenance pragma succeeds
         core.db.run_light_maintenance().unwrap();
+    }
+
+    #[test]
+    fn plugins_crud_roundtrip_and_toggle() {
+        let core = AutaKimiCore::in_memory().expect("in-memory core");
+        assert!(core.db.get_installed_plugins().unwrap().is_empty());
+
+        let plugin = InstalledPlugin {
+            id: "reader-zoom".into(),
+            name: "Reader Zoom".into(),
+            description: "Adds custom zoom presets".into(),
+            author: "Community".into(),
+            version: "1.0.0".into(),
+            target: "renderer-reader".into(),
+            code: "return () => {}".into(),
+            enabled: true,
+            repo_url: Some("https://example.com/manifest.json".into()),
+            installed_at: None,
+        };
+
+        core.db.install_plugin(&plugin).unwrap();
+        let list = core.db.get_installed_plugins().unwrap();
+        assert_eq!(list.len(), 1);
+        assert_eq!(list[0].id, "reader-zoom");
+        assert!(list[0].enabled);
+
+        core.db.toggle_plugin("reader-zoom", false).unwrap();
+        let list = core.db.get_installed_plugins().unwrap();
+        assert!(!list[0].enabled);
+
+        // Updating preserves enabled=false
+        let mut updated = plugin.clone();
+        updated.version = "1.1.0".into();
+        core.db.install_plugin(&updated).unwrap();
+        let list = core.db.get_installed_plugins().unwrap();
+        assert_eq!(list[0].version, "1.1.0");
+        assert!(!list[0].enabled);
+
+        core.db.uninstall_plugin("reader-zoom").unwrap();
+        assert!(core.db.get_installed_plugins().unwrap().is_empty());
     }
 
     #[test]
