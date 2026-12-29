@@ -2,8 +2,8 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use autakimi_core::{
-    compare_versions, execute_extension_js, fetch_manifest, fetch_plugins, InstalledPlugin,
-    PluginDefinition, RepositoryManifest, RuntimeOptions,
+    compare_versions, execute_extension_js, fetch_manifest, fetch_plugins, verify_plugin_integrity,
+    InstalledPlugin, PluginDefinition, RepositoryManifest, RuntimeOptions,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -57,7 +57,6 @@ pub struct PluginView {
     pub compatibility_reason: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub repo_url: Option<String>,
-    pub code: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -220,7 +219,6 @@ fn merge_plugins(
                 .repo_url
                 .clone()
                 .or_else(|| inst.and_then(|i| i.repo_url.clone())),
-            code: def.code.clone(),
         };
 
         seen_ids.insert(def.id.clone(), result.len());
@@ -249,7 +247,6 @@ fn merge_plugins(
             compatible,
             compatibility_reason,
             repo_url: inst.repo_url.clone(),
-            code: inst.code.clone(),
         });
     }
 
@@ -307,6 +304,8 @@ pub fn plugins_install(
     } else {
         plugin.code
     };
+    let expected_sha256 = cached.as_ref().and_then(|c| c.sha256.as_deref());
+    verify_plugin_integrity(&code, expected_sha256).map_err(|e| e.to_string())?;
     let platforms = cached
         .as_ref()
         .map(|c| c.platforms.as_slice())
@@ -587,6 +586,7 @@ mod tests {
                 version: "1.2.0".into(),
                 target: "renderer-reader".into(),
                 code: "return () => {}".into(),
+                sha256: None,
                 platforms: vec![],
                 installable: true,
                 repo_url: Some("https://repo.example.com/manifest.json".into()),
@@ -599,6 +599,7 @@ mod tests {
                 version: "1.0.0".into(),
                 target: "renderer-reader".into(),
                 code: "return () => {}".into(),
+                sha256: None,
                 platforms: vec!["tauri".into()],
                 installable: true,
                 repo_url: Some("https://repo.example.com/manifest.json".into()),
@@ -611,6 +612,7 @@ mod tests {
                 version: "1.0.0".into(),
                 target: "main-cloudflare".into(),
                 code: "win.webContents.executeJavaScript('1')".into(),
+                sha256: None,
                 platforms: vec![],
                 installable: true,
                 repo_url: Some("https://repo.example.com/manifest.json".into()),

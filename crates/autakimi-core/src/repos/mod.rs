@@ -1,7 +1,11 @@
 use serde::{Deserialize, Serialize};
+use sha2::{Digest, Sha256};
 
 use crate::error::{CoreError, CoreResult};
 use crate::security::ssrf::validate_public_url;
+
+pub const MAX_PLUGIN_CODE_BYTES: usize = 512 * 1024; // 512 KB per plugin
+pub const MAX_PLUGIN_CATALOG_BYTES: usize = 4 * 1024 * 1024; // 4 MB catalog response cap
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -42,6 +46,8 @@ pub struct PluginDefinition {
     pub target: String,
     #[serde(default)]
     pub code: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub sha256: Option<String>,
     #[serde(default)]
     pub platforms: Vec<String>,
     #[serde(default = "default_installable")]
@@ -105,7 +111,28 @@ pub async fn fetch_manifest(client: &reqwest::Client, manifest_url: &str) -> Cor
     Ok(manifest)
 }
 
-/// Fetches and validates a remote `plugins.json` catalog with SSRF protection.
+/// Verifies a plugin's code size cap and optional SHA-256 hex digest.
+pub fn verify_plugin_integrity(code: &str, expected_sha256: Option<&str>) -> CoreResult<()> {
+    if code.len() > MAX_PLUGIN_CODE_BYTES {
+        return Err(CoreError::InvalidInput(format!(
+            "Plugin code exceeds maximum size ({} > {} bytes)",
+            code.len(),
+            MAX_PLUGIN_CODE_BYTES
+        )));
+    }
+    if let Some(expected) = expected_sha256.map(str::trim).filter(|s| !s.is_empty()) {
+        let actual = hex::encode(Sha256::digest(code.as_bytes()));
+        if !actual.eq_ignore_ascii_case(expected) {
+            return Err(CoreError::InvalidInput(format!(
+                "Plugin SHA-256 mismatch (expected {expected}, got {actual})"
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Fetches and validates a remote `plugins.json` catalog with SSRF protection,
+/// response size cap, per-plugin code size cap, and optional SHA-256 checks.
 pub async fn fetch_plugins(
     client: &reqwest::Client,
     plugins_url: &str,
@@ -127,11 +154,34 @@ pub async fn fetch_plugins(
         )));
     }
 
-    let catalog: PluginCatalog = resp
-        .json()
+    if let Some(len) = resp.content_length() {
+        if len as usize > MAX_PLUGIN_CATALOG_BYTES {
+            return Err(CoreError::InvalidInput(format!(
+                "Plugins catalog exceeds maximum size ({len} > {MAX_PLUGIN_CATALOG_BYTES} bytes)"
+            )));
+        }
+    }
+
+    let bytes = resp
+        .bytes()
         .await
+        .map_err(|e| CoreError::InvalidInput(format!("Failed reading plugins body: {e}")))?;
+    if bytes.len() > MAX_PLUGIN_CATALOG_BYTES {
+        return Err(CoreError::InvalidInput(format!(
+            "Plugins catalog exceeds maximum size ({} > {MAX_PLUGIN_CATALOG_BYTES} bytes)",
+            bytes.len()
+        )));
+    }
+
+    let catalog: PluginCatalog = serde_json::from_slice(&bytes)
         .map_err(|e| CoreError::InvalidInput(format!("Invalid plugins JSON: {e}")))?;
-    Ok(catalog.plugins)
+
+    let valid_plugins = catalog
+        .plugins
+        .into_iter()
+        .filter(|p| verify_plugin_integrity(&p.code, p.sha256.as_deref()).is_ok())
+        .collect();
+    Ok(valid_plugins)
 }
 
 #[cfg(test)]
@@ -151,5 +201,19 @@ mod tests {
         let client = reqwest::Client::new();
         assert!(fetch_manifest(&client, "http://127.0.0.1/manifest.json").await.is_err());
         assert!(fetch_manifest(&client, "http://[::1]/manifest.json").await.is_err());
+    }
+
+    #[test]
+    fn verifies_plugin_size_cap_and_sha256_integrity() {
+        let code = "return async (ctx) => ctx;";
+        let digest = hex::encode(Sha256::digest(code.as_bytes()));
+
+        assert!(verify_plugin_integrity(code, None).is_ok());
+        assert!(verify_plugin_integrity(code, Some(&digest)).is_ok());
+        assert!(verify_plugin_integrity(code, Some(&digest.to_uppercase())).is_ok());
+        assert!(verify_plugin_integrity(code, Some("deadbeef")).is_err());
+
+        let oversized = "a".repeat(MAX_PLUGIN_CODE_BYTES + 1);
+        assert!(verify_plugin_integrity(&oversized, None).is_err());
     }
 }

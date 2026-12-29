@@ -25,8 +25,8 @@ pub use error::{CoreError, CoreResult};
 pub use models::*;
 pub use proxy::{LocalProxyServer, ProxyState};
 pub use repos::{
-    compare_versions, fetch_manifest, fetch_plugins, CatalogIndex, PluginCatalog, PluginDefinition,
-    RepositoryManifest,
+    compare_versions, fetch_manifest, fetch_plugins, verify_plugin_integrity, CatalogIndex,
+    PluginCatalog, PluginDefinition, RepositoryManifest, MAX_PLUGIN_CODE_BYTES,
 };
 #[cfg(feature = "js-runtime")]
 pub use runtime::{execute_extension_js, lookup_cookie_for_host, RuntimeOptions};
