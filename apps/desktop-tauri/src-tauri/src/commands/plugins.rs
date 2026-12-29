@@ -1,5 +1,6 @@
 use std::collections::HashMap;
-use std::time::{Duration, Instant};
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use autakimi_core::{
     compare_versions, execute_extension_js, fetch_manifest, fetch_plugins, verify_plugin_integrity,
@@ -13,6 +14,53 @@ use crate::commands::sources::{derive_base_url, read_repo_urls};
 use crate::AppState;
 
 const PLUGIN_CACHE_TTL: Duration = Duration::from_secs(15 * 60);
+const PLUGIN_SNAPSHOT_FILENAME: &str = "plugin_snapshot.json";
+
+#[derive(Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct PluginSnapshotFile {
+    fetched_at: u64,
+    items: Vec<PluginDefinition>,
+}
+
+pub fn plugin_snapshot_path(data_dir: &Path) -> PathBuf {
+    data_dir.join(PLUGIN_SNAPSHOT_FILENAME)
+}
+
+pub fn save_plugin_snapshot(data_dir: &Path, items: &[PluginDefinition]) {
+    let fetched_at = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let payload = PluginSnapshotFile {
+        fetched_at,
+        items: items.to_vec(),
+    };
+    if let Ok(bytes) = serde_json::to_vec(&payload) {
+        let _ = std::fs::write(plugin_snapshot_path(data_dir), bytes);
+    }
+}
+
+pub fn load_plugin_snapshot(data_dir: &Path) -> PluginCacheState {
+    let raw = match std::fs::read(plugin_snapshot_path(data_dir)) {
+        Ok(b) => b,
+        Err(_) => return PluginCacheState::default(),
+    };
+    let parsed: PluginSnapshotFile = match serde_json::from_slice(&raw) {
+        Ok(p) => p,
+        Err(_) => return PluginCacheState::default(),
+    };
+    let now_secs = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs())
+        .unwrap_or(0);
+    let age_secs = now_secs.saturating_sub(parsed.fetched_at);
+    let last_fetched = Instant::now().checked_sub(Duration::from_secs(age_secs));
+    PluginCacheState {
+        items: parsed.items,
+        last_fetched,
+    }
+}
 
 #[derive(Default)]
 pub struct PluginCacheState {
@@ -150,6 +198,7 @@ pub async fn refresh_plugins(state: &AppState) -> usize {
     }
 
     let count = discovered.len();
+    save_plugin_snapshot(&state.core.data_dir, &discovered);
     state
         .plugin_cache
         .write()
@@ -514,6 +563,36 @@ mod tests {
             ..default_manifest
         };
         assert!(resolve_plugins_url(repo_url, &keiyoushi_catalog).is_none());
+    }
+
+    #[test]
+    fn persists_and_loads_plugin_snapshot_roundtrip() {
+        let dir = std::env::temp_dir().join(format!(
+            "autakimi-plugin-snapshot-{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).expect("create temp dir");
+        let items = vec![PluginDefinition {
+            id: "reader-zoom".into(),
+            name: "Reader Zoom".into(),
+            description: "Zoom presets".into(),
+            author: "Community".into(),
+            version: "1.0.0".into(),
+            target: "renderer-reader".into(),
+            code: "return () => {}".into(),
+            sha256: None,
+            platforms: vec!["tauri".into()],
+            installable: true,
+            repo_url: Some("https://repo.example.com/manifest.json".into()),
+        }];
+
+        save_plugin_snapshot(&dir, &items);
+        let loaded = load_plugin_snapshot(&dir);
+        let _ = std::fs::remove_dir_all(&dir);
+        assert_eq!(loaded.items.len(), 1);
+        assert_eq!(loaded.items[0].id, "reader-zoom");
+        assert!(loaded.is_fresh(PLUGIN_CACHE_TTL));
     }
 
     #[test]

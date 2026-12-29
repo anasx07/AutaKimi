@@ -90,6 +90,9 @@ pub fn sources_add_repo(state: State<'_, AppState>, url: String) -> Result<Value
             .write()
             .unwrap_or_else(|p| p.into_inner())
             .clear();
+        let _ = std::fs::remove_file(crate::commands::plugins::plugin_snapshot_path(
+            &state.core.data_dir,
+        ));
     }
     Ok(json!({ "success": true, "repos": repos }))
 }
@@ -110,6 +113,9 @@ pub fn sources_remove_repo(state: State<'_, AppState>, url: String) -> Result<Va
         .unwrap_or_else(|p| p.into_inner())
         .clear();
     let _ = std::fs::remove_file(catalog_snapshot_path(&state));
+    let _ = std::fs::remove_file(crate::commands::plugins::plugin_snapshot_path(
+        &state.core.data_dir,
+    ));
     Ok(json!({ "success": true, "repos": repos }))
 }
 

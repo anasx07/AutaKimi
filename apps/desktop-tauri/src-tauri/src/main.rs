@@ -471,11 +471,12 @@ fn main() {
             let discord = commands::discord::new_discord_state();
             let sync = commands::sync::new_sync_state();
             let cf_cookies = commands::cf_bypass::load_cf_cookies(&data_dir);
+            let plugin_cache = commands::plugins::load_plugin_snapshot(&data_dir);
             app.manage(AppState {
                 core: core.clone(),
                 http,
                 catalog_cache: Arc::new(RwLock::new(Vec::new())),
-                plugin_cache: Arc::new(RwLock::new(commands::plugins::PluginCacheState::default())),
+                plugin_cache: Arc::new(RwLock::new(plugin_cache)),
                 cf_cookies: Arc::new(RwLock::new(cf_cookies)),
                 proxy_base_url,
                 proxy_state,
