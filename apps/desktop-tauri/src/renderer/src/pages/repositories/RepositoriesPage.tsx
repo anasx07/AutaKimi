@@ -30,6 +30,7 @@ interface PluginManifest {
   version: string
   installedVersion?: string
   target: string
+  platforms?: string[]
   enabled: boolean
   installed?: boolean
   updateAvailable?: boolean
@@ -68,6 +69,21 @@ export default function RepositoriesPage({
   const [loadingPlugins, setLoadingPlugins] = useState(true)
   const [updatingPluginId, setUpdatingPluginId] = useState<string | null>(null)
   const [updatingAllPlugins, setUpdatingAllPlugins] = useState(false)
+  const [pluginFilter, setPluginFilter] = useState<'all' | 'compatible' | 'incompatible'>('all')
+
+  const compatiblePluginsCount = useMemo(
+    () => plugins.filter((p) => p.compatible !== false).length,
+    [plugins]
+  )
+  const incompatiblePluginsCount = useMemo(
+    () => plugins.filter((p) => p.compatible === false).length,
+    [plugins]
+  )
+  const filteredPlugins = useMemo(() => {
+    if (pluginFilter === 'compatible') return plugins.filter((p) => p.compatible !== false)
+    if (pluginFilter === 'incompatible') return plugins.filter((p) => p.compatible === false)
+    return plugins
+  }, [plugins, pluginFilter])
 
   const pluginUpdates = useMemo(
     () => plugins.filter((p) => p.installed && p.updateAvailable),
@@ -709,6 +725,39 @@ export default function RepositoriesPage({
             </div>
           )}
 
+          {plugins.length > 0 && (
+            <div className="flex items-center gap-1.5 flex-wrap">
+              {(
+                [
+                  { id: 'all', label: 'All', count: plugins.length },
+                  { id: 'compatible', label: 'Compatible', count: compatiblePluginsCount },
+                  { id: 'incompatible', label: 'Incompatible', count: incompatiblePluginsCount }
+                ] as const
+              ).map((item) => (
+                <button
+                  key={item.id}
+                  onClick={() => setPluginFilter(item.id)}
+                  className={cn(
+                    'px-3 py-1.5 rounded-xl text-[11px] font-bold transition-all flex items-center gap-1.5 border',
+                    pluginFilter === item.id
+                      ? 'bg-primary text-primary-foreground border-primary/40 shadow-sm'
+                      : 'bg-secondary/40 text-muted-foreground border-border/50 hover:text-foreground hover:bg-secondary/70'
+                  )}
+                >
+                  <span>{item.label}</span>
+                  <span
+                    className={cn(
+                      'text-[10px] px-1.5 py-0.5 rounded-full font-mono font-bold',
+                      pluginFilter === item.id ? 'bg-white/20 text-white' : 'bg-background/70'
+                    )}
+                  >
+                    {item.count}
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
           <Card className="p-1 border-border/50 bg-card/40 backdrop-blur-md rounded-2xl overflow-hidden divide-y divide-border/40">
             {plugins.length === 0 ? (
               <div className="p-12 text-center flex flex-col items-center justify-center gap-4">
@@ -743,8 +792,12 @@ export default function RepositoriesPage({
                   </Button>
                 )}
               </div>
+            ) : filteredPlugins.length === 0 ? (
+              <div className="p-10 text-center text-xs text-muted-foreground">
+                No {pluginFilter} plugins match the current filter.
+              </div>
             ) : (
-              plugins.map((plugin) => (
+              filteredPlugins.map((plugin) => (
                 <SettingsRow
                   key={plugin.id}
                   title={
@@ -797,10 +850,28 @@ export default function RepositoriesPage({
                           {plugin.compatibilityReason}
                         </span>
                       )}
-                      <div className="flex items-center gap-2 text-[10px] text-muted-foreground/60 font-medium uppercase tracking-wider">
+                      <div className="flex items-center gap-2 flex-wrap text-[10px] text-muted-foreground/70 font-medium uppercase tracking-wider">
                         <span>By: {plugin.author}</span>
                         <span>•</span>
-                        <span>Target: {plugin.target}</span>
+                        <span className="px-1.5 py-0.5 rounded-md bg-secondary/70 border border-border/40 font-mono text-[9px] text-foreground/80">
+                          {plugin.target || 'generic'}
+                        </span>
+                        {(plugin.platforms?.length
+                          ? plugin.platforms
+                          : [plugin.compatible === false ? 'electron' : 'tauri']
+                        ).map((plat) => (
+                          <span
+                            key={plat}
+                            className={cn(
+                              'px-1.5 py-0.5 rounded-md border font-mono text-[9px]',
+                              plat.toLowerCase() === 'tauri' || plat.toLowerCase() === 'all'
+                                ? 'bg-emerald-500/10 text-emerald-500 border-emerald-500/20'
+                                : 'bg-destructive/10 text-destructive border-destructive/20'
+                            )}
+                          >
+                            {plat}
+                          </span>
+                        ))}
                       </div>
                     </div>
                   }

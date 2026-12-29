@@ -48,6 +48,8 @@ pub struct PluginView {
     #[serde(skip_serializing_if = "Option::is_none")]
     pub installed_version: Option<String>,
     pub target: String,
+    #[serde(default)]
+    pub platforms: Vec<String>,
     pub enabled: bool,
     pub installed: bool,
     pub update_available: bool,
@@ -209,6 +211,7 @@ fn merge_plugins(
             version: def.version.clone(),
             installed_version: inst.map(|i| i.version.clone()),
             target: def.target.clone(),
+            platforms: def.platforms.clone(),
             enabled: compatible && inst.map(|i| i.enabled).unwrap_or(false),
             installed: inst.is_some(),
             update_available: compatible && update_available,
@@ -240,6 +243,7 @@ fn merge_plugins(
             version: inst.version.clone(),
             installed_version: Some(inst.version.clone()),
             target: inst.target.clone(),
+            platforms: Vec::new(),
             enabled: compatible && inst.enabled,
             installed: true,
             update_available: false,
