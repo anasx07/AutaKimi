@@ -137,6 +137,8 @@ CREATE TABLE IF NOT EXISTS plugins (
   target TEXT DEFAULT '',
   code TEXT DEFAULT '',
   enabled INTEGER DEFAULT 1,
+  permissions TEXT DEFAULT '[]',
+  settings_json TEXT,
   repo_url TEXT,
   installed_at TEXT
 );
@@ -157,9 +159,21 @@ pub fn run_migrations(conn: &Connection) -> CoreResult<()> {
         }
     }
 
+    // Additive permissions/settings column migration for existing v25 databases
+    let mut plugin_stmt = conn.prepare("PRAGMA table_info(plugins);")?;
+    let plugin_cols: Vec<String> = plugin_stmt
+        .query_map([], |row| row.get::<_, String>(1))?
+        .collect::<Result<Vec<_>, _>>()?;
+    if !plugin_cols.iter().any(|c| c == "permissions") {
+        conn.execute_batch("ALTER TABLE plugins ADD COLUMN permissions TEXT DEFAULT '[]';")?;
+    }
+    if !plugin_cols.iter().any(|c| c == "settings_json") {
+        conn.execute_batch("ALTER TABLE plugins ADD COLUMN settings_json TEXT;")?;
+    }
+
     let current_version: i64 = conn.pragma_query_value(None, "user_version", |r| r.get(0))?;
-    if current_version < 25 {
-        conn.pragma_update(None, "user_version", 25_i64)?;
+    if current_version < 26 {
+        conn.pragma_update(None, "user_version", 26_i64)?;
     }
 
     Ok(())

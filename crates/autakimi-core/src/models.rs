@@ -242,6 +242,10 @@ pub struct InstalledPlugin {
     pub code: String,
     #[serde(default = "default_true")]
     pub enabled: bool,
+    #[serde(default)]
+    pub permissions: Vec<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub settings_json: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub repo_url: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]

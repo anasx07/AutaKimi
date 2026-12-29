@@ -50,6 +50,8 @@ pub struct PluginDefinition {
     pub sha256: Option<String>,
     #[serde(default)]
     pub platforms: Vec<String>,
+    #[serde(default)]
+    pub permissions: Vec<String>,
     #[serde(default = "default_installable")]
     pub installable: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]

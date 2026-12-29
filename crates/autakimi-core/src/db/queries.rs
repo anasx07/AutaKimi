@@ -806,11 +806,14 @@ impl Database {
     pub fn get_installed_plugins(&self) -> CoreResult<Vec<InstalledPlugin>> {
         self.with_conn(|conn| {
             let mut stmt = conn.prepare(
-                "SELECT id, name, description, author, version, target, code, enabled, repo_url, installed_at
+                "SELECT id, name, description, author, version, target, code, enabled, permissions, settings_json, repo_url, installed_at
                  FROM plugins ORDER BY name ASC",
             )?;
             let rows = stmt
                 .query_map([], |r| {
+                    let perms_raw = r.get::<_, Option<String>>(8)?.unwrap_or_default();
+                    let permissions = serde_json::from_str::<Vec<String>>(&perms_raw)
+                        .unwrap_or_default();
                     Ok(InstalledPlugin {
                         id: r.get(0)?,
                         name: r.get(1)?,
@@ -820,8 +823,10 @@ impl Database {
                         target: r.get::<_, Option<String>>(5)?.unwrap_or_default(),
                         code: r.get::<_, Option<String>>(6)?.unwrap_or_default(),
                         enabled: r.get::<_, i64>(7)? != 0,
-                        repo_url: r.get(8)?,
-                        installed_at: r.get(9)?,
+                        permissions,
+                        settings_json: r.get(9)?,
+                        repo_url: r.get(10)?,
+                        installed_at: r.get(11)?,
                     })
                 })?
                 .collect::<Result<Vec<_>, _>>()?;
@@ -835,13 +840,14 @@ impl Database {
             .clone()
             .unwrap_or_else(|| Utc::now().to_rfc3339());
         let default_enabled: i64 = if plugin.enabled { 1 } else { 0 };
+        let permissions_json = serde_json::to_string(&plugin.permissions).unwrap_or_else(|_| "[]".into());
         self.with_conn(|conn| {
             conn.execute(
                 "INSERT INTO plugins
-                 (id, name, description, author, version, target, code, enabled, repo_url, installed_at)
+                 (id, name, description, author, version, target, code, enabled, permissions, settings_json, repo_url, installed_at)
                  VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7,
                          COALESCE((SELECT enabled FROM plugins WHERE id = ?1), ?8),
-                         ?9, ?10)
+                         ?9, ?10, ?11, ?12)
                  ON CONFLICT(id) DO UPDATE SET
                    name = excluded.name,
                    description = excluded.description,
@@ -849,6 +855,8 @@ impl Database {
                    version = excluded.version,
                    target = excluded.target,
                    code = excluded.code,
+                   permissions = excluded.permissions,
+                   settings_json = COALESCE(plugins.settings_json, excluded.settings_json),
                    repo_url = COALESCE(excluded.repo_url, plugins.repo_url),
                    installed_at = excluded.installed_at",
                 params![
@@ -860,9 +868,21 @@ impl Database {
                     plugin.target,
                     plugin.code,
                     default_enabled,
+                    permissions_json,
+                    plugin.settings_json,
                     plugin.repo_url,
                     now
                 ],
+            )?;
+            Ok(())
+        })
+    }
+
+    pub fn update_plugin_settings(&self, id: &str, settings_json: &str) -> CoreResult<()> {
+        self.with_conn(|conn| {
+            conn.execute(
+                "UPDATE plugins SET settings_json = ?2 WHERE id = ?1",
+                params![id, settings_json],
             )?;
             Ok(())
         })
@@ -981,6 +1001,8 @@ mod tests {
             target: "renderer-reader".into(),
             code: "return () => {}".into(),
             enabled: true,
+            permissions: vec!["reader:overlay".into(), "storage".into()],
+            settings_json: Some(r#"{"zoomStep":15}"#.into()),
             repo_url: Some("https://example.com/manifest.json".into()),
             installed_at: None,
         };
@@ -990,18 +1012,24 @@ mod tests {
         assert_eq!(list.len(), 1);
         assert_eq!(list[0].id, "reader-zoom");
         assert!(list[0].enabled);
+        assert_eq!(list[0].permissions, vec!["reader:overlay", "storage"]);
+        assert_eq!(list[0].settings_json.as_deref(), Some(r#"{"zoomStep":15}"#));
 
+        core.db.update_plugin_settings("reader-zoom", r#"{"zoomStep":25}"#).unwrap();
         core.db.toggle_plugin("reader-zoom", false).unwrap();
         let list = core.db.get_installed_plugins().unwrap();
         assert!(!list[0].enabled);
+        assert_eq!(list[0].settings_json.as_deref(), Some(r#"{"zoomStep":25}"#));
 
-        // Updating preserves enabled=false
+        // Updating preserves enabled=false and existing settings_json
         let mut updated = plugin.clone();
         updated.version = "1.1.0".into();
+        updated.settings_json = None;
         core.db.install_plugin(&updated).unwrap();
         let list = core.db.get_installed_plugins().unwrap();
         assert_eq!(list[0].version, "1.1.0");
         assert!(!list[0].enabled);
+        assert_eq!(list[0].settings_json.as_deref(), Some(r#"{"zoomStep":25}"#));
 
         core.db.uninstall_plugin("reader-zoom").unwrap();
         assert!(core.db.get_installed_plugins().unwrap().is_empty());
