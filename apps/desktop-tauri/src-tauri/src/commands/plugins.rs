@@ -3,7 +3,7 @@ use std::time::{Duration, Instant};
 
 use autakimi_core::{
     compare_versions, execute_extension_js, fetch_manifest, fetch_plugins, InstalledPlugin,
-    PluginDefinition, RuntimeOptions,
+    PluginDefinition, RepositoryManifest, RuntimeOptions,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -79,9 +79,38 @@ pub struct InstallPluginArgs {
     pub repo_url: Option<String>,
 }
 
+fn is_keiyoushi_manifest(manifest: &RepositoryManifest) -> bool {
+    if manifest.is_keiyoushi {
+        return true;
+    }
+    manifest
+        .catalogs
+        .as_ref()
+        .and_then(|c| c.manga.as_deref())
+        .is_some_and(|m| m == "index.json" || m == "index.min.json")
+}
+
+fn resolve_plugins_url(repo_url: &str, manifest: &RepositoryManifest) -> Option<String> {
+    if is_keiyoushi_manifest(manifest) {
+        return None;
+    }
+    let base_url = derive_base_url(repo_url, manifest.base_url.as_deref());
+    let plugins_path = manifest
+        .plugins
+        .as_deref()
+        .map(str::trim)
+        .filter(|p| !p.is_empty())
+        .unwrap_or("plugins.json");
+    if plugins_path.starts_with("http://") || plugins_path.starts_with("https://") {
+        Some(plugins_path.to_string())
+    } else {
+        Some(format!("{base_url}{plugins_path}"))
+    }
+}
+
 /// Fetches `plugins.json` from every active repository whose manifest declares
-/// a `plugins` path (or hosts `plugins.json`), deduplicating by plugin `id`
-/// and keeping the highest semver version.
+/// a `plugins` path (or defaults to `plugins.json` for non-Keiyoushi repos),
+/// deduplicating by plugin `id` and keeping the highest semver version.
 pub async fn refresh_plugins(state: &AppState) -> usize {
     let repos = read_repo_urls(state);
     let client = state.http.clone();
@@ -94,15 +123,8 @@ pub async fn refresh_plugins(state: &AppState) -> usize {
             Err(_) => continue,
         };
 
-        let Some(plugins_path) = manifest.plugins.filter(|p| !p.trim().is_empty()) else {
+        let Some(plugins_url) = resolve_plugins_url(&repo_url, &manifest) else {
             continue;
-        };
-
-        let base_url = derive_base_url(&repo_url, manifest.base_url.as_deref());
-        let plugins_url = if plugins_path.starts_with("http://") || plugins_path.starts_with("https://") {
-            plugins_path
-        } else {
-            format!("{base_url}{plugins_path}")
         };
 
         let Ok(items) = fetch_plugins(&client, &plugins_url).await else {
@@ -444,6 +466,52 @@ pub async fn plugins_execute(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn resolves_plugins_url_with_default_fallback_and_skips_keiyoushi() {
+        let repo_url = "https://example.com/repo/manifest.json";
+
+        // Default fallback when manifest.plugins is omitted
+        let default_manifest = RepositoryManifest {
+            name: Some("Demo".into()),
+            base_url: None,
+            templates: None,
+            plugins: None,
+            catalogs: None,
+            repo_color: None,
+            is_keiyoushi: false,
+        };
+        assert_eq!(
+            resolve_plugins_url(repo_url, &default_manifest).as_deref(),
+            Some("https://example.com/repo/plugins.json")
+        );
+
+        // Explicit absolute URL
+        let abs_manifest = RepositoryManifest {
+            plugins: Some("https://cdn.example.com/custom-plugins.json".into()),
+            ..default_manifest.clone()
+        };
+        assert_eq!(
+            resolve_plugins_url(repo_url, &abs_manifest).as_deref(),
+            Some("https://cdn.example.com/custom-plugins.json")
+        );
+
+        // Skips Keiyoushi by flag or catalog shape
+        let keiyoushi_flag = RepositoryManifest {
+            is_keiyoushi: true,
+            ..default_manifest.clone()
+        };
+        assert!(resolve_plugins_url(repo_url, &keiyoushi_flag).is_none());
+
+        let keiyoushi_catalog = RepositoryManifest {
+            catalogs: Some(autakimi_core::repos::CatalogUrls {
+                manga: Some("index.min.json".into()),
+                anime: None,
+            }),
+            ..default_manifest
+        };
+        assert!(resolve_plugins_url(repo_url, &keiyoushi_catalog).is_none());
+    }
 
     #[test]
     fn plugin_cache_supports_ttl_negative_caching_and_clear() {
