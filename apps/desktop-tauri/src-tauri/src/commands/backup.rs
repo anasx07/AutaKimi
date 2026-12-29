@@ -1,6 +1,6 @@
 use std::collections::HashMap;
 
-use autakimi_core::{Extension, HistoryEntry, LibraryEntry, ListQueryArgs};
+use autakimi_core::{Extension, HistoryEntry, InstalledPlugin, LibraryEntry, ListQueryArgs};
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tauri::State;
@@ -16,9 +16,11 @@ struct BackupPayload {
     history: Vec<HistoryEntry>,
     settings: HashMap<String, String>,
     extensions: Vec<Extension>,
+    #[serde(default)]
+    plugins: Vec<InstalledPlugin>,
 }
 
-/// Exports Library, History, Settings, and Extensions to a JSON backup file
+/// Exports Library, History, Settings, Extensions, and Plugins to a JSON backup file
 /// inside `<app_data_dir>/backups/autakimi-backup-<timestamp>.json`.
 #[tauri::command]
 pub fn backup_export(state: State<'_, AppState>) -> Result<Value, String> {
@@ -42,6 +44,11 @@ pub fn backup_export(state: State<'_, AppState>) -> Result<Value, String> {
         .map_err(|e| e.to_string())?;
     let settings = state.core.db.get_settings().map_err(|e| e.to_string())?;
     let extensions = state.core.db.get_extensions().map_err(|e| e.to_string())?;
+    let plugins = state
+        .core
+        .db
+        .get_installed_plugins()
+        .map_err(|e| e.to_string())?;
 
     let now = chrono::Utc::now();
     let payload = BackupPayload {
@@ -51,6 +58,7 @@ pub fn backup_export(state: State<'_, AppState>) -> Result<Value, String> {
         history,
         settings,
         extensions,
+        plugins,
     };
 
     let backups_dir = state.core.data_dir.join("backups");
@@ -67,7 +75,8 @@ pub fn backup_export(state: State<'_, AppState>) -> Result<Value, String> {
             "library": payload.library.len(),
             "history": payload.history.len(),
             "settings": payload.settings.len(),
-            "extensions": payload.extensions.len()
+            "extensions": payload.extensions.len(),
+            "plugins": payload.plugins.len()
         }
     }))
 }
@@ -110,6 +119,11 @@ pub fn backup_import(
     for ext in &payload.extensions {
         let _ = state.core.db.add_extension(ext);
     }
+    for plugin in &payload.plugins {
+        if state.core.db.install_plugin(plugin).is_ok() {
+            let _ = state.core.db.toggle_plugin(&plugin.id, plugin.enabled);
+        }
+    }
     for item in &payload.library {
         let _ = state.core.db.toggle_library(item);
     }
@@ -124,7 +138,8 @@ pub fn backup_import(
             "library": payload.library.len(),
             "history": payload.history.len(),
             "settings": payload.settings.len(),
-            "extensions": payload.extensions.len()
+            "extensions": payload.extensions.len(),
+            "plugins": payload.plugins.len()
         }
     }))
 }
