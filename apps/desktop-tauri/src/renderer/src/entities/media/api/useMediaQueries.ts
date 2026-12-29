@@ -55,6 +55,7 @@ export function useMediaDetails(type: MediaType, id: string, pkg: string | null,
               const finalMedia = {
                 ...cached,
                 ...fresh,
+                id: id || fresh.id,
                 title: hasValidTitle ? fresh.title : cached?.title || fresh.title,
                 coverUrl: fresh.coverUrl || cached?.coverUrl || null,
                 pkg,
@@ -352,6 +353,15 @@ export function usePrefetchNextChapter(
   }, [queryClient, mangaId, pkg, chapters, currentChapter])
 }
 
+function resolveToggleAdded(result: unknown): boolean | undefined {
+  if (typeof result === 'boolean') return result
+  if (typeof result === 'object' && result !== null && 'added' in result) {
+    const { added } = result as { added?: unknown }
+    return typeof added === 'boolean' ? added : undefined
+  }
+  return undefined
+}
+
 /**
  * Mutation to toggle library status with optimistic updates
  */
@@ -372,10 +382,14 @@ export function useToggleLibrary() {
       return { previousInLibrary }
     },
     onError: (err, manga, context) => {
-      if (context?.previousInLibrary !== undefined) {
-        queryClient.setQueryData(mediaKeys.libraryCheck(manga.id), context.previousInLibrary)
-      }
+      queryClient.setQueryData(mediaKeys.libraryCheck(manga.id), context?.previousInLibrary ?? false)
       console.error('Library toggle failed', err)
+    },
+    onSuccess: (result, manga) => {
+      const added = resolveToggleAdded(result)
+      if (added !== undefined) {
+        queryClient.setQueryData(mediaKeys.libraryCheck(manga.id), added)
+      }
     },
     onSettled: (_data, _error, manga) => {
       queryClient.invalidateQueries({ queryKey: mediaKeys.library() })
@@ -400,20 +414,26 @@ export function useToggleMediaLibrary(type: MediaType) {
       return { previousInLibrary }
     },
     onError: (err, media, context) => {
-      if (context?.previousInLibrary !== undefined) {
-        queryClient.setQueryData(mediaKeys.libraryCheck(media.id), context.previousInLibrary)
-      }
+      queryClient.setQueryData(mediaKeys.libraryCheck(media.id), context?.previousInLibrary ?? false)
       console.error(`${type} library toggle failed`, err)
+      useUIStore.getState().addToast({
+        type: 'error',
+        message: `Failed to update ${media.title || 'item'} in library`
+      })
+    },
+    onSuccess: (result, media) => {
+      const added =
+        resolveToggleAdded(result) ??
+        Boolean(queryClient.getQueryData(mediaKeys.libraryCheck(media.id)))
+      queryClient.setQueryData(mediaKeys.libraryCheck(media.id), added)
+      useUIStore.getState().addToast({
+        type: 'success',
+        message: `${media.title || 'Item'} ${added ? 'added to' : 'removed from'} library`
+      })
     },
     onSettled: (_data, _error, media) => {
       queryClient.invalidateQueries({ queryKey: mediaKeys.library() })
       queryClient.invalidateQueries({ queryKey: mediaKeys.libraryCheck(media.id) })
-
-      const isInLibrary = queryClient.getQueryData(mediaKeys.libraryCheck(media.id))
-      useUIStore.getState().addToast({
-        type: 'success',
-        message: `${media.title || 'Item'} ${!isInLibrary ? 'removed from' : 'added to'} library`
-      })
     }
   })
 }

@@ -51,6 +51,7 @@ export function useMediaData(type: MediaType, initialMedia: Media | null) {
     return {
       ...initialMedia,
       ...fresh,
+      id: initialMedia.id || fresh.id,
       title:
         fresh.title && fresh.title !== 'Untitled' && !/^\d+$/.test(fresh.title)
           ? fresh.title

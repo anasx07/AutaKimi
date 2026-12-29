@@ -136,6 +136,7 @@ export class SandboxRunner implements ISourceAdapter {
       return {
         ...manga,
         ...details,
+        id: manga.id || details.id,
         url: details.url || manga.url,
         pkg: details.pkg || manga.pkg
       }
