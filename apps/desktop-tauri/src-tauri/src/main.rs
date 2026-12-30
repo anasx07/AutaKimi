@@ -316,6 +316,11 @@ fn window_is_maximized(window: tauri::Window) -> Result<bool, String> {
 
 #[tauri::command]
 fn window_close(window: tauri::Window) -> Result<(), String> {
+    if window.label() == "main" {
+        if let Some(state) = window.try_state::<AppState>() {
+            window_state::persist_window(&window, &state.core.data_dir);
+        }
+    }
     window.close().map_err(|e| e.to_string())
 }
 
@@ -497,7 +502,16 @@ fn main() {
             Ok(())
         })
         .on_window_event(|window, event| {
-            if matches!(event, tauri::WindowEvent::CloseRequested { .. }) {
+            if window.label() != "main" {
+                return;
+            }
+            if matches!(
+                event,
+                tauri::WindowEvent::CloseRequested { .. }
+                    | tauri::WindowEvent::Destroyed
+                    | tauri::WindowEvent::Resized(_)
+                    | tauri::WindowEvent::Moved(_)
+            ) {
                 if let Some(state) = window.try_state::<AppState>() {
                     window_state::persist_window(window, &state.core.data_dir);
                 }

@@ -1,4 +1,5 @@
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 
 use serde::{Deserialize, Serialize};
 use tauri::{LogicalSize, PhysicalPosition, WebviewWindow};
@@ -6,6 +7,8 @@ use tauri::{LogicalSize, PhysicalPosition, WebviewWindow};
 const STATE_FILE: &str = "window-state.json";
 const MIN_WIDTH: u32 = 900;
 const MIN_HEIGHT: u32 = 600;
+
+static LAST_SAVED: Mutex<Option<SavedWindowState>> = Mutex::new(None);
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct SavedWindowState {
@@ -43,6 +46,9 @@ pub fn restore_window(window: &WebviewWindow, data_dir: &Path) {
     let Some(saved) = load_window_state(data_dir) else {
         return;
     };
+    if let Ok(mut guard) = LAST_SAVED.lock() {
+        *guard = Some(saved.clone());
+    }
     let _ = window.set_size(LogicalSize::new(saved.width as f64, saved.height as f64));
     if let (Some(x), Some(y)) = (saved.x, saved.y) {
         if x > -4000 && y > -4000 && x < 10_000 && y < 10_000 {
@@ -55,6 +61,13 @@ pub fn restore_window(window: &WebviewWindow, data_dir: &Path) {
 }
 
 pub fn persist_window(window: &tauri::Window, data_dir: &Path) {
+    if window.label() != "main" {
+        return;
+    }
+    // Never overwrite saved geometry while minimized or in fullscreen.
+    if window.is_minimized().unwrap_or(false) || window.is_fullscreen().unwrap_or(false) {
+        return;
+    }
     let maximized = window.is_maximized().unwrap_or(false);
     let scale = window.scale_factor().unwrap_or(1.0);
     let size = match window.inner_size() {
@@ -63,16 +76,22 @@ pub fn persist_window(window: &tauri::Window, data_dir: &Path) {
     };
     let width = ((size.width as f64) / scale).round() as u32;
     let height = ((size.height as f64) / scale).round() as u32;
-    if width < MIN_WIDTH || height < MIN_HEIGHT {
+    if !maximized && (width < MIN_WIDTH || height < MIN_HEIGHT) {
         return;
     }
-    let pos = window.outer_position().ok();
-    let existing = load_window_state(data_dir);
+    let pos = window.outer_position().ok().filter(|p| {
+        p.x > -4000 && p.y > -4000 && p.x < 10_000 && p.y < 10_000
+    });
+    let existing = LAST_SAVED
+        .lock()
+        .ok()
+        .and_then(|g| g.clone())
+        .or_else(|| load_window_state(data_dir));
 
     let next = if maximized {
         SavedWindowState {
-            width: existing.as_ref().map(|e| e.width).unwrap_or(width),
-            height: existing.as_ref().map(|e| e.height).unwrap_or(height),
+            width: existing.as_ref().map(|e| e.width).unwrap_or(width.max(MIN_WIDTH)),
+            height: existing.as_ref().map(|e| e.height).unwrap_or(height.max(MIN_HEIGHT)),
             x: existing.as_ref().and_then(|e| e.x),
             y: existing.as_ref().and_then(|e| e.y),
             maximized: true,
@@ -86,6 +105,13 @@ pub fn persist_window(window: &tauri::Window, data_dir: &Path) {
             maximized: false,
         }
     };
+
+    if let Ok(mut guard) = LAST_SAVED.lock() {
+        if guard.as_ref() == Some(&next) {
+            return;
+        }
+        *guard = Some(next.clone());
+    }
 
     save_window_state(data_dir, &next);
 }
