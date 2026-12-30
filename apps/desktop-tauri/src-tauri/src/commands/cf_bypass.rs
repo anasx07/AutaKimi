@@ -2,6 +2,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use autakimi_core::runtime::WebviewFetchResponse;
 use autakimi_core::{lookup_cookie_for_host, validate_public_url};
 use serde_json::{json, Value};
 use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WebviewWindowBuilder};
@@ -288,6 +289,213 @@ pub async fn fetch_html_via_webview(app: AppHandle, url: String) -> Option<Strin
     None
 }
 
+fn filter_safe_fetch_headers(headers: &HashMap<String, String>) -> HashMap<String, String> {
+    const FORBIDDEN: &[&str] = &[
+        "cookie",
+        "user-agent",
+        "referer",
+        "origin",
+        "host",
+        "content-length",
+        "accept-encoding",
+        "connection",
+    ];
+    headers
+        .iter()
+        .filter(|(k, _)| {
+            let lower = k.trim().to_ascii_lowercase();
+            !lower.is_empty()
+                && !FORBIDDEN.contains(&lower.as_str())
+                && !lower.starts_with("sec-")
+                && !lower.starts_with("proxy-")
+        })
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect()
+}
+
+/// Same-origin WebView2 POST fallback for CF-challenged endpoints such as
+/// `admin-ajax.php` (`madara_load_more`) or `/api/...`.
+#[cfg(windows)]
+pub async fn fetch_post_via_webview(
+    app: AppHandle,
+    url: String,
+    body: String,
+    headers: HashMap<String, String>,
+) -> Option<WebviewFetchResponse> {
+    let validated = validate_public_url(&url).ok()?;
+    let origin_str = validated.origin().ascii_serialization();
+    let origin_url = Url::parse(&origin_str).ok()?;
+    let _guard = CF_FETCHER_LOCK.lock().await;
+
+    let window = if let Some(existing) = app.get_webview_window(CF_FETCHER_LABEL) {
+        existing
+    } else {
+        WebviewWindowBuilder::new(&app, CF_FETCHER_LABEL, WebviewUrl::External(origin_url.clone()))
+            .title("AutaKimi — Loader")
+            .inner_size(980.0, 680.0)
+            .visible(false)
+            .build()
+            .ok()?
+    };
+
+    // Ensure the hidden WebView2 document is on the target origin so `fetch` runs same-origin
+    // with the Chromium TLS/HTTP2 session and `cf_clearance` cookies.
+    let href_now = eval_webview2_string(
+        &window,
+        "(function(){ return window.location ? window.location.href : ''; })()",
+    )
+    .await
+    .unwrap_or_default();
+
+    if !current_url_matches_target(&href_now, &origin_url) {
+        let nav_token = CF_FETCHER_NAV_SEQ
+            .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+            .to_string();
+        let mark_script = format!("window.__autakimi_nav_token = '{nav_token}';");
+        let _ = eval_webview2_string(&window, &mark_script).await;
+        let _ = window.navigate(origin_url.clone());
+
+        let ready_probe = format!(
+            r#"(function() {{
+                var href = window.location ? window.location.href : '';
+                var stale = window.__autakimi_nav_token === '{nav_token}';
+                var title = document.title || '';
+                var html = document.documentElement ? document.documentElement.outerHTML : '';
+                var isCf = title.indexOf('Just a moment') !== -1
+                    || html.indexOf('challenges.cloudflare.com') !== -1
+                    || html.indexOf('_cf_chl_opt') !== -1;
+                return JSON.stringify({{ href: href, stale: stale, ready: document.readyState === 'complete', isCf: isCf }});
+            }})()"#
+        );
+
+        let mut origin_ready = false;
+        let mut cf_ticks: u8 = 0;
+        for _ in 0..24 {
+            tokio::time::sleep(Duration::from_millis(500)).await;
+            if let Some(json_str) = eval_webview2_string(&window, &ready_probe).await {
+                if let Ok(parsed) = serde_json::from_str::<Value>(&json_str) {
+                    let stale = parsed.get("stale").and_then(Value::as_bool).unwrap_or(false);
+                    if stale {
+                        cf_ticks = 0;
+                        continue;
+                    }
+                    let href = parsed.get("href").and_then(Value::as_str).unwrap_or("");
+                    if !current_url_matches_target(href, &origin_url) {
+                        cf_ticks = 0;
+                        continue;
+                    }
+                    let ready = parsed.get("ready").and_then(Value::as_bool).unwrap_or(false);
+                    let is_cf = parsed.get("isCf").and_then(Value::as_bool).unwrap_or(true);
+                    if ready && !is_cf {
+                        origin_ready = true;
+                        break;
+                    }
+                    if ready && is_cf {
+                        cf_ticks = cf_ticks.saturating_add(1);
+                        if cf_ticks >= 10 {
+                            return None;
+                        }
+                    } else {
+                        cf_ticks = 0;
+                    }
+                }
+            }
+        }
+        if !origin_ready {
+            return None;
+        }
+    }
+
+    let safe_headers = filter_safe_fetch_headers(&headers);
+    let url_json = serde_json::to_string(&url).ok()?;
+    let body_json = serde_json::to_string(&body).ok()?;
+    let headers_json = serde_json::to_string(&safe_headers).ok()?;
+    let req_key = format!(
+        "__autakimi_post_{}",
+        CF_FETCHER_NAV_SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    );
+
+    let start_script = format!(
+        r#"(function() {{
+            window['{req_key}'] = null;
+            fetch({url_json}, {{
+                method: 'POST',
+                credentials: 'include',
+                headers: {headers_json},
+                body: {body_json}
+            }}).then(function(r) {{
+                var ct = r.headers.get('content-type') || '';
+                return r.text().then(function(t) {{
+                    window['{req_key}'] = JSON.stringify({{ done: true, status: r.status, contentType: ct, body: t }});
+                }});
+            }}).catch(function(e) {{
+                window['{req_key}'] = JSON.stringify({{ done: true, error: String(e) }});
+            }});
+            return 'started';
+        }})()"#
+    );
+
+    let _ = eval_webview2_string(&window, &start_script).await?;
+
+    let poll_script = format!(
+        "(function(){{ var v = window['{req_key}']; if (v) {{ delete window['{req_key}']; return v; }} return ''; }})()"
+    );
+
+    for _ in 0..24 {
+        tokio::time::sleep(Duration::from_millis(400)).await;
+        if let Some(raw) = eval_webview2_string(&window, &poll_script).await {
+            if raw.is_empty() {
+                continue;
+            }
+            let Ok(parsed) = serde_json::from_str::<Value>(&raw) else {
+                return None;
+            };
+            if parsed.get("error").is_some() {
+                return None;
+            }
+            let status = parsed.get("status").and_then(Value::as_u64).unwrap_or(0) as u16;
+            let text = parsed
+                .get("body")
+                .and_then(Value::as_str)
+                .unwrap_or("")
+                .to_string();
+            let content_type = parsed
+                .get("contentType")
+                .and_then(Value::as_str)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string);
+
+            if status == 0 {
+                return None;
+            }
+            let mut resp_headers = HashMap::new();
+            if let Some(ref ct) = content_type {
+                resp_headers.insert("content-type".to_string(), ct.clone());
+            }
+            if autakimi_core::runtime::is_cloudflare_challenge(status, &resp_headers, &text) {
+                return None;
+            }
+            return Some(WebviewFetchResponse {
+                status,
+                body: text,
+                content_type,
+            });
+        }
+    }
+
+    None
+}
+
+#[cfg(not(windows))]
+pub async fn fetch_post_via_webview(
+    _app: AppHandle,
+    _url: String,
+    _body: String,
+    _headers: HashMap<String, String>,
+) -> Option<WebviewFetchResponse> {
+    None
+}
+
 #[cfg(windows)]
 async fn eval_webview2_string(
     window: &tauri::WebviewWindow,
@@ -442,5 +650,32 @@ mod tests {
             &target
         ));
         assert!(!current_url_matches_target("not-a-url", &target));
+    }
+
+    #[test]
+    fn filters_browser_forbidden_headers_for_webview_post() {
+        let mut headers = HashMap::new();
+        headers.insert("Content-Type".into(), "application/x-www-form-urlencoded".into());
+        headers.insert("X-Requested-With".into(), "XMLHttpRequest".into());
+        headers.insert("Cookie".into(), "cf_clearance=abc".into());
+        headers.insert("User-Agent".into(), "CustomUA".into());
+        headers.insert("Referer".into(), "https://example.com/".into());
+        headers.insert("Origin".into(), "https://example.com".into());
+        headers.insert("Sec-Fetch-Mode".into(), "cors".into());
+
+        let safe = filter_safe_fetch_headers(&headers);
+        assert_eq!(
+            safe.get("Content-Type").map(String::as_str),
+            Some("application/x-www-form-urlencoded")
+        );
+        assert_eq!(
+            safe.get("X-Requested-With").map(String::as_str),
+            Some("XMLHttpRequest")
+        );
+        assert!(!safe.contains_key("Cookie"));
+        assert!(!safe.contains_key("User-Agent"));
+        assert!(!safe.contains_key("Referer"));
+        assert!(!safe.contains_key("Origin"));
+        assert!(!safe.contains_key("Sec-Fetch-Mode"));
     }
 }

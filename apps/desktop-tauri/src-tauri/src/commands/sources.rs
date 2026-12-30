@@ -737,12 +737,32 @@ pub async fn extension_execute(
             })
         },
     ));
+    let app_for_post_fallback = app.clone();
+    let cookies_for_post_fallback = cookies.clone();
+    let cf_post_fallback: Option<autakimi_core::runtime::PostFallbackFn> = Some(Arc::new(
+        move |target_url: String, body: String, headers: std::collections::HashMap<String, String>| {
+            let app_inner = app_for_post_fallback.clone();
+            let cookies_inner = cookies_for_post_fallback.clone();
+            Box::pin(async move {
+                let host = Url::parse(&target_url).ok()?.host_str()?.to_string();
+                autakimi_core::lookup_cookie_for_host(&cookies_inner, &host)?;
+                crate::commands::cf_bypass::fetch_post_via_webview(
+                    app_inner,
+                    target_url,
+                    body,
+                    headers,
+                )
+                .await
+            })
+        },
+    ));
     let options = RuntimeOptions {
         cookies,
         user_agent,
         cancel_flag: Some(cancel_flag.clone()),
         cf_challenges: Some(cf_challenges.clone()),
         cf_html_fallback,
+        cf_post_fallback,
         ..RuntimeOptions::default()
     };
 
