@@ -20,6 +20,18 @@ pub type HtmlFallbackFuture =
     std::pin::Pin<Box<dyn std::future::Future<Output = Option<String>> + Send>>;
 pub type HtmlFallbackFn = Arc<dyn Fn(String) -> HtmlFallbackFuture + Send + Sync>;
 
+#[derive(Debug, Clone)]
+pub struct WebviewFetchResponse {
+    pub status: u16,
+    pub body: String,
+    pub content_type: Option<String>,
+}
+
+pub type PostFallbackFuture =
+    std::pin::Pin<Box<dyn std::future::Future<Output = Option<WebviewFetchResponse>> + Send>>;
+pub type PostFallbackFn =
+    Arc<dyn Fn(String, String, HashMap<String, String>) -> PostFallbackFuture + Send + Sync>;
+
 #[derive(Clone)]
 pub struct RuntimeOptions {
     pub memory_limit_bytes: usize,
@@ -37,6 +49,9 @@ pub struct RuntimeOptions {
     /// Optional Mihon-style real WebView HTML fallback invoked ONLY when a GET request
     /// hits a Cloudflare 403/503 challenge (never used for normal 200 responses).
     pub cf_html_fallback: Option<HtmlFallbackFn>,
+    /// Optional real WebView POST fallback invoked ONLY when a POST request (e.g.
+    /// `admin-ajax.php`, `/api/...`) hits a Cloudflare 403/503 challenge.
+    pub cf_post_fallback: Option<PostFallbackFn>,
 }
 
 impl std::fmt::Debug for RuntimeOptions {
@@ -50,6 +65,7 @@ impl std::fmt::Debug for RuntimeOptions {
             .field("has_cancel_flag", &self.cancel_flag.is_some())
             .field("has_cf_challenges", &self.cf_challenges.is_some())
             .field("has_cf_html_fallback", &self.cf_html_fallback.is_some())
+            .field("has_cf_post_fallback", &self.cf_post_fallback.is_some())
             .finish()
     }
 }
@@ -65,6 +81,7 @@ impl Default for RuntimeOptions {
             cancel_flag: None,
             cf_challenges: None,
             cf_html_fallback: None,
+            cf_post_fallback: None,
         }
     }
 }
@@ -781,6 +798,7 @@ pub async fn execute_extension_js(
         let cancel_flag = options.cancel_flag.clone();
     let cf_challenges = options.cf_challenges.clone();
     let cf_html_fallback = options.cf_html_fallback.clone();
+    let cf_post_fallback = options.cf_post_fallback.clone();
         let cancel_for_interrupt = cancel_flag.clone();
         runtime.set_interrupt_handler(Some(Box::new(move || {
             Instant::now() >= deadline
@@ -871,6 +889,7 @@ pub async fn execute_extension_js(
                             let req_method = reqwest::Method::from_bytes(method.as_bytes())
                                 .unwrap_or(reqwest::Method::GET);
                             let mut hmap = HeaderMap::new();
+                            let mut raw_headers_for_fallback = HashMap::new();
                             let mut has_ua = false;
                             let mut has_cookie = false;
                             if let Ok(parsed_headers) =
@@ -883,6 +902,7 @@ pub async fn execute_extension_js(
                                     if k.eq_ignore_ascii_case("cookie") {
                                         has_cookie = true;
                                     }
+                                    raw_headers_for_fallback.insert(k.clone(), v.clone());
                                     if let (Ok(name), Ok(val)) = (
                                         HeaderName::from_bytes(k.as_bytes()),
                                         HeaderValue::from_str(&v),
@@ -913,7 +933,10 @@ pub async fn execute_extension_js(
                             let tx_task = tx_clone.clone();
                             let cf_challenges_task = cf_challenges.clone();
                             let cf_fallback_task = cf_html_fallback.clone();
+                            let cf_post_fallback_task = cf_post_fallback.clone();
                             let is_get = req_method == reqwest::Method::GET;
+                            let is_post = req_method == reqwest::Method::POST;
+                            let body_for_fallback = if is_post { body.clone() } else { String::new() };
                             handle_clone.spawn(async move {
                                 let mut req = client_task
                                     .request(req_method, parsed.clone())
@@ -957,6 +980,38 @@ pub async fn execute_extension_js(
                                                                 "url": final_url,
                                                                 "headers": { "content-type": "text/html; charset=utf-8" },
                                                                 "body": webview_html
+                                                            })
+                                                            .to_string(),
+                                                        ));
+                                                        return;
+                                                    }
+                                                }
+                                            } else if is_post {
+                                                if let Some(ref post_fallback) = cf_post_fallback_task {
+                                                    if let Some(webview_resp) = post_fallback(
+                                                        final_url.clone(),
+                                                        body_for_fallback,
+                                                        raw_headers_for_fallback,
+                                                    )
+                                                    .await
+                                                    {
+                                                        #[cfg(debug_assertions)]
+                                                        eprintln!(
+                                                            "[sandbox-fetch] WebView2 POST fallback {} ({} bytes) {final_url}",
+                                                            webview_resp.status,
+                                                            webview_resp.body.len()
+                                                        );
+                                                        let mut fb_headers = HashMap::new();
+                                                        if let Some(ct) = webview_resp.content_type {
+                                                            fb_headers.insert("content-type".to_string(), ct);
+                                                        }
+                                                        let _ = tx_task.send((
+                                                            id,
+                                                            json!({
+                                                                "status": webview_resp.status,
+                                                                "url": final_url,
+                                                                "headers": fb_headers,
+                                                                "body": webview_resp.body
                                                             })
                                                             .to_string(),
                                                         ));
