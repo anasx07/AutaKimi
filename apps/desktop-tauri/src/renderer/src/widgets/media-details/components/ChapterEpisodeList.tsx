@@ -10,7 +10,9 @@ import {
   CalendarDays,
   XCircle,
   CheckCheck,
-  ArrowUpDown
+  ArrowUpDown,
+  Eye,
+  EyeOff
 } from 'lucide-react'
 import { Virtuoso } from 'react-virtuoso'
 import {
@@ -45,6 +47,8 @@ interface ChapterEpisodeListProps {
   onRemoveDownload: (item: Chapter) => void
   onRefresh: () => void
   onToggleMarkAll?: () => void
+  onMarkAllUnread?: () => void
+  onToggleItemRead?: (item: Chapter, nextIsRead: boolean) => void
   defaultSortOrder?: 'asc' | 'desc'
   fillHeight?: boolean
   seasons?: MediaSeason[]
@@ -67,6 +71,8 @@ export const ChapterEpisodeList = ({
   onRemoveDownload,
   onRefresh,
   onToggleMarkAll,
+  onMarkAllUnread,
+  onToggleItemRead,
   downloadProgress = {},
   defaultSortOrder = 'asc',
   fillHeight = false,
@@ -143,6 +149,13 @@ export const ChapterEpisodeList = ({
     if (!items || items.length === 0) return 0
     return items.filter((it) => readChapterIds.includes(it.id)).length
   }, [items, readChapterIds])
+
+  const hasAnyProgress = useMemo(() => {
+    if (!items || items.length === 0) return false
+    return items.some(
+      (it) => readChapterIds.includes(it.id) || (pageProgress[it.id] || 0) > 1
+    )
+  }, [items, readChapterIds, pageProgress])
 
   const overallPercent =
     items && items.length > 0 ? Math.round((watchedCount / items.length) * 100) : 0
@@ -233,6 +246,29 @@ export const ChapterEpisodeList = ({
         </div>
 
         <div className="flex items-center gap-2">
+          {onToggleItemRead && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className={cn(
+                'h-9 w-9 rounded-full transition-all duration-150',
+                isRead
+                  ? 'text-muted-foreground hover:text-primary hover:bg-primary/10 opacity-75 hover:opacity-100'
+                  : 'text-muted-foreground/60 hover:text-primary hover:bg-primary/10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
+              )}
+              title={
+                isRead
+                  ? `Mark as ${isAnime ? 'unwatched' : 'unread'}`
+                  : `Mark as ${isAnime ? 'watched' : 'read'}`
+              }
+              onClick={(e) => {
+                e.stopPropagation()
+                onToggleItemRead(item, !isRead)
+              }}
+            >
+              {isRead ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </Button>
+          )}
           {!isAnime && (
             <Button
               variant="ghost"
@@ -388,24 +424,31 @@ export const ChapterEpisodeList = ({
         </div>
 
         <div className="flex items-center gap-1">
-          {onToggleMarkAll && items && items.length > 0 && (
+          {onToggleMarkAll && items && items.length > 0 && !allRead && (
             <Button
               variant="ghost"
               size="sm"
-              className={cn(
-                'text-xs h-8 gap-1.5 transition-colors',
-                allRead ? 'text-primary bg-primary/10' : 'text-muted-foreground hover:text-primary'
-              )}
-              title={
-                allRead
-                  ? `Mark all ${isAnime ? 'unwatched' : 'unread'}`
-                  : `Mark all as ${isAnime ? 'watched' : 'read'}`
-              }
+              className="text-xs h-8 gap-1.5 text-muted-foreground hover:text-primary transition-colors"
+              title={`Mark all as ${isAnime ? 'watched' : 'read'}`}
               onClick={onToggleMarkAll}
             >
               <CheckCheck className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">
-                {allRead ? (isAnime ? 'All Watched' : 'All Read') : 'Mark All'}
+                {isAnime ? 'Mark All Watched' : 'Mark All Read'}
+              </span>
+            </Button>
+          )}
+          {onMarkAllUnread && items && items.length > 0 && hasAnyProgress && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-xs h-8 gap-1.5 text-muted-foreground hover:text-destructive transition-colors"
+              title={`Mark all as ${isAnime ? 'unwatched' : 'unread'}`}
+              onClick={onMarkAllUnread}
+            >
+              <EyeOff className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">
+                {isAnime ? 'Mark Unwatched' : 'Mark Unread'}
               </span>
             </Button>
           )}

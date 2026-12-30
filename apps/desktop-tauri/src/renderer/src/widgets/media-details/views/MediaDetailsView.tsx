@@ -71,7 +71,7 @@ export function MediaDetailsView({
   const { addToast } = useUIStore()
   const { setSelectedManga, activeChapter, setActiveChapter, isWatchStageOpen } = useLibraryStore()
   const { activeExtension, setActiveExtension, installedExtensions } = useExtensionStore()
-  const { readingProgress, pageProgress, markAllChaptersRead } = useProgressStore()
+  const { readingProgress, pageProgress, markChapterRead, markAllChaptersRead } = useProgressStore()
   const { downloadQueue, addToDownloadQueue, activeTasks } = useDownloadStore()
   const { defaultChapterSort } = useReaderStore()
 
@@ -223,14 +223,39 @@ export function MediaDetailsView({
 
   const handleToggleMarkAll = async (): Promise<void> => {
     if (!mergedMedia || !items || items.length === 0) return
-    const allRead = items.every((item) => readIds.includes(item.id))
     const chapterIds = items.map((i) => i.id)
-    await markAllChaptersRead(mergedMedia.id, chapterIds, !allRead)
+    await markAllChaptersRead(mergedMedia.id, chapterIds, true)
     addToast({
       type: 'success',
-      message: allRead
-        ? `Marked all ${itemsNoun.toLowerCase()} ${isAnime ? 'unwatched' : 'unread'}`
-        : `Marked all ${itemsNoun.toLowerCase()} as ${isAnime ? 'watched' : 'read'}`
+      message: `Marked all ${itemsNoun.toLowerCase()} as ${isAnime ? 'watched' : 'read'}`
+    })
+  }
+
+  const handleMarkAllUnread = async (): Promise<void> => {
+    if (!mergedMedia || !items || items.length === 0) return
+    const chapterIds = items.map((i) => i.id)
+    await markAllChaptersRead(mergedMedia.id, chapterIds, false)
+    addToast({
+      type: 'success',
+      message: `Marked all ${itemsNoun.toLowerCase()} as ${isAnime ? 'unwatched' : 'unread'}`
+    })
+  }
+
+  const handleToggleItemRead = async (item: Chapter, nextIsRead: boolean): Promise<void> => {
+    if (!mergedMedia) return
+    const parsedNum = Number(item.number)
+    await markChapterRead(
+      mergedMedia.id,
+      item.id,
+      nextIsRead,
+      0,
+      Number.isFinite(parsedNum) ? parsedNum : undefined
+    )
+    addToast({
+      type: 'success',
+      message: nextIsRead
+        ? `Marked ${isAnime ? 'episode' : 'chapter'} as ${isAnime ? 'watched' : 'read'}`
+        : `Marked ${isAnime ? 'episode' : 'chapter'} as ${isAnime ? 'unwatched' : 'unread'}`
     })
   }
 
@@ -424,6 +449,8 @@ export function MediaDetailsView({
       onRemoveDownload={handleRemoveDownload}
       onRefresh={refetch}
       onToggleMarkAll={handleToggleMarkAll}
+      onMarkAllUnread={handleMarkAllUnread}
+      onToggleItemRead={handleToggleItemRead}
       defaultSortOrder={defaultChapterSort}
       onCancelDownload={handleCancelDownload}
     />
