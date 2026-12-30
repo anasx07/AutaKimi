@@ -311,7 +311,12 @@ export function initTauriBridgeIfNeeded(): boolean {
       })
     },
     checkForUpdates: () => runUpdateCheck(true),
-    cfBypass: (url: string, silent = false) => tauriCall('cf_bypass', { url, silent }),
+    cfBypass: (url: string, silent = false) =>
+      tauriCall('cf_bypass', {
+        url,
+        silent,
+        userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : null
+      }),
     cfFetchHtml: (url: string, silent = false) => tauriCall<string>('cf_fetch_html', { url, silent }),
     setStreamHeaders: (args) => tauriCall<void>('proxy_set_stream_headers', { args }),
     probeStream: (args) => tauriCall('net_probe_stream', { args }),
@@ -346,22 +351,35 @@ export function initTauriBridgeIfNeeded(): boolean {
   setPlatformApi(api)
 
   // Auto-open the visible manual Cloudflare verification WebView when the
-  // sandbox detects a 403/503 challenge, guarded per host against duplicate pops.
+  // sandbox detects a 403/503 challenge, and wait for `cf-status` ("solved" /
+  // "closed") before clearing the guard and refetching media queries.
   const activeCfHosts = new Set<string>()
+  subscribeTauriEvent<{ status?: string; host?: string; domain?: string }>(
+    'cf-status',
+    (payload) => {
+      const host = (payload?.host || payload?.domain || '').toLowerCase()
+      if (host) activeCfHosts.delete(host)
+      if (payload?.status === 'solved') {
+        window.dispatchEvent(
+          new CustomEvent('autakimi:cf-bypassed', {
+            detail: { host, domain: payload.domain }
+          })
+        )
+      }
+    }
+  )
   subscribeTauriEvent<{ url?: string; host?: string }>('cf-challenge', (payload) => {
     const url = payload?.url
     const host = (payload?.host || '').toLowerCase()
     if (!url || !host || activeCfHosts.has(host)) return
     activeCfHosts.add(host)
-    void tauriCall('cf_bypass', { url, silent: false })
-      .then((res) => {
-        if (res.ok) {
-          window.dispatchEvent(new CustomEvent('autakimi:cf-bypassed', { detail: { host, url } }))
-        }
-      })
-      .finally(() => {
-        activeCfHosts.delete(host)
-      })
+    void tauriCall('cf_bypass', {
+      url,
+      silent: false,
+      userAgent: typeof navigator !== 'undefined' ? navigator.userAgent : null
+    }).then((res) => {
+      if (!res.ok) activeCfHosts.delete(host)
+    })
   })
 
   return true

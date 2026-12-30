@@ -23,6 +23,7 @@ pub struct AppState {
     pub catalog_cache: Arc<RwLock<Vec<Value>>>,
     pub plugin_cache: Arc<RwLock<commands::plugins::PluginCacheState>>,
     pub cf_cookies: Arc<RwLock<HashMap<String, String>>>,
+    pub cf_user_agent: Arc<RwLock<Option<String>>>,
     pub proxy_base_url: String,
     pub proxy_state: ProxyState,
     pub download_cancels: Arc<RwLock<HashMap<String, Arc<AtomicBool>>>>,
@@ -471,6 +472,7 @@ fn main() {
             let discord = commands::discord::new_discord_state();
             let sync = commands::sync::new_sync_state();
             let cf_cookies = commands::cf_bypass::load_cf_cookies(&data_dir);
+            let cf_user_agent = commands::cf_bypass::load_cf_user_agent(&data_dir);
             let plugin_cache = commands::plugins::load_plugin_snapshot(&data_dir);
             app.manage(AppState {
                 core: core.clone(),
@@ -478,6 +480,7 @@ fn main() {
                 catalog_cache: Arc::new(RwLock::new(Vec::new())),
                 plugin_cache: Arc::new(RwLock::new(plugin_cache)),
                 cf_cookies: Arc::new(RwLock::new(cf_cookies)),
+                cf_user_agent: Arc::new(RwLock::new(cf_user_agent)),
                 proxy_base_url,
                 proxy_state,
                 download_cancels: Arc::new(RwLock::new(HashMap::new())),
