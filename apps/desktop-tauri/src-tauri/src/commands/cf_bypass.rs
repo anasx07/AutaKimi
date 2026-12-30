@@ -179,6 +179,25 @@ pub async fn cf_bypass(
 
 const CF_FETCHER_LABEL: &str = "cf-fetcher";
 static CF_FETCHER_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+static CF_FETCHER_NAV_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+
+fn normalize_host(host: &str) -> String {
+    let lower = host.trim().to_ascii_lowercase();
+    lower.strip_prefix("www.").unwrap_or(&lower).to_string()
+}
+
+fn current_url_matches_target(current_href: &str, target: &Url) -> bool {
+    let Ok(current) = Url::parse(current_href) else {
+        return false;
+    };
+    if current.scheme() != "http" && current.scheme() != "https" {
+        return false;
+    }
+    let (Some(cur_host), Some(target_host)) = (current.host_str(), target.host_str()) else {
+        return false;
+    };
+    normalize_host(cur_host) == normalize_host(target_host)
+}
 
 /// Mihon-style WebView2 HTML fetch fallback.
 /// Only called when `reqwest` receives a Cloudflare 403/503 challenge on a domain
@@ -187,12 +206,19 @@ static CF_FETCHER_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new((
 pub async fn fetch_html_via_webview(app: AppHandle, url: String) -> Option<String> {
     let validated = validate_public_url(&url).ok()?;
     let _guard = CF_FETCHER_LOCK.lock().await;
+    let nav_token = CF_FETCHER_NAV_SEQ
+        .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+        .to_string();
 
     let window = if let Some(existing) = app.get_webview_window(CF_FETCHER_LABEL) {
+        // Stamp the previous document before navigating so tick 1 cannot return stale HTML,
+        // even when re-fetching the exact same URL.
+        let mark_script = format!("window.__autakimi_nav_token = '{nav_token}';");
+        let _ = eval_webview2_string(&existing, &mark_script).await;
         let _ = existing.navigate(validated.clone());
         existing
     } else {
-        WebviewWindowBuilder::new(&app, CF_FETCHER_LABEL, WebviewUrl::External(validated))
+        WebviewWindowBuilder::new(&app, CF_FETCHER_LABEL, WebviewUrl::External(validated.clone()))
             .title("AutaKimi — Loader")
             .inner_size(980.0, 680.0)
             .visible(false)
@@ -200,28 +226,44 @@ pub async fn fetch_html_via_webview(app: AppHandle, url: String) -> Option<Strin
             .ok()?
     };
 
-    // Poll until document finishes loading and is no longer a Cloudflare challenge page.
-    let probe_script = r#"(function() {
+    // Poll until the new document finishes loading on the target host and is not a CF challenge.
+    let probe_script = format!(
+        r#"(function() {{
+        var href = window.location ? window.location.href : '';
+        var stale = window.__autakimi_nav_token === '{nav_token}';
         var title = document.title || '';
         var html = document.documentElement ? document.documentElement.outerHTML : '';
         var isCf = title.indexOf('Just a moment') !== -1
             || html.indexOf('challenges.cloudflare.com') !== -1
             || html.indexOf('_cf_chl_opt') !== -1;
-        return JSON.stringify({
+        return JSON.stringify({{
+            href: href,
+            stale: stale,
             ready: document.readyState === 'complete',
             isCf: isCf,
             len: html.length,
-            html: (!isCf && document.readyState === 'complete') ? html : ''
-        });
-    })()"#;
+            html: (!stale && !isCf && document.readyState === 'complete') ? html : ''
+        }});
+    }})()"#
+    );
 
     const CF_CHALLENGE_GRACE_TICKS: u8 = 10; // ~5s for CF JS auto-check/redirect to finish
     let mut consecutive_cf_ready_ticks: u8 = 0;
 
     for _ in 0..24 {
         tokio::time::sleep(Duration::from_millis(500)).await;
-        if let Some(json_str) = eval_webview2_string(&window, probe_script).await {
+        if let Some(json_str) = eval_webview2_string(&window, &probe_script).await {
             if let Ok(parsed) = serde_json::from_str::<Value>(&json_str) {
+                let stale = parsed.get("stale").and_then(Value::as_bool).unwrap_or(false);
+                if stale {
+                    consecutive_cf_ready_ticks = 0;
+                    continue;
+                }
+                let href = parsed.get("href").and_then(Value::as_str).unwrap_or("");
+                if !current_url_matches_target(href, &validated) {
+                    consecutive_cf_ready_ticks = 0;
+                    continue;
+                }
                 let ready = parsed.get("ready").and_then(Value::as_bool).unwrap_or(false);
                 let is_cf = parsed.get("isCf").and_then(Value::as_bool).unwrap_or(true);
                 let html = parsed.get("html").and_then(Value::as_str).unwrap_or("");
@@ -356,4 +398,28 @@ pub fn cf_clear_cookies(app: AppHandle, state: State<'_, AppState>) -> Result<Va
         let _ = win.clear_all_browsing_data();
     }
     Ok(json!({ "success": true }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn matches_target_host_ignoring_www_and_rejects_stale_urls() {
+        let target = Url::parse("https://mangaleknet.com/manga/demo/").unwrap();
+        assert!(current_url_matches_target(
+            "https://mangaleknet.com/manga/demo/",
+            &target
+        ));
+        assert!(current_url_matches_target(
+            "https://www.mangaleknet.com/manga/demo/",
+            &target
+        ));
+        assert!(!current_url_matches_target("about:blank", &target));
+        assert!(!current_url_matches_target(
+            "https://other-site.com/manga/demo/",
+            &target
+        ));
+        assert!(!current_url_matches_target("not-a-url", &target));
+    }
 }
