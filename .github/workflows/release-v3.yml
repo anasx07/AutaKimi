@@ -43,7 +43,6 @@ jobs:
               --target "$SHA" \
               --title "AutaKimi $TAG" \
               --draft \
-              --prerelease \
               --generate-notes
             echo "Created draft release $TAG."
           fi
@@ -218,7 +217,7 @@ jobs:
         run: |
           is_draft=$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft)
           if [ "$is_draft" = "true" ]; then
-            gh release edit "$TAG" --repo "$REPO" --draft=false --prerelease --latest
+            gh release edit "$TAG" --repo "$REPO" --draft=false --latest
             echo "Published $TAG (Windows/Linux ready; macOS will attach automatically when complete)."
           else
             echo "Release $TAG is already published."
