@@ -4,32 +4,141 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag (e.g. v3.0.0-alpha.1)"
+        description: "Release tag (e.g. v3.0.0-beta.6)"
         required: true
         type: string
+      platforms:
+        description: "Platforms to build and upload"
+        required: false
+        type: choice
+        default: all
+        options:
+          - all
+          - windows
+          - linux
+          - macos
 
 permissions:
   contents: read
 
 jobs:
-  build:
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            bundles: nsis
-            bundle_dir: nsis
-            artifacts: "AutaKimi_*_x64-setup.exe=AutaKimi-Desktop-Windows-x64.exe"
-          - os: ubuntu-22.04
-            bundles: "appimage,deb"
-            bundle_dir: ""
-            artifacts: "appimage/AutaKimi_*_amd64.AppImage=AutaKimi-Desktop-Linux-x64.AppImage;deb/AutaKimi_*_amd64.deb=AutaKimi-Desktop-Ubuntu-x64.deb"
-          - os: macos-latest
-            bundles: dmg
-            bundle_dir: dmg
-            artifacts: "AutaKimi_*_aarch64.dmg=AutaKimi-Desktop-macOS-ARM64.dmg"
-    runs-on: ${{ matrix.os }}
+  prepare:
+    name: Prepare Release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Ensure GitHub Release exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
+            echo "Release $TAG already exists — new artifacts will be appended/updated."
+          else
+            gh release create "$TAG" \
+              --repo "$REPO" \
+              --target "$SHA" \
+              --title "AutaKimi $TAG" \
+              --draft \
+              --prerelease \
+              --generate-notes
+            echo "Created draft release $TAG."
+          fi
+
+  build-windows:
+    name: Build Windows (x64)
+    needs: prepare
+    if: ${{ (inputs.platforms || 'all') == 'all' || inputs.platforms == 'windows' }}
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run Rust tests & clippy
+        run: |
+          cargo test --workspace
+          cargo clippy --workspace -- -D warnings
+
+      - name: Build Tauri bundle (Vite frontend runs via beforeBuildCommand)
+        working-directory: apps/desktop-tauri
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: npm run build -- --bundles nsis
+
+      - name: Rename artifacts & generate latest.yml
+        run: |
+          mkdir -p dist-release
+          src_file=$(ls target/release/bundle/nsis/AutaKimi_*_x64-setup.exe 2>/dev/null | head -n 1)
+          if [ -z "$src_file" ]; then
+            echo "::error::No Windows NSIS bundle found"
+            exit 1
+          fi
+          cp "$src_file" "dist-release/AutaKimi-Desktop-Windows-x64.exe"
+          node -e '
+            const fs = require("fs");
+            const crypto = require("crypto");
+            const pkg = JSON.parse(fs.readFileSync("apps/desktop-tauri/package.json", "utf8"));
+            const buf = fs.readFileSync("dist-release/AutaKimi-Desktop-Windows-x64.exe");
+            const sha512 = crypto.createHash("sha512").update(buf).digest("base64");
+            const size = buf.length;
+            const releaseDate = new Date().toISOString();
+            const fileName = "AutaKimi-Desktop-Windows-x64.exe";
+            const yml = [
+              `version: ${pkg.version}`,
+              `files:`,
+              `  - url: ${fileName}`,
+              `    sha512: ${sha512}`,
+              `    size: ${size}`,
+              `path: ${fileName}`,
+              `sha512: ${sha512}`,
+              `releaseDate: '\''${releaseDate}'\''`,
+              ``
+            ].join("\n");
+            fs.writeFileSync("dist-release/latest.yml", yml, "utf8");
+          '
+
+      - name: Upload Windows artifacts to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          ls -la dist-release
+          gh release upload "$TAG" dist-release/* --repo "$REPO" --clobber
+
+  build-linux:
+    name: Build Linux (x64)
+    needs: prepare
+    if: ${{ (inputs.platforms || 'all') == 'all' || inputs.platforms == 'linux' }}
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
     defaults:
       run:
         shell: bash
@@ -52,7 +161,6 @@ jobs:
           workspaces: ". -> target"
 
       - name: Install Linux system dependencies
-        if: matrix.os == 'ubuntu-22.04'
         run: |
           sudo apt-get update
           sudo apt-get install -y libwebkit2gtk-4.1-dev libappindicator3-dev librsvg2-dev patchelf
@@ -70,91 +178,111 @@ jobs:
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
-        run: npm run build -- --bundles ${{ matrix.bundles }}
+        run: npm run build -- --bundles appimage,deb
 
-      - name: Rename artifacts (AutaKimi-Desktop-<OS>-<Arch>.<ext>)
+      - name: Rename Linux artifacts
         run: |
           mkdir -p dist-release
-          BUNDLE_ROOT="target/release/bundle"
-          IFS=';' read -ra PAIRS <<< "${{ matrix.artifacts }}"
-          for pair in "${PAIRS[@]}"; do
-            src_pattern="${pair%%=*}"
-            dest_name="${pair##*=}"
-            if [ -n "${{ matrix.bundle_dir }}" ]; then
-              src_glob="$BUNDLE_ROOT/${{ matrix.bundle_dir }}/$src_pattern"
-            else
-              src_glob="$BUNDLE_ROOT/$src_pattern"
-            fi
-            src_file=$(ls $src_glob 2>/dev/null | head -n 1)
-            if [ -z "$src_file" ]; then
-              echo "::error::No bundle found for pattern $src_glob"
-              exit 1
-            fi
-            cp "$src_file" "dist-release/$dest_name"
-            echo "Prepared dist-release/$dest_name"
-          done
-
-          if [ -f "dist-release/AutaKimi-Desktop-Windows-x64.exe" ]; then
-            node -e '
-              const fs = require("fs");
-              const crypto = require("crypto");
-              const pkg = JSON.parse(fs.readFileSync("apps/desktop-tauri/package.json", "utf8"));
-              const buf = fs.readFileSync("dist-release/AutaKimi-Desktop-Windows-x64.exe");
-              const sha512 = crypto.createHash("sha512").update(buf).digest("base64");
-              const size = buf.length;
-              const releaseDate = new Date().toISOString();
-              const fileName = "AutaKimi-Desktop-Windows-x64.exe";
-              const yml = [
-                `version: ${pkg.version}`,
-                `files:`,
-                `  - url: ${fileName}`,
-                `    sha512: ${sha512}`,
-                `    size: ${size}`,
-                `path: ${fileName}`,
-                `sha512: ${sha512}`,
-                `releaseDate: '\''${releaseDate}'\''`,
-                ``
-              ].join("\n");
-              fs.writeFileSync("dist-release/latest.yml", yml, "utf8");
-              console.log("Generated dist-release/latest.yml:\n" + yml);
-            '
+          appimage=$(ls target/release/bundle/appimage/AutaKimi_*_amd64.AppImage 2>/dev/null | head -n 1)
+          deb=$(ls target/release/bundle/deb/AutaKimi_*_amd64.deb 2>/dev/null | head -n 1)
+          if [ -z "$appimage" ] || [ -z "$deb" ]; then
+            echo "::error::Missing Linux bundle (AppImage or deb)"
+            exit 1
           fi
+          cp "$appimage" "dist-release/AutaKimi-Desktop-Linux-x64.AppImage"
+          cp "$deb" "dist-release/AutaKimi-Desktop-Ubuntu-x64.deb"
 
-      - name: Upload build artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: autakimi-${{ matrix.os }}
-          path: dist-release/*
-          if-no-files-found: error
-
-  publish:
-    needs: build
-    if: ${{ !cancelled() }}
-    runs-on: ubuntu-latest
-    permissions:
-      contents: write
-    steps:
-      - name: Download all build artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: release-assets
-          merge-multiple: true
-
-      - name: Create or update draft release
+      - name: Upload Linux artifacts to release
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAG: ${{ inputs.tag }}
           REPO: ${{ github.repository }}
         run: |
-          ls -la release-assets
-          if gh release view "$TAG" --repo "$REPO" >/dev/null 2>&1; then
-            gh release upload "$TAG" release-assets/* --repo "$REPO" --clobber
+          ls -la dist-release
+          gh release upload "$TAG" dist-release/* --repo "$REPO" --clobber
+
+  # Publish immediately once Windows and/or Linux succeed — never wait on macOS queue.
+  publish-core:
+    name: Publish Release
+    needs: [build-windows, build-linux]
+    if: ${{ always() && !cancelled() && (needs.build-windows.result == 'success' || needs.build-linux.result == 'success') }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Mark release published (non-draft)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          is_draft=$(gh release view "$TAG" --repo "$REPO" --json isDraft --jq .isDraft)
+          if [ "$is_draft" = "true" ]; then
+            gh release edit "$TAG" --repo "$REPO" --draft=false --prerelease --latest
+            echo "Published $TAG (Windows/Linux ready; macOS will attach automatically when complete)."
           else
-            gh release create "$TAG" release-assets/* \
-              --repo "$REPO" \
-              --target "${{ github.sha }}" \
-              --title "AutaKimi $TAG" \
-              --draft \
-              --prerelease \
-              --generate-notes
+            echo "Release $TAG is already published."
           fi
+
+  # Independent macOS job — attaches/updates DMG on the same release whenever a runner opens.
+  build-macos:
+    name: Build macOS (ARM64)
+    needs: prepare
+    if: ${{ (inputs.platforms || 'all') == 'all' || inputs.platforms == 'macos' }}
+    runs-on: macos-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Setup Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo dependencies
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: ". -> target"
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Run Rust tests & clippy
+        run: |
+          cargo test --workspace
+          cargo clippy --workspace -- -D warnings
+
+      - name: Build Tauri bundle (Vite frontend runs via beforeBuildCommand)
+        working-directory: apps/desktop-tauri
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: npm run build -- --bundles dmg
+
+      - name: Rename macOS artifact
+        run: |
+          mkdir -p dist-release
+          dmg=$(ls target/release/bundle/dmg/AutaKimi_*_aarch64.dmg 2>/dev/null | head -n 1)
+          if [ -z "$dmg" ]; then
+            echo "::error::No macOS DMG bundle found"
+            exit 1
+          fi
+          cp "$dmg" "dist-release/AutaKimi-Desktop-macOS-ARM64.dmg"
+
+      - name: Upload macOS artifact to release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TAG: ${{ inputs.tag }}
+          REPO: ${{ github.repository }}
+        run: |
+          ls -la dist-release
+          gh release upload "$TAG" dist-release/* --repo "$REPO" --clobber
