@@ -17,21 +17,36 @@ import {
   MediaGrid,
   MediaGridItem,
   MediaCardSkeleton,
-  MobilePage
+  MobilePage,
+  ProxyImage
 } from '@renderer/shared/ui'
 import { cn } from '@renderer/shared/lib/utils'
 import { isMobile } from '@renderer/shared/platform'
 import { isAnimeExtension } from '@renderer/shared/lib/constants'
 
-function BrowseListCover({ url, title, isAnime }: { url?: string; title: string; isAnime?: boolean }) {
+function BrowseListCover({
+  url,
+  refererUrl,
+  title,
+  isAnime
+}: {
+  url?: string
+  refererUrl?: string
+  title: string
+  isAnime?: boolean
+}) {
   const [error, setError] = useState(false)
+  useEffect(() => {
+    setError(false)
+  }, [url])
   if (url && !error) {
     return (
-      <img
+      <ProxyImage
         src={url}
+        refererHint={refererUrl}
         alt={title}
         referrerPolicy="no-referrer"
-        onError={() => setError(true)}
+        onFinalError={() => setError(true)}
         className="w-full h-full object-cover group-hover:scale-110 transition-transform duration-500"
         loading="lazy"
       />
@@ -409,6 +424,7 @@ export default function BrowsePage(): React.JSX.Element {
                         key={manga.id}
                         title={manga.title}
                         coverUrl={manga.coverUrl}
+                        refererUrl={manga.url}
                         mediaType={isItemAnime ? 'anime' : 'manga'}
                         description={manga.description}
                         index={idx}
@@ -466,7 +482,12 @@ export default function BrowsePage(): React.JSX.Element {
                         style={{ animationDelay: `${idx * 30}ms` }}
                       >
                         <div className="w-20 h-28 shrink-0 bg-secondary/30 rounded-lg overflow-hidden border border-border/50 shadow-sm relative">
-                          <BrowseListCover url={manga.coverUrl} title={manga.title} isAnime={isItemAnime} />
+                          <BrowseListCover
+                            url={manga.coverUrl}
+                            refererUrl={manga.url}
+                            title={manga.title}
+                            isAnime={isItemAnime}
+                          />
                         </div>
                         <div className="flex-1 min-w-0 flex flex-col justify-center py-1">
                           <div className="flex items-start justify-between gap-2">

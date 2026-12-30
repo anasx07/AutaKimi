@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Play, BookOpen, CheckCircle, ShieldCheck, ShieldAlert, ExternalLink } from 'lucide-react'
-import { Badge, Card, Tooltip } from '@renderer/shared/ui'
+import { Badge, Card, ProxyImage, Tooltip } from '@renderer/shared/ui'
 import { cn } from '@renderer/shared/lib/utils'
 import {
   buildAmbientGradientStyle,
@@ -34,19 +34,23 @@ export const HeroSection = ({
   const Icon = mediaType === 'manga' ? BookOpen : Play
   const StatusIcon = mediaType === 'manga' ? CheckCircle : Play
   const [ambientPalette, setAmbientPalette] = useState<AmbientColorPalette | null>(null)
+  const [imgError, setImgError] = useState(false)
 
   useEffect(() => {
     setAmbientPalette(null)
+    setImgError(false)
   }, [manga.coverUrl])
 
   if (layout === 'sidebar') {
     return (
       <div className="relative overflow-hidden rounded-2xl border border-border/80 bg-card/85 backdrop-blur-md p-4 shrink-0 shadow-sm dark:shadow-[0_10px_28px_-14px_rgba(0,0,0,0.55)]">
-        {manga.coverUrl && (
+        {manga.coverUrl && !imgError && (
           <div className="absolute inset-0 z-0 pointer-events-none">
-            <img
+            <ProxyImage
               src={manga.coverUrl}
+              refererHint={manga.url}
               alt=""
+              referrerPolicy="no-referrer"
               className="w-full h-full object-cover blur-3xl opacity-35 saturate-150 scale-125"
             />
             {ambientPalette && (
@@ -67,10 +71,13 @@ export const HeroSection = ({
               mediaType === 'manga' ? 'border-border/60' : 'border-primary/30'
             )}
           >
-            {manga.coverUrl ? (
-              <img
+            {manga.coverUrl && !imgError ? (
+              <ProxyImage
                 src={manga.coverUrl}
+                refererHint={manga.url}
                 alt={manga.title}
+                referrerPolicy="no-referrer"
+                onFinalError={() => setImgError(true)}
                 onLoad={(e) => {
                   const { palette } = sampleElementAmbientPalette(e.currentTarget)
                   if (palette) setAmbientPalette(palette)
@@ -162,11 +169,13 @@ export const HeroSection = ({
 
   return (
     <div className="relative w-full overflow-hidden flex-shrink-0 pt-3 px-6 pb-4 border-b border-border/40">
-      {manga.coverUrl && (
+      {manga.coverUrl && !imgError && (
         <div className="absolute inset-0 z-0 pointer-events-none">
-          <img
+          <ProxyImage
             src={manga.coverUrl}
+            refererHint={manga.url}
             alt=""
+            referrerPolicy="no-referrer"
             className="w-full h-full object-cover blur-3xl opacity-40 saturate-150 scale-125"
           />
           {ambientPalette && (
@@ -187,10 +196,13 @@ export const HeroSection = ({
             mediaType === 'manga' ? 'border-border' : 'border-primary/25'
           )}
         >
-          {manga.coverUrl ? (
-            <img
+          {manga.coverUrl && !imgError ? (
+            <ProxyImage
               src={manga.coverUrl}
+              refererHint={manga.url}
               alt={manga.title}
+              referrerPolicy="no-referrer"
+              onFinalError={() => setImgError(true)}
               onLoad={(e) => {
                 const { palette } = sampleElementAmbientPalette(e.currentTarget)
                 if (palette) setAmbientPalette(palette)

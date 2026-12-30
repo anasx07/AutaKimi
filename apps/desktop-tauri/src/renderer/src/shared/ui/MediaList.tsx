@@ -1,5 +1,6 @@
-import { ReactNode } from 'react'
+import { ReactNode, useEffect, useState } from 'react'
 import { Card, CardContent, Badge } from './'
+import { ProxyImage } from './ProxyImage'
 import { cn } from '@renderer/shared/lib/utils'
 import { BookOpen, Play } from 'lucide-react'
 
@@ -15,6 +16,7 @@ export function MediaList({ children, className }: MediaListProps) {
 interface MediaListItemProps {
   title: string
   coverUrl?: string | null
+  refererUrl?: string | null
   mediaType?: 'manga' | 'anime'
   status?: string | null
   description?: string | null
@@ -30,6 +32,7 @@ interface MediaListItemProps {
 export function MediaListItem({
   title,
   coverUrl,
+  refererUrl,
   mediaType = 'manga',
   status,
   description,
@@ -41,6 +44,11 @@ export function MediaListItem({
   className
 }: MediaListItemProps) {
   const Icon = mediaType === 'anime' ? Play : BookOpen
+  const [imgError, setImgError] = useState(false)
+
+  useEffect(() => {
+    setImgError(false)
+  }, [coverUrl])
 
   return (
     <Card
@@ -51,10 +59,13 @@ export function MediaListItem({
       )}
     >
       <div className="h-full aspect-[3/4] relative overflow-hidden bg-secondary/30 shrink-0">
-        {coverUrl ? (
-          <img
+        {coverUrl && !imgError ? (
+          <ProxyImage
             src={coverUrl}
+            refererHint={refererUrl}
             alt={title}
+            referrerPolicy="no-referrer"
+            onFinalError={() => setImgError(true)}
             className="w-full h-full object-cover group-hover:scale-[1.03] transition-transform duration-200"
             loading="lazy"
           />

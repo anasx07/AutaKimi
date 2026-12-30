@@ -1,6 +1,7 @@
 import { ReactNode, useState, useEffect } from 'react'
 import { cn } from '@renderer/shared/lib/utils'
 import { BookOpen, Play } from 'lucide-react'
+import { ProxyImage } from './ProxyImage'
 
 interface MediaGridProps {
   children: ReactNode
@@ -27,6 +28,7 @@ export function MediaGrid({ children, mediaType = 'manga', className }: MediaGri
 interface MediaGridItemProps {
   title: string
   coverUrl?: string | null
+  refererUrl?: string | null
   mediaType?: 'manga' | 'anime'
   status?: string | null
   description?: string | null
@@ -42,6 +44,7 @@ interface MediaGridItemProps {
 export function MediaGridItem({
   title,
   coverUrl,
+  refererUrl,
   mediaType = 'manga',
   status,
   description,
@@ -84,8 +87,9 @@ export function MediaGridItem({
         >
           {/* Blurred Atmospheric Cover Backdrop (subtly tints both dark and light cards!) */}
           {coverUrl && !imgError && (
-            <img
+            <ProxyImage
               src={coverUrl}
+              refererHint={refererUrl}
               alt=""
               aria-hidden="true"
               referrerPolicy="no-referrer"
@@ -175,11 +179,12 @@ export function MediaGridItem({
           {/* Right Cover Frame — 100% UNCUT, Flush Edge-to-Edge 2:3 Anime Poster (zero gaps!) */}
           <div className="relative z-20 h-full aspect-[2/3] shrink-0 overflow-hidden bg-secondary/40 border-l border-border/60">
             {coverUrl && !imgError ? (
-              <img
+              <ProxyImage
                 src={coverUrl}
+                refererHint={refererUrl}
                 alt={title}
                 referrerPolicy="no-referrer"
-                onError={() => setImgError(true)}
+                onFinalError={() => setImgError(true)}
                 className="w-full h-full object-cover object-center group-hover:scale-105 transition-transform duration-500 ease-out"
                 loading="lazy"
               />
@@ -230,11 +235,12 @@ export function MediaGridItem({
     >
       <div className="aspect-[2/3] relative overflow-hidden bg-secondary/40">
         {coverUrl && !imgError ? (
-          <img
+          <ProxyImage
             src={coverUrl}
+            refererHint={refererUrl}
             alt={title}
             referrerPolicy="no-referrer"
-            onError={() => setImgError(true)}
+            onFinalError={() => setImgError(true)}
             className="w-full h-full object-cover group-hover:scale-[1.06] transition-transform duration-500 ease-out"
             loading="lazy"
           />
