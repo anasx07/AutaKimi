@@ -100,7 +100,7 @@ describe("episodePrefetch.service helpers", () => {
     expect(selectPreferredServerIndex(servers, "Server 4")).toBe(2);
     expect(selectPreferredServerIndex(servers, null)).toBe(1);
 
-    // Nested sandbox shapes (e.g. RistoAnime mobile executeExtension -> { pages: { urls, debug } })
+    // Nested sandbox shapes (e.g. mobile executeExtension -> { pages: { urls, debug } })
     const nested = extractRawStreamUrls({
       pages: {
         urls: [

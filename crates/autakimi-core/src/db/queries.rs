@@ -953,7 +953,7 @@ mod tests {
 
         // Library toggle (including extra metadata round-trip)
         let mut extra = HashMap::new();
-        extra.insert("pkg".into(), serde_json::json!("ma.autakimi.extension.ar.ristoanime"));
+        extra.insert("pkg".into(), serde_json::json!("ma.autakimi.extension.ar.sampleanime"));
         let entry = LibraryEntry {
             id: "m1".into(),
             title: Some("Test Manga".into()),
@@ -969,7 +969,7 @@ mod tests {
         assert_eq!(saved[0].media_type, "anime");
         assert_eq!(
             saved[0].extra.get("pkg").and_then(|v| v.as_str()),
-            Some("ma.autakimi.extension.ar.ristoanime")
+            Some("ma.autakimi.extension.ar.sampleanime")
         );
         assert!(!core.db.toggle_library(&entry).unwrap().added);
         assert!(core.db.get_library(&ListQueryArgs::default()).unwrap().is_empty());
@@ -1040,14 +1040,14 @@ mod tests {
         let core = AutaKimiCore::in_memory().expect("in-memory core");
 
         let ext = Extension {
-            pkg: "ma.autakimi.extension.ar.ristoanime".into(),
+            pkg: "ma.autakimi.extension.ar.sampleanime".into(),
             installed_at: Some("2026-12-20T00:00:00Z".into()),
             code: Some(
-                r#"class R extends M{constructor(){super("ma.autakimi.extension.ar.ristoanime","RistoAnime","0.0.6","https://ristoanime.cc","ar","ma.autakimi.extension.ar.ristoanime",!1)}}"#
+                r#"class R extends M{constructor(){super("ma.autakimi.extension.ar.sampleanime","SampleAnime","0.0.6","https://example.com","ar","ma.autakimi.extension.ar.sampleanime",!1)}}"#
                     .into(),
             ),
-            name: Some("RistoAnime".into()),
-            base_url: Some("https://ristoanime.cc".into()),
+            name: Some("SampleAnime".into()),
+            base_url: Some("https://example.com".into()),
             lang: Some("ar".into()),
             icon: None,
             version: Some("1.0.0".into()),
@@ -1067,10 +1067,10 @@ mod tests {
 
         // Also heals rows poisoned with "0.0.0" fallback
         let mut zero_ext = ext;
-        zero_ext.pkg = "ma.autakimi.extension.ar.mangasid".into();
+        zero_ext.pkg = "ma.autakimi.extension.ar.samplemanga".into();
         zero_ext.version = Some("0.0.0".into());
         zero_ext.code = Some(
-            r#"class M extends S{constructor(){super("ma.autakimi.extension.ar.mangasid","MangaSid","0.0.5","https://mangasid.com","ar","ma.autakimi.extension.ar.mangasid",!1)}}"#
+            r#"class M extends S{constructor(){super("ma.autakimi.extension.ar.samplemanga","SampleManga","0.0.5","https://example.org","ar","ma.autakimi.extension.ar.samplemanga",!1)}}"#
                 .into(),
         );
         core.db.add_extension(&zero_ext).unwrap();

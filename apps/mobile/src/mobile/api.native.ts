@@ -1001,7 +1001,7 @@ export const MobileApi: ElectronApi = {
               text.includes("404 not found") ||
               text.includes("هذا السيرفر غير متاح") ||
               text.includes("تم حذف الملف من المصدر") ||
-              text.includes("anime4up_server_dead") ||
+              text.includes("server_dead") ||
               text.includes("file was removed") ||
               text.includes("file not found") ||
               text.includes("video is unavailable")

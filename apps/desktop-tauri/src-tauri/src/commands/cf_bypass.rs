@@ -406,13 +406,13 @@ mod tests {
 
     #[test]
     fn matches_target_host_ignoring_www_and_rejects_stale_urls() {
-        let target = Url::parse("https://mangaleknet.com/manga/demo/").unwrap();
+        let target = Url::parse("https://example.com/manga/demo/").unwrap();
         assert!(current_url_matches_target(
-            "https://mangaleknet.com/manga/demo/",
+            "https://example.com/manga/demo/",
             &target
         ));
         assert!(current_url_matches_target(
-            "https://www.mangaleknet.com/manga/demo/",
+            "https://www.example.com/manga/demo/",
             &target
         ));
         assert!(!current_url_matches_target("about:blank", &target));

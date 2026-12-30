@@ -434,7 +434,7 @@ export default function ExtensionsPage({
                         </Badge>
                       )
                     })()}
-                    {ext.pkg === 'ma.autakimi.extension.ar.mangasid' && (
+                    {Boolean((ext as { recommended?: boolean }).recommended) && (
                       <Badge
                         variant="default"
                         className="bg-primary text-[10px] h-4 px-1.5 font-medium shrink-0"

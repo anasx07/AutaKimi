@@ -105,7 +105,7 @@ describe("Multi-repo Option A isolation & coexistence", () => {
         name: "Team-X",
         lang: "ar",
         version: "0.0.5",
-        baseUrl: "https://teamx.com",
+        baseUrl: "https://example.com",
         icon: "",
         repoUrl: repoAutakimi,
       },
@@ -114,7 +114,7 @@ describe("Multi-repo Option A isolation & coexistence", () => {
         name: "Team-X",
         lang: "ar",
         version: "14.8.2",
-        baseUrl: "https://teamx.com",
+        baseUrl: "https://example.com",
         icon: "",
         repoUrl: repoKeiyoushi,
       },
@@ -127,7 +127,7 @@ describe("Multi-repo Option A isolation & coexistence", () => {
         name: "Team-X",
         lang: "ar",
         version: "0.0.5",
-        baseUrl: "https://teamx.com",
+        baseUrl: "https://example.com",
         icon: "",
         repoUrl: repoAutakimi,
       },
@@ -143,7 +143,7 @@ describe("Multi-repo Option A isolation & coexistence", () => {
       name: "Team-X",
       lang: "ar",
       version: "14.8.2",
-      baseUrl: "https://teamx.com",
+      baseUrl: "https://example.com",
       icon: "https://cdn.keiyoushi/icon.png",
       repoUrl: repoKeiyoushi,
     };
@@ -153,7 +153,7 @@ describe("Multi-repo Option A isolation & coexistence", () => {
       name: "Team-X",
       lang: "ar",
       version: "0.0.5",
-      baseUrl: "https://teamx.com",
+      baseUrl: "https://example.com",
       icon: "",
       repoUrl: repoAutakimi,
     };
@@ -293,26 +293,26 @@ describe("resolveExtensionBadge", () => {
   it("resolves extension display name and repo color from installed extensions including scoped pkgs", () => {
     const installed = [
       {
-        pkg: "ma.autakimi.extension.ar.witanime",
-        name: "WitAnime",
+        pkg: "ma.autakimi.extension.ar.exampleanime",
+        name: "ExampleAnime",
         repoUrl:
           "https://community.autakimi.example/dist/manifest.json",
       },
       {
-        pkg: "ar.teamx::abcdef",
-        name: "Team-X",
+        pkg: "ar.samplemanga::abcdef",
+        name: "Sample-Manga",
         repoColor: "#a855f7",
       },
     ];
 
     expect(
-      resolveExtensionBadge("ma.autakimi.extension.ar.witanime", installed),
+      resolveExtensionBadge("ma.autakimi.extension.ar.exampleanime", installed),
     ).toEqual({
-      name: "WitAnime",
+      name: "ExampleAnime",
       color: "#10b981",
     });
-    expect(resolveExtensionBadge("ar.teamx::abcdef", installed)).toEqual({
-      name: "Team-X",
+    expect(resolveExtensionBadge("ar.samplemanga::abcdef", installed)).toEqual({
+      name: "Sample-Manga",
       color: "#a855f7",
     });
   });
