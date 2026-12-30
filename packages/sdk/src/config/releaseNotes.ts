@@ -54,6 +54,53 @@ export interface ResolveWhatsNewOptions {
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    version: '3.0.0-beta.6',
+    date: '2026-12-30',
+    summary:
+      'Major Cloudflare bypass reliability upgrades (WebView2 GET/POST fallback, UA/cookie replay across proxy & downloads), automatic cover & reader image proxy fallbacks, extension update self-healing, and desktop UX polish.',
+    bannerUrl: 'https://anasx07.github.io/AutaKimi/images/winter-v3-banner.jpg',
+    shared: [],
+    desktop: [
+      {
+        kind: 'feature',
+        title: 'Mihon-Style Hidden WebView2 CF Fallback (GET & POST)',
+        description:
+          'Added hidden WebView2 HTML and same-origin POST fallbacks strictly for Cloudflare-challenged requests on verified domains, with a 5s challenge grace period, stale-navigation guard, and full-path matching.'
+      },
+      {
+        kind: 'feature',
+        title: 'Auto-Open Cloudflare WebView & Browse Empty-State Recovery',
+        description:
+          'Automatically opens the manual Cloudflare bypass WebView on sandbox 403/503 challenges (60s cooldown), waits for cf-status solved before refetching, and adds Retry + WebView recovery UI in Browse.'
+      },
+      {
+        kind: 'feature',
+        title: 'Automatic Local Proxy Fallback for Covers & Reader Pages',
+        description:
+          'Added reusable ProxyImage fallback for Browse, Media Details, Library, and History covers, plus automatic proxy fallback for failed reader images using captured CF cookies, WebView2 User-Agent, and Referer.'
+      },
+      {
+        kind: 'improvement',
+        title: 'Consistent WebView2 User-Agent & Cookie Clearing',
+        description:
+          'Replays captured WebView2 User-Agent and cached CF cookies consistently across downloads and local proxy, and clears cf-ua.txt, proxy CF state, and the hidden cf-fetcher window in cf_clear_cookies.'
+      },
+      {
+        kind: 'improvement',
+        title: 'Desktop UX Polish: Text Selection & Right-Click Suppression',
+        description:
+          'Disabled accidental global text selection and native browser right-click menus across the desktop shell while preserving both inside inputs, textareas, and editable fields.'
+      },
+      {
+        kind: 'fix',
+        title: 'Live Base URL Resolution & Poisoned Extension Version Self-Healing',
+        description:
+          'Preferred domain overrides and fresh catalog baseUrl values in Browse metadata (fixing stale domains and CF bypass host matching), enriched poisoned 0.0.0 extension versions, deduplicated chapters by URL, and stopped Desktop from switching to mobile layout.'
+      }
+    ],
+    mobile: []
+  },
+  {
     version: '3.0.0-beta.5',
     date: '2026-12-29',
     summary:
