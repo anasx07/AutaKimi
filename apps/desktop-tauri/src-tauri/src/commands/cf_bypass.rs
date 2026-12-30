@@ -104,6 +104,7 @@ fn spawn_cookie_watcher(app: AppHandle, target: Url, auto_close_on_clearance: bo
                             guard.insert(domain.clone(), header.clone());
                             guard.clone()
                         };
+                        state.proxy_state.set_cf_cookies(snapshot.clone());
                         persist_cf_cookies(&state.core.data_dir, &snapshot);
                     }
                 }
@@ -151,6 +152,7 @@ pub async fn cf_bypass(
             .cf_user_agent
             .write()
             .unwrap_or_else(|p| p.into_inner()) = Some(ua.clone());
+        state.proxy_state.set_cf_user_agent(Some(ua.clone()));
         persist_cf_user_agent(&state.core.data_dir, &ua);
     }
 

@@ -84,12 +84,17 @@ fn infer_page_extension(page_url: &str) -> &'static str {
 fn enrich_download_headers(
     base_headers: &HashMap<String, String>,
     cf_cookies: &HashMap<String, String>,
+    cf_user_agent: Option<&str>,
     page_url: &str,
 ) -> HashMap<String, String> {
     let mut out = base_headers.clone();
     let has_ua = out.keys().any(|k| k.eq_ignore_ascii_case("user-agent"));
     if !has_ua {
-        out.insert("User-Agent".to_string(), DEFAULT_DOWNLOAD_UA.to_string());
+        let ua = cf_user_agent
+            .map(str::trim)
+            .filter(|s| !s.is_empty())
+            .unwrap_or(DEFAULT_DOWNLOAD_UA);
+        out.insert("User-Agent".to_string(), ua.to_string());
     }
     let has_cookie = out.keys().any(|k| k.eq_ignore_ascii_case("cookie"));
     if !has_cookie {
@@ -139,6 +144,11 @@ pub async fn download_start(
         .read()
         .unwrap_or_else(|p| p.into_inner())
         .clone();
+    let cf_ua_snapshot = state
+        .cf_user_agent
+        .read()
+        .unwrap_or_else(|p| p.into_inner())
+        .clone();
 
     let items: Vec<DownloadTaskItem> = args
         .page_urls
@@ -146,7 +156,12 @@ pub async fn download_start(
         .enumerate()
         .map(|(idx, url)| {
             let ext = infer_page_extension(&url);
-            let enriched_headers = enrich_download_headers(&headers, &cf_cookies_snapshot, &url);
+            let enriched_headers = enrich_download_headers(
+                &headers,
+                &cf_cookies_snapshot,
+                cf_ua_snapshot.as_deref(),
+                &url,
+            );
             DownloadTaskItem {
                 url,
                 dest_path: dest_dir.join(format!("{:03}.{ext}", idx + 1)),
@@ -458,15 +473,35 @@ mod tests {
         let mut cf = HashMap::new();
         cf.insert("example.com".to_string(), "cf_clearance=abc".to_string());
 
-        let enriched = enrich_download_headers(&base, &cf, "https://cdn.example.com/p/1.webp");
-        assert!(enriched.get("User-Agent").is_some());
+        let enriched = enrich_download_headers(
+            &base,
+            &cf,
+            Some("Mozilla/5.0 WebView2/131.0"),
+            "https://cdn.example.com/p/1.webp",
+        );
+        assert_eq!(
+            enriched.get("User-Agent").map(String::as_str),
+            Some("Mozilla/5.0 WebView2/131.0")
+        );
         assert_eq!(enriched.get("Cookie").map(String::as_str), Some("cf_clearance=abc"));
+
+        // Falls back to default UA when no captured WebView2 UA exists
+        let fallback = enrich_download_headers(&base, &cf, None, "https://cdn.example.com/p/1.webp");
+        assert_eq!(
+            fallback.get("User-Agent").map(String::as_str),
+            Some(DEFAULT_DOWNLOAD_UA)
+        );
 
         // Explicit Cookie and User-Agent must not be overwritten
         let mut custom = HashMap::new();
         custom.insert("user-agent".to_string(), "CustomUA/1.0".to_string());
         custom.insert("cookie".to_string(), "session=xyz".to_string());
-        let kept = enrich_download_headers(&custom, &cf, "https://cdn.example.com/p/1.webp");
+        let kept = enrich_download_headers(
+            &custom,
+            &cf,
+            Some("Mozilla/5.0 WebView2/131.0"),
+            "https://cdn.example.com/p/1.webp",
+        );
         assert_eq!(kept.get("user-agent").map(String::as_str), Some("CustomUA/1.0"));
         assert_eq!(kept.get("cookie").map(String::as_str), Some("session=xyz"));
         assert!(!kept.contains_key("User-Agent"));

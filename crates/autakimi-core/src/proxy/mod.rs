@@ -20,6 +20,22 @@ use crate::cache::DiskCache;
 use crate::error::{CoreError, CoreResult};
 use crate::security::ssrf::validate_public_url;
 
+#[cfg(feature = "js-runtime")]
+use crate::runtime::lookup_cookie_for_host;
+
+#[cfg(not(feature = "js-runtime"))]
+fn lookup_cookie_for_host<'a>(
+    cookies: &'a HashMap<String, String>,
+    host: &str,
+) -> Option<&'a str> {
+    if cookies.is_empty() {
+        return None;
+    }
+    let lc = host.to_ascii_lowercase();
+    let trimmed = lc.trim_start_matches('.');
+    cookies.get(trimmed).map(String::as_str)
+}
+
 const RULE_TTL: Duration = Duration::from_secs(6 * 3600);
 const MAX_STREAM_RULES: usize = 100;
 const MAX_REDIRECTS: usize = 5;
@@ -162,9 +178,33 @@ pub struct ProxyState {
     cache: DiskCache,
     allowed_local_root: PathBuf,
     stream_rules: Arc<RwLock<HashMap<String, StreamHeaderRule>>>,
+    cf_cookies: Arc<RwLock<HashMap<String, String>>>,
+    cf_user_agent: Arc<RwLock<Option<String>>>,
 }
 
 impl ProxyState {
+    pub fn set_cf_cookies(&self, cookies: HashMap<String, String>) {
+        *self.cf_cookies.write().unwrap_or_else(|p| p.into_inner()) = cookies;
+    }
+
+    pub fn set_cf_user_agent(&self, user_agent: Option<String>) {
+        *self.cf_user_agent.write().unwrap_or_else(|p| p.into_inner()) = user_agent;
+    }
+
+    fn effective_user_agent(&self) -> String {
+        self.cf_user_agent
+            .read()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone()
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or_else(|| DEFAULT_UA.to_string())
+    }
+
+    fn cookie_for_url(&self, parsed: &Url) -> Option<String> {
+        let host = parsed.host_str()?;
+        let guard = self.cf_cookies.read().unwrap_or_else(|p| p.into_inner());
+        lookup_cookie_for_host(&guard, host).map(str::to_string)
+    }
     pub fn register_stream_headers(&self, raw_url: &str, headers: HashMap<String, String>) {
         let Ok(parsed) = Url::parse(raw_url) else {
             return;
@@ -266,6 +306,8 @@ impl LocalProxyServer {
             cache,
             allowed_local_root,
             stream_rules: Arc::new(RwLock::new(HashMap::new())),
+            cf_cookies: Arc::new(RwLock::new(HashMap::new())),
+            cf_user_agent: Arc::new(RwLock::new(None)),
         };
 
         let app = Router::new()
@@ -358,6 +400,14 @@ async fn image_proxy_handler(
             req = req.header(reqwest::header::REFERER, val);
         }
     }
+    if let Ok(val) = ReqHeaderValue::from_str(&state.effective_user_agent()) {
+        req = req.header(reqwest::header::USER_AGENT, val);
+    }
+    if let Some(cookie) = state.cookie_for_url(&parsed) {
+        if let Ok(val) = ReqHeaderValue::from_str(&cookie) {
+            req = req.header(reqwest::header::COOKIE, val);
+        }
+    }
 
     match req.send().await {
         Ok(upstream) if upstream.status().is_success() => {
@@ -433,6 +483,7 @@ async fn stream_proxy_handler(
 
         let mut has_ua = false;
         let mut has_referer = false;
+        let mut has_cookie = false;
         if let Some(custom) = state.get_stream_headers(&current_url) {
             for (k, v) in custom {
                 if k.eq_ignore_ascii_case("user-agent") {
@@ -440,6 +491,9 @@ async fn stream_proxy_handler(
                 }
                 if k.eq_ignore_ascii_case("referer") {
                     has_referer = true;
+                }
+                if k.eq_ignore_ascii_case("cookie") {
+                    has_cookie = true;
                 }
                 if let (Ok(name), Ok(val)) = (
                     HeaderName::from_bytes(k.as_bytes()),
@@ -456,8 +510,17 @@ async fn stream_proxy_handler(
                 }
             }
         }
+        if !has_cookie {
+            if let Some(cookie) = state.cookie_for_url(&current_url) {
+                if let Ok(val) = ReqHeaderValue::from_str(&cookie) {
+                    req = req.header(reqwest::header::COOKIE, val);
+                }
+            }
+        }
         if !has_ua {
-            req = req.header(reqwest::header::USER_AGENT, ReqHeaderValue::from_static(DEFAULT_UA));
+            if let Ok(val) = ReqHeaderValue::from_str(&state.effective_user_agent()) {
+                req = req.header(reqwest::header::USER_AGENT, val);
+            }
         }
 
         let upstream = match req.send().await {
