@@ -212,23 +212,37 @@ export default function BrowsePage(): React.JSX.Element {
 
   // Automatically retry when user solves Cloudflare challenge in the WebView
   useEffect(() => {
+    const maybeRefreshForSolvedDomain = (solvedRaw?: string) => {
+      if (!metadata?.baseUrl) return
+      try {
+        const currentHost = new URL(metadata.baseUrl).hostname.toLowerCase()
+        const solvedDomain = (solvedRaw || '').toLowerCase()
+        if (
+          !solvedDomain ||
+          currentHost === solvedDomain ||
+          currentHost.endsWith(`.${solvedDomain}`)
+        ) {
+          void refresh()
+        }
+      } catch {}
+    }
+
     const unsubscribe = window.api?.onCfStatus?.(
       (detail: { status?: string; host?: string; domain?: string }) => {
-        if (detail?.status !== 'solved' || !metadata?.baseUrl) return
-        try {
-          const currentHost = new URL(metadata.baseUrl).hostname.toLowerCase()
-          const solvedDomain = (detail.domain || detail.host || '').toLowerCase()
-          if (
-            solvedDomain &&
-            (currentHost === solvedDomain || currentHost.endsWith(`.${solvedDomain}`))
-          ) {
-            void refresh()
-          }
-        } catch {}
+        if (detail?.status !== 'solved') return
+        maybeRefreshForSolvedDomain(detail.domain || detail.host)
       }
     )
+
+    const onBypassedEvent = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ host?: string; domain?: string }>).detail
+      maybeRefreshForSolvedDomain(detail?.domain || detail?.host)
+    }
+    window.addEventListener('autakimi:cf-bypassed', onBypassedEvent)
+
     return () => {
       if (typeof unsubscribe === 'function') unsubscribe()
+      window.removeEventListener('autakimi:cf-bypassed', onBypassedEvent)
     }
   }, [metadata?.baseUrl, refresh])
 
@@ -368,6 +382,16 @@ export default function BrowsePage(): React.JSX.Element {
                 ext: activeExtension,
                 err: error
               }}
+            />
+          )}
+
+          {!loading && !error && mangaList.length === 0 && (
+            <ErrorState
+              className="py-16"
+              title="No titles found"
+              message="The source returned an empty list. It may require Cloudflare verification or be temporarily unavailable."
+              onRetry={() => void refresh()}
+              onWebView={metadata?.baseUrl ? () => void handleOpenCfBypass() : undefined}
             />
           )}
 
