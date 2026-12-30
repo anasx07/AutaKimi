@@ -115,10 +115,10 @@ impl Database {
                 })?
                 .collect::<Result<Vec<_>, _>>()?;
 
-            // Self-heal rows poisoned with legacy `"1.0.0"` fallback (or missing version)
+            // Self-heal rows poisoned with legacy `"1.0.0"` or `"0.0.0"` fallback (or missing version)
             for ext in &mut rows {
                 let stored = ext.version.as_deref().unwrap_or("").trim();
-                if stored.is_empty() || stored == "1.0.0" {
+                if stored.is_empty() || stored == "1.0.0" || stored == "0.0.0" {
                     if let Some(code) = ext.code.as_deref() {
                         if let Some(real_ver) = extract_version_from_code(code) {
                             if real_ver != stored {
@@ -1064,5 +1064,18 @@ mod tests {
             extract_version_from_code(r#"const config={version:"0.0.3"}"#).as_deref(),
             Some("0.0.3")
         );
+
+        // Also heals rows poisoned with "0.0.0" fallback
+        let mut zero_ext = ext;
+        zero_ext.pkg = "ma.autakimi.extension.ar.mangasid".into();
+        zero_ext.version = Some("0.0.0".into());
+        zero_ext.code = Some(
+            r#"class M extends S{constructor(){super("ma.autakimi.extension.ar.mangasid","MangaSid","0.0.5","https://mangasid.com","ar","ma.autakimi.extension.ar.mangasid",!1)}}"#
+                .into(),
+        );
+        core.db.add_extension(&zero_ext).unwrap();
+        let all_healed = core.db.get_extensions().unwrap();
+        let healed_zero = all_healed.iter().find(|e| e.pkg == zero_ext.pkg).unwrap();
+        assert_eq!(healed_zero.version.as_deref(), Some("0.0.5"));
     }
 }
