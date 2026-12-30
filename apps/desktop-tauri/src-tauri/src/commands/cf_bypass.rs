@@ -11,8 +11,29 @@ use crate::AppState;
 
 const CF_WINDOW_LABEL: &str = "cf-bypass";
 const CF_COOKIES_FILE: &str = "cf-cookies.json";
-const CF_POLL_INTERVAL: Duration = Duration::from_millis(1500);
-const CF_MAX_POLL_TICKS: usize = 80; // ~2 minutes
+const CF_UA_FILE: &str = "cf-ua.txt";
+const CF_POLL_INTERVAL: Duration = Duration::from_millis(1200);
+const CF_MAX_POLL_TICKS: usize = 100; // ~2 minutes
+
+pub fn cf_ua_path(data_dir: &Path) -> PathBuf {
+    data_dir.join(CF_UA_FILE)
+}
+
+pub fn load_cf_user_agent(data_dir: &Path) -> Option<String> {
+    std::fs::read_to_string(cf_ua_path(data_dir))
+        .ok()
+        .map(|s| s.trim().to_string())
+        .filter(|s| !s.is_empty())
+}
+
+pub fn persist_cf_user_agent(data_dir: &Path, ua: &str) {
+    let trimmed = ua.trim();
+    if trimmed.is_empty() {
+        return;
+    }
+    let _ = std::fs::create_dir_all(data_dir);
+    let _ = std::fs::write(cf_ua_path(data_dir), trimmed);
+}
 
 pub fn cf_cookies_path(data_dir: &Path) -> PathBuf {
     data_dir.join(CF_COOKIES_FILE)
@@ -61,8 +82,10 @@ fn capture_cookies_for_url(app: &AppHandle, target: &Url) -> Option<(String, Str
 
 fn spawn_cookie_watcher(app: AppHandle, target: Url, auto_close_on_clearance: bool) {
     let host = target.host_str().unwrap_or_default().to_string();
+    let domain_fallback = root_domain(&host);
     tauri::async_runtime::spawn(async move {
         let mut last_header: Option<String> = None;
+        let mut solved = false;
         for _ in 0..CF_MAX_POLL_TICKS {
             tokio::time::sleep(CF_POLL_INTERVAL).await;
             if app.get_webview_window(CF_WINDOW_LABEL).is_none() {
@@ -85,6 +108,7 @@ fn spawn_cookie_watcher(app: AppHandle, target: Url, auto_close_on_clearance: bo
                     }
                 }
                 if has_clearance {
+                    solved = true;
                     let _ = app.emit(
                         "cf-status",
                         json!({ "status": "solved", "host": host, "domain": domain }),
@@ -98,20 +122,37 @@ fn spawn_cookie_watcher(app: AppHandle, target: Url, auto_close_on_clearance: bo
                 }
             }
         }
+        if !solved {
+            let _ = app.emit(
+                "cf-status",
+                json!({ "status": "closed", "host": host, "domain": domain_fallback }),
+            );
+        }
     });
 }
 
 /// Opens a secondary Tauri WebviewWindow for interactive/silent Cloudflare verification
-/// and automatically captures & persists session cookies (`cf_clearance`) for reuse in `reqwest`.
+/// and automatically captures & persists session cookies (`cf_clearance`) + matching
+/// WebView2 `User-Agent` for reuse in `reqwest`.
 #[tauri::command]
 pub async fn cf_bypass(
     app: AppHandle,
+    state: State<'_, AppState>,
     url: String,
     silent: Option<bool>,
+    user_agent: Option<String>,
 ) -> Result<Value, String> {
     let validated = validate_public_url(&url).map_err(|e| e.to_string())?;
     let is_silent = silent.unwrap_or(false);
     let visible = !is_silent;
+
+    if let Some(ua) = user_agent.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()) {
+        *state
+            .cf_user_agent
+            .write()
+            .unwrap_or_else(|p| p.into_inner()) = Some(ua.clone());
+        persist_cf_user_agent(&state.core.data_dir, &ua);
+    }
 
     if let Some(existing) = app.get_webview_window(CF_WINDOW_LABEL) {
         let _ = existing.navigate(validated.clone());
@@ -155,6 +196,14 @@ pub async fn cf_fetch_html(
     let mut req = state.http.get(validated);
     if let Some(cookie) = cookie_header {
         req = req.header(reqwest::header::COOKIE, cookie);
+    }
+    let ua = state
+        .cf_user_agent
+        .read()
+        .unwrap_or_else(|p| p.into_inner())
+        .clone();
+    if let Some(ua_val) = ua {
+        req = req.header(reqwest::header::USER_AGENT, ua_val);
     }
 
     let resp = req.send().await.map_err(|e| e.to_string())?;

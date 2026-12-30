@@ -555,7 +555,11 @@ pub async fn plugins_execute(
             .read()
             .unwrap_or_else(|p| p.into_inner())
             .clone(),
-        user_agent: None,
+        user_agent: state
+            .cf_user_agent
+            .read()
+            .unwrap_or_else(|p| p.into_inner())
+            .clone(),
         cancel_flag: Some(cancel_flag),
         cf_challenges: None,
     };

@@ -716,9 +716,15 @@ pub async fn extension_execute(
         guard.push(cancel_flag.clone());
     }
 
+    let user_agent = state
+        .cf_user_agent
+        .read()
+        .unwrap_or_else(|p| p.into_inner())
+        .clone();
     let cf_challenges = Arc::new(std::sync::Mutex::new(Vec::new()));
     let options = RuntimeOptions {
         cookies,
+        user_agent,
         cancel_flag: Some(cancel_flag.clone()),
         cf_challenges: Some(cf_challenges.clone()),
         ..RuntimeOptions::default()
