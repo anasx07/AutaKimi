@@ -9,26 +9,26 @@ describe("TabNavigationMemory & resolveBrowseNavTarget", () => {
     const mem = new TabNavigationMemory();
     expect(mem.getLastBrowsePath()).toBe("/browse");
 
-    mem.recordPath("/browse/ma.autakimi.extension.ar.ristoanime");
+    mem.recordPath("/browse/ma.autakimi.extension.ar.sampleanime");
     expect(mem.getLastBrowsePath()).toBe(
-      "/browse/ma.autakimi.extension.ar.ristoanime",
+      "/browse/ma.autakimi.extension.ar.sampleanime",
     );
 
     // Navigating away to /history should NOT forget the active browse sub-route
     mem.recordPath("/history");
     expect(mem.getLastBrowsePath()).toBe(
-      "/browse/ma.autakimi.extension.ar.ristoanime",
+      "/browse/ma.autakimi.extension.ar.sampleanime",
     );
 
-    // Returning from /history navigates back to RistoAnime source page
+    // Returning from /history navigates back to SampleAnime source page
     expect(resolveBrowseNavTarget("/history", mem.getLastBrowsePath())).toBe(
-      "/browse/ma.autakimi.extension.ar.ristoanime",
+      "/browse/ma.autakimi.extension.ar.sampleanime",
     );
 
-    // Clicking Browse while already inside RistoAnime returns up to /browse root
+    // Clicking Browse while already inside SampleAnime returns up to /browse root
     expect(
       resolveBrowseNavTarget(
-        "/browse/ma.autakimi.extension.ar.ristoanime",
+        "/browse/ma.autakimi.extension.ar.sampleanime",
         mem.getLastBrowsePath(),
       ),
     ).toBe("/browse");

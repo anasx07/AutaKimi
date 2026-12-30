@@ -90,7 +90,7 @@ pub fn is_cloudflare_challenge(
 }
 
 /// Looks up a Cookie header for `host`, matching exact domain or any parent suffix
-/// (e.g. `api.mangasid.com` matches a cookie stored under `mangasid.com`).
+/// (e.g. `api.example.com` matches a cookie stored under `example.com`).
 pub fn lookup_cookie_for_host<'a>(
     cookies: &'a HashMap<String, String>,
     host: &str,

@@ -647,7 +647,7 @@ export function CustomThemeStudio({ isOpen, onClose }: CustomThemeStudioProps): 
 
                     <div className="absolute top-2 right-2">
                       <span className="text-[9px] font-bold bg-black/70 text-neutral-300 px-1.5 py-0.5 rounded border border-white/10">
-                        Anime4Up
+                        Sample Source
                       </span>
                     </div>
 

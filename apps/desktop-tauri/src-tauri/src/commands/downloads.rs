@@ -456,9 +456,9 @@ mod tests {
     fn enriches_download_headers_with_cf_cookies_and_default_ua() {
         let base = HashMap::new();
         let mut cf = HashMap::new();
-        cf.insert("mangaleknet.com".to_string(), "cf_clearance=abc".to_string());
+        cf.insert("example.com".to_string(), "cf_clearance=abc".to_string());
 
-        let enriched = enrich_download_headers(&base, &cf, "https://cdn.mangaleknet.com/p/1.webp");
+        let enriched = enrich_download_headers(&base, &cf, "https://cdn.example.com/p/1.webp");
         assert!(enriched.get("User-Agent").is_some());
         assert_eq!(enriched.get("Cookie").map(String::as_str), Some("cf_clearance=abc"));
 
@@ -466,7 +466,7 @@ mod tests {
         let mut custom = HashMap::new();
         custom.insert("user-agent".to_string(), "CustomUA/1.0".to_string());
         custom.insert("cookie".to_string(), "session=xyz".to_string());
-        let kept = enrich_download_headers(&custom, &cf, "https://cdn.mangaleknet.com/p/1.webp");
+        let kept = enrich_download_headers(&custom, &cf, "https://cdn.example.com/p/1.webp");
         assert_eq!(kept.get("user-agent").map(String::as_str), Some("CustomUA/1.0"));
         assert_eq!(kept.get("cookie").map(String::as_str), Some("session=xyz"));
         assert!(!kept.contains_key("User-Agent"));

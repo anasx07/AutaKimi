@@ -15,27 +15,27 @@ describe("resolveRemoteExtensionIconUrl", () => {
   it("rewrites autakimi-cache://local-icon URLs against repoUrl or configured HTTP repos", () => {
     expect(
       resolveRemoteExtensionIconUrl(
-        "autakimi-cache://local-icon/ar.ristoanime.png",
-        "ar.ristoanime",
+        "autakimi-cache://local-icon/ar.sampleanime.png",
+        "ar.sampleanime",
         "https://repo.example.com/dist/manifest.json",
       ),
-    ).toBe("https://repo.example.com/dist/icons/ar.ristoanime.png");
+    ).toBe("https://repo.example.com/dist/icons/ar.sampleanime.png");
 
     expect(
       resolveRemoteExtensionIconUrl(
-        "autakimi-cache://local-icon/ma.autakimi.extension.ar.witanime.png",
-        "ar.witanime",
+        "autakimi-cache://local-icon/ma.autakimi.extension.ar.exampleanime.png",
+        "ar.exampleanime",
         "local",
         ["https://configured.example.org/manifest.json"],
       ),
     ).toBe(
-      "https://configured.example.org/icons/ma.autakimi.extension.ar.witanime.png",
+      "https://configured.example.org/icons/ma.autakimi.extension.ar.exampleanime.png",
     );
 
     expect(
       resolveRemoteExtensionIconUrl(
-        "autakimi-cache://local-icon/ma.autakimi.extension.ar.witanime.png",
-        "ar.witanime",
+        "autakimi-cache://local-icon/ma.autakimi.extension.ar.exampleanime.png",
+        "ar.exampleanime",
         "local",
       ),
     ).toBe("");
@@ -45,11 +45,11 @@ describe("resolveRemoteExtensionIconUrl", () => {
     expect(
       resolveRemoteExtensionIconUrl(
         "",
-        "ar.lekmanga::abc123",
+        "ar.examplemanga::abc123",
         "https://custom.example.com/repo/manifest.json",
       ),
     ).toBe(
-      "https://custom.example.com/repo/icons/ma.autakimi.extension.ar.lekmanga.png",
+      "https://custom.example.com/repo/icons/ma.autakimi.extension.ar.examplemanga.png",
     );
   });
 });
