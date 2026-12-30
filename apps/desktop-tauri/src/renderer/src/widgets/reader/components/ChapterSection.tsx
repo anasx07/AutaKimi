@@ -5,6 +5,7 @@ import { cn } from '@renderer/shared/lib/utils'
 import { useChapterPages } from '@renderer/entities/manga/api/useMangaQueries'
 import { Chapter } from '@renderer/shared/api/sources/types'
 import { BypassService } from '@renderer/shared/api/bypass.service'
+import { buildTauriProxyUrl } from '@renderer/shared/platform/tauri-bridge'
 import { useImagePreloader } from '../hooks/useImagePreloader'
 import { getDoublePageSlot, PageDimensions, PageDimensionsMap } from '../lib/doublePageSpread'
 
@@ -48,8 +49,28 @@ function ReaderImage({
   onDimensions?: (dimensions: PageDimensions) => void
 }) {
   const [hasError, setHasError] = useState(false)
+  const [useProxy, setUseProxy] = useState(false)
   const [retryKey, setRetryKey] = useState(0)
   const [isBypassingCf, setIsBypassingCf] = useState(false)
+
+  useEffect(() => {
+    setHasError(false)
+    setUseProxy(false)
+    setRetryKey(0)
+  }, [src])
+
+  const getProxySrc = (target: string): string | null => {
+    if (!target.startsWith('http://') && !target.startsWith('https://')) return null
+    let referer = chapterUrl
+    if (chapterUrl) {
+      try {
+        referer = `${new URL(chapterUrl).origin}/`
+      } catch {
+        referer = chapterUrl
+      }
+    }
+    return buildTauriProxyUrl('img', target, referer)
+  }
 
   const handleRetry = (e: React.MouseEvent) => {
     e.stopPropagation()
@@ -65,6 +86,7 @@ function ReaderImage({
       const targetUrl = chapterUrl || src
       await BypassService.cfBypass(targetUrl, false)
       setHasError(false)
+      setUseProxy(Boolean(getProxySrc(src)))
       setRetryKey((k) => k + 1)
     } catch (err) {
       console.error('[ReaderImage] Failed to resolve Cloudflare challenge:', err)
@@ -123,12 +145,12 @@ function ReaderImage({
     )
   }
 
-  const displaySrc =
-    retryKey > 0 ? `${src}${src.includes('?') ? '&' : '?'}cf_retry=${retryKey}` : src
+  const baseSrc = retryKey > 0 ? `${src}${src.includes('?') ? '&' : '?'}cf_retry=${retryKey}` : src
+  const displaySrc = (useProxy ? getProxySrc(baseSrc) : null) || baseSrc
 
   return (
     <img
-      key={retryKey}
+      key={`${retryKey}-${useProxy ? 'p' : 'd'}`}
       src={displaySrc}
       alt={alt}
       referrerPolicy="no-referrer"
@@ -139,7 +161,13 @@ function ReaderImage({
           onDimensions?.({ width: w, height: h })
         }
       }}
-      onError={() => setHasError(true)}
+      onError={() => {
+        if (!useProxy && getProxySrc(src)) {
+          setUseProxy(true)
+          return
+        }
+        setHasError(true)
+      }}
       className={className}
       style={style}
       decoding="async"
