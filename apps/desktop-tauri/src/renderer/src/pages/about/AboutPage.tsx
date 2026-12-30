@@ -232,11 +232,13 @@ export default function AboutPage(): React.JSX.Element {
                   </h2>
                 </div>
                 <Badge className="bg-secondary/80 text-muted-foreground font-mono text-[9px] tracking-widest border-border/50">
-                  MIT LICENSE
+                  GPLv3 LICENSE
                 </Badge>
               </div>
               <p className="text-xs text-muted-foreground leading-relaxed">
-                Released under the permissive MIT License. You have complete freedom to study, modify, distribute, or fork this software forever.
+                Released under the GNU General Public License v3.0 (GPLv3). You are free to study,
+                modify, and share this software, and any derivative work must remain open-source
+                under GPLv3.
               </p>
             </div>
 
