@@ -90,6 +90,19 @@ export function useAnimeDetails(animeId: string, pkg: string | null, animeUrl?: 
   return useMediaDetails('anime', animeId, pkg, animeUrl)
 }
 
+function deduplicateChapters(chapters: Chapter[]): Chapter[] {
+  const seen = new Set<string>()
+  const result: Chapter[] = []
+  for (const ch of chapters) {
+    if (!ch) continue
+    const rawKey = (ch.url || ch.id || '').trim().replace(/\/+$/, '').toLowerCase()
+    if (!rawKey || seen.has(rawKey)) continue
+    seen.add(rawKey)
+    result.push(ch)
+  }
+  return result
+}
+
 /**
  * Unified hook to fetch items (chapters or episodes)
  */
@@ -109,15 +122,16 @@ export function useMediaItems(type: MediaType, id: string, pkg: string | null, u
             const urlToFetch = url || (media as any)?.url || id
             const fresh = await runner.fetchChapters(urlToFetch)
             if (fresh && fresh.length > 0) {
-              await DataService.db.saveChapters({ mangaId: id, chapters: fresh })
-              return fresh
+              const unique = deduplicateChapters(fresh)
+              await DataService.db.saveChapters({ mangaId: id, chapters: unique })
+              return unique
             }
           }
         } catch (e) {
           console.error(`Failed to fetch fresh items for ${type}`, e)
         }
       }
-      return (cached as Chapter[]) || []
+      return deduplicateChapters((cached as Chapter[]) || [])
     },
     enabled: !!id,
     staleTime: 1000 * 60 * 15 // 15 minutes for items
