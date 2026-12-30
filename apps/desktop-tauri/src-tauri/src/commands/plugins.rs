@@ -563,6 +563,7 @@ pub async fn plugins_execute(
         cancel_flag: Some(cancel_flag),
         cf_challenges: None,
         cf_html_fallback: None,
+        cf_html_direct: None,
         cf_post_fallback: None,
     };
 

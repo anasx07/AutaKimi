@@ -49,6 +49,9 @@ pub struct RuntimeOptions {
     /// Optional Mihon-style real WebView HTML fallback invoked ONLY when a GET request
     /// hits a Cloudflare 403/503 challenge (never used for normal 200 responses).
     pub cf_html_fallback: Option<HtmlFallbackFn>,
+    /// Optional direct WebView HTML fast-path for hosts already known to require WebView2
+    /// (skips wasted `reqwest` 403 round-trips; returns `None` for non-CF hosts).
+    pub cf_html_direct: Option<HtmlFallbackFn>,
     /// Optional real WebView POST fallback invoked ONLY when a POST request (e.g.
     /// `admin-ajax.php`, `/api/...`) hits a Cloudflare 403/503 challenge.
     pub cf_post_fallback: Option<PostFallbackFn>,
@@ -65,6 +68,7 @@ impl std::fmt::Debug for RuntimeOptions {
             .field("has_cancel_flag", &self.cancel_flag.is_some())
             .field("has_cf_challenges", &self.cf_challenges.is_some())
             .field("has_cf_html_fallback", &self.cf_html_fallback.is_some())
+            .field("has_cf_html_direct", &self.cf_html_direct.is_some())
             .field("has_cf_post_fallback", &self.cf_post_fallback.is_some())
             .finish()
     }
@@ -81,6 +85,7 @@ impl Default for RuntimeOptions {
             cancel_flag: None,
             cf_challenges: None,
             cf_html_fallback: None,
+            cf_html_direct: None,
             cf_post_fallback: None,
         }
     }
@@ -807,6 +812,7 @@ pub async fn execute_extension_js(
         let cancel_flag = options.cancel_flag.clone();
     let cf_challenges = options.cf_challenges.clone();
     let cf_html_fallback = options.cf_html_fallback.clone();
+    let cf_html_direct = options.cf_html_direct.clone();
     let cf_post_fallback = options.cf_post_fallback.clone();
         let cancel_for_interrupt = cancel_flag.clone();
         runtime.set_interrupt_handler(Some(Box::new(move || {
@@ -942,11 +948,40 @@ pub async fn execute_extension_js(
                             let tx_task = tx_clone.clone();
                             let cf_challenges_task = cf_challenges.clone();
                             let cf_fallback_task = cf_html_fallback.clone();
+                            let cf_direct_task = cf_html_direct.clone();
                             let cf_post_fallback_task = cf_post_fallback.clone();
                             let is_get = req_method == reqwest::Method::GET;
                             let is_post = req_method == reqwest::Method::POST;
                             let body_for_fallback = if is_post { body.clone() } else { String::new() };
                             handle_clone.spawn(async move {
+                                // Smart fast-path: skip wasted reqwest 403 on hosts already known
+                                // to require WebView2 (never invoked for non-CF hosts).
+                                if is_get {
+                                    if let Some(ref direct_fn) = cf_direct_task {
+                                        if let Some(webview_html) =
+                                            direct_fn(parsed.to_string()).await
+                                        {
+                                            #[cfg(debug_assertions)]
+                                            eprintln!(
+                                                "[sandbox-fetch] WebView2 direct OK ({} bytes) {}",
+                                                webview_html.len(),
+                                                parsed
+                                            );
+                                            let _ = tx_task.send((
+                                                id,
+                                                json!({
+                                                    "status": 200,
+                                                    "url": parsed.to_string(),
+                                                    "headers": { "content-type": "text/html; charset=utf-8" },
+                                                    "body": webview_html
+                                                })
+                                                .to_string(),
+                                            ));
+                                            return;
+                                        }
+                                    }
+                                }
+
                                 let mut req = client_task
                                     .request(req_method, parsed.clone())
                                     .headers(hmap);
