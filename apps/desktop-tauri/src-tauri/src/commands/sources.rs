@@ -737,6 +737,23 @@ pub async fn extension_execute(
             })
         },
     ));
+    let app_for_direct = app.clone();
+    let cookies_for_direct = cookies.clone();
+    let cf_html_direct: Option<autakimi_core::runtime::HtmlFallbackFn> = Some(Arc::new(
+        move |target_url: String| {
+            let app_inner = app_for_direct.clone();
+            let cookies_inner = cookies_for_direct.clone();
+            Box::pin(async move {
+                // Only skip reqwest for hosts already proven to require WebView2 (30-min TTL).
+                if !crate::commands::cf_bypass::is_cf_webview_host(&target_url) {
+                    return None;
+                }
+                let host = Url::parse(&target_url).ok()?.host_str()?.to_string();
+                autakimi_core::lookup_cookie_for_host(&cookies_inner, &host)?;
+                crate::commands::cf_bypass::fetch_html_via_webview(app_inner, target_url).await
+            })
+        },
+    ));
     let app_for_post_fallback = app.clone();
     let cookies_for_post_fallback = cookies.clone();
     let cf_post_fallback: Option<autakimi_core::runtime::PostFallbackFn> = Some(Arc::new(
@@ -762,6 +779,7 @@ pub async fn extension_execute(
         cancel_flag: Some(cancel_flag.clone()),
         cf_challenges: Some(cf_challenges.clone()),
         cf_html_fallback,
+        cf_html_direct,
         cf_post_fallback,
         ..RuntimeOptions::default()
     };

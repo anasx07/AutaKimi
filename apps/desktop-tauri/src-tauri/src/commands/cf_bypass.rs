@@ -181,24 +181,95 @@ pub async fn cf_bypass(
 }
 
 const CF_FETCHER_LABEL: &str = "cf-fetcher";
+const CF_WEBVIEW_HOST_TTL: Duration = Duration::from_secs(30 * 60); // 30 minutes
+const CF_HTML_CACHE_TTL: Duration = Duration::from_secs(15); // 15s dedupe/cache for parallel calls
+
 #[cfg(windows)]
 static CF_FETCHER_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 #[cfg(windows)]
 static CF_FETCHER_NAV_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
-#[cfg(any(windows, test))]
+static CF_WEBVIEW_HOSTS: std::sync::LazyLock<
+    std::sync::Mutex<HashMap<String, std::time::Instant>>,
+> = std::sync::LazyLock::new(|| std::sync::Mutex::new(HashMap::new()));
+
+static CF_HTML_CACHE: std::sync::LazyLock<
+    std::sync::Mutex<HashMap<String, (std::time::Instant, String)>>,
+> = std::sync::LazyLock::new(|| std::sync::Mutex::new(HashMap::new()));
+
 fn normalize_host(host: &str) -> String {
     let lower = host.trim().to_ascii_lowercase();
     lower.strip_prefix("www.").unwrap_or(&lower).to_string()
 }
 
-#[cfg(any(windows, test))]
 fn normalize_path(path: &str) -> String {
     let trimmed = path.trim_end_matches('/');
     if trimmed.is_empty() {
         "/".to_string()
     } else {
         trimmed.to_string()
+    }
+}
+
+fn normalize_cache_key(url: &Url) -> String {
+    let host = url.host_str().map(normalize_host).unwrap_or_default();
+    let path = normalize_path(url.path());
+    match url.query() {
+        Some(q) if !q.is_empty() => format!("{}://{}{}?{}", url.scheme(), host, path, q),
+        _ => format!("{}://{}{}", url.scheme(), host, path),
+    }
+}
+
+pub fn mark_cf_webview_host(url: &str) {
+    let Ok(parsed) = Url::parse(url) else { return };
+    let Some(host) = parsed.host_str() else { return };
+    if let Ok(mut map) = CF_WEBVIEW_HOSTS.lock() {
+        map.insert(normalize_host(host), std::time::Instant::now());
+    }
+}
+
+pub fn is_cf_webview_host(url: &str) -> bool {
+    let Ok(parsed) = Url::parse(url) else { return false };
+    let Some(host) = parsed.host_str() else { return false };
+    let key = normalize_host(host);
+    if let Ok(mut map) = CF_WEBVIEW_HOSTS.lock() {
+        if let Some(ts) = map.get(&key) {
+            if ts.elapsed() < CF_WEBVIEW_HOST_TTL {
+                return true;
+            }
+            map.remove(&key);
+        }
+    }
+    false
+}
+
+fn get_cf_html_cache(key: &str) -> Option<String> {
+    let mut map = CF_HTML_CACHE.lock().ok()?;
+    if let Some((ts, html)) = map.get(key) {
+        if ts.elapsed() < CF_HTML_CACHE_TTL {
+            return Some(html.clone());
+        }
+        map.remove(key);
+    }
+    None
+}
+
+fn put_cf_html_cache(key: String, html: String) {
+    if let Ok(mut map) = CF_HTML_CACHE.lock() {
+        map.retain(|_, (ts, _)| ts.elapsed() < CF_HTML_CACHE_TTL);
+        if map.len() > 32 {
+            map.clear();
+        }
+        map.insert(key, (std::time::Instant::now(), html));
+    }
+}
+
+pub fn clear_cf_smart_caches() {
+    if let Ok(mut map) = CF_WEBVIEW_HOSTS.lock() {
+        map.clear();
+    }
+    if let Ok(mut map) = CF_HTML_CACHE.lock() {
+        map.clear();
     }
 }
 
@@ -233,12 +304,77 @@ fn current_url_matches_target(current_href: &str, target: &Url) -> bool {
 #[cfg(windows)]
 pub async fn fetch_html_via_webview(app: AppHandle, url: String) -> Option<String> {
     let validated = validate_public_url(&url).ok()?;
+    let cache_key = normalize_cache_key(&validated);
+
+    // 1. Fast cache hit (avoids locking or touching WebView2 at all).
+    if let Some(cached) = get_cf_html_cache(&cache_key) {
+        return Some(cached);
+    }
+
     let _guard = CF_FETCHER_LOCK.lock().await;
+
+    // 2. Re-check cache after acquiring lock — deduplicates concurrent calls
+    //    (e.g. fetchMangaDetails + fetchChapters hitting the same URL together).
+    if let Some(cached) = get_cf_html_cache(&cache_key) {
+        return Some(cached);
+    }
+
     let nav_token = CF_FETCHER_NAV_SEQ
         .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
         .to_string();
 
+    // 3. Fast same-origin fetch() inside the already-warm WebView2 window (~150-300ms,
+    //    skips downloading CSS, JS, fonts, ads, and images). Falls back to navigate() on error/CF.
     let window = if let Some(existing) = app.get_webview_window(CF_FETCHER_LABEL) {
+        if let Some(href) = eval_webview2_string(&existing, "window.location.href").await {
+            if current_host_matches_target(&href, &validated) {
+                let url_json = serde_json::to_string(&validated.to_string()).ok()?;
+                let slot = format!("__autakimi_get_{nav_token}");
+                let start_script = format!(
+                    r#"(function() {{
+                        window['{slot}'] = null;
+                        fetch({url_json}, {{ method: 'GET', credentials: 'include' }})
+                          .then(function(r) {{
+                            return r.text().then(function(t) {{
+                              window['{slot}'] = JSON.stringify({{ ok: true, status: r.status, body: t }});
+                            }});
+                          }})
+                          .catch(function(e) {{
+                            window['{slot}'] = JSON.stringify({{ ok: false, error: String(e) }});
+                          }});
+                        return 'started';
+                    }})()"#
+                );
+                let _ = eval_webview2_string(&existing, &start_script).await;
+                let poll_script = format!("window['{slot}']");
+                for _ in 0..25 {
+                    tokio::time::sleep(Duration::from_millis(120)).await;
+                    if let Some(raw) = eval_webview2_string(&existing, &poll_script).await {
+                        if let Ok(parsed) = serde_json::from_str::<Value>(&raw) {
+                            let _ = eval_webview2_string(
+                                &existing,
+                                &format!("delete window['{slot}'];"),
+                            )
+                            .await;
+                            let ok = parsed.get("ok").and_then(Value::as_bool).unwrap_or(false);
+                            let status = parsed.get("status").and_then(Value::as_u64).unwrap_or(0);
+                            let body = parsed.get("body").and_then(Value::as_str).unwrap_or("");
+                            let is_cf = body.contains("Just a moment")
+                                || body.contains("challenges.cloudflare.com")
+                                || body.contains("_cf_chl_opt");
+                            if ok && (200..300).contains(&status) && !is_cf && body.len() > 200 {
+                                let html = body.to_string();
+                                mark_cf_webview_host(&url);
+                                put_cf_html_cache(cache_key, html.clone());
+                                return Some(html);
+                            }
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
         // Stamp the previous document before navigating so tick 1 cannot return stale HTML,
         // even when re-fetching the exact same URL.
         let mark_script = format!("window.__autakimi_nav_token = '{nav_token}';");
@@ -296,7 +432,10 @@ pub async fn fetch_html_via_webview(app: AppHandle, url: String) -> Option<Strin
                 let is_cf = parsed.get("isCf").and_then(Value::as_bool).unwrap_or(true);
                 let html = parsed.get("html").and_then(Value::as_str).unwrap_or("");
                 if ready && !is_cf && html.len() > 200 {
-                    return Some(html.to_string());
+                    let result = html.to_string();
+                    mark_cf_webview_host(&url);
+                    put_cf_html_cache(cache_key, result.clone());
+                    return Some(result);
                 }
                 if ready && is_cf {
                     consecutive_cf_ready_ticks = consecutive_cf_ready_ticks.saturating_add(1);
@@ -636,6 +775,7 @@ pub fn cf_clear_cookies(app: AppHandle, state: State<'_, AppState>) -> Result<Va
     }
     state.proxy_state.set_cf_cookies(HashMap::new());
     state.proxy_state.set_cf_user_agent(None);
+    clear_cf_smart_caches();
 
     let cookies_path = cf_cookies_path(&state.core.data_dir);
     if cookies_path.exists() {
