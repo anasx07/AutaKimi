@@ -189,7 +189,16 @@ fn normalize_host(host: &str) -> String {
     lower.strip_prefix("www.").unwrap_or(&lower).to_string()
 }
 
-fn current_url_matches_target(current_href: &str, target: &Url) -> bool {
+fn normalize_path(path: &str) -> String {
+    let trimmed = path.trim_end_matches('/');
+    if trimmed.is_empty() {
+        "/".to_string()
+    } else {
+        trimmed.to_string()
+    }
+}
+
+fn current_host_matches_target(current_href: &str, target: &Url) -> bool {
     let Ok(current) = Url::parse(current_href) else {
         return false;
     };
@@ -200,6 +209,16 @@ fn current_url_matches_target(current_href: &str, target: &Url) -> bool {
         return false;
     };
     normalize_host(cur_host) == normalize_host(target_host)
+}
+
+fn current_url_matches_target(current_href: &str, target: &Url) -> bool {
+    if !current_host_matches_target(current_href, target) {
+        return false;
+    }
+    let Ok(current) = Url::parse(current_href) else {
+        return false;
+    };
+    normalize_path(current.path()) == normalize_path(target.path())
 }
 
 /// Mihon-style WebView2 HTML fetch fallback.
@@ -347,7 +366,7 @@ pub async fn fetch_post_via_webview(
     .await
     .unwrap_or_default();
 
-    if !current_url_matches_target(&href_now, &origin_url) {
+    if !current_host_matches_target(&href_now, &origin_url) {
         let nav_token = CF_FETCHER_NAV_SEQ
             .fetch_add(1, std::sync::atomic::Ordering::Relaxed)
             .to_string();
@@ -380,7 +399,7 @@ pub async fn fetch_post_via_webview(
                         continue;
                     }
                     let href = parsed.get("href").and_then(Value::as_str).unwrap_or("");
-                    if !current_url_matches_target(href, &origin_url) {
+                    if !current_host_matches_target(href, &origin_url) {
                         cf_ticks = 0;
                         continue;
                     }
@@ -641,7 +660,16 @@ mod tests {
             &target
         ));
         assert!(current_url_matches_target(
-            "https://www.example.com/manga/demo/",
+            "https://www.example.com/manga/demo",
+            &target
+        ));
+        // Same host but different manga path must NOT match (prevents cross-manga leakage)
+        assert!(!current_url_matches_target(
+            "https://example.com/manga/other-manga/",
+            &target
+        ));
+        assert!(current_host_matches_target(
+            "https://example.com/manga/other-manga/",
             &target
         ));
         assert!(!current_url_matches_target("about:blank", &target));
