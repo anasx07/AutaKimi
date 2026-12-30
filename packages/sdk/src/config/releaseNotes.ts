@@ -54,6 +54,53 @@ export interface ResolveWhatsNewOptions {
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    version: '3.0.0-beta.7',
+    date: '2026-12-30',
+    summary:
+      'Smart Cloudflare WebView2 caching & fast fetch, reader priority waterfall loading, Mihon-style Mark Read/Unread controls, Chapter 0 & decimal support, reliable window size persistence, and in-app disclaimers.',
+    bannerUrl: 'https://anasx07.github.io/AutaKimi/images/winter-v3-banner.jpg',
+    shared: [],
+    desktop: [
+      {
+        kind: 'feature',
+        title: 'Smart CF Host Memory, Dedupe Cache & Fast WebView2 Fetch',
+        description:
+          'Remembers Cloudflare WebView2 hosts for 30 minutes to skip repeated reqwest 403s, deduplicates parallel calls with a 15s HTML cache, and uses same-origin fetch() inside warm WebView2 before falling back to full navigation.'
+      },
+      {
+        kind: 'feature',
+        title: 'Reader Priority Waterfall Loading & Loading Shimmer',
+        description:
+          'Prioritizes Pages 1–2 (and active/next pages on jump) with a 2-slot waterfall gate, tighter preloader concurrency (2), shared session proxy-host memory, and subtle shimmer/queued indicators.'
+      },
+      {
+        kind: 'feature',
+        title: 'Mihon-Style Mark Read / Unread Controls',
+        description:
+          'Added per-chapter Eye/EyeOff read/unread toggle buttons on every row and a dedicated Mark Unread / Mark Unwatched header button whenever any chapter is read or has partial page progress.'
+      },
+      {
+        kind: 'fix',
+        title: 'Chapter 0 & Decimal Chapter Support',
+        description:
+          'Fixed falsy-zero bugs so Chapter 0 and decimal chapters (e.g. 0.5, 4.5, 12.1) display, sort, and resume accurately across ChapterEpisodeList, ContinueBanner, and SDK parsers.'
+      },
+      {
+        kind: 'fix',
+        title: 'Reliable Main Window Size & Position Persistence',
+        description:
+          'Restricted window-state persistence to the main window (ignoring CF popups), ignored minimized/fullscreen states, deduplicated writes, and saved on resize/move/close.'
+      },
+      {
+        kind: 'improvement',
+        title: 'Empty-Shell Disclaimers & GPLv3 License Alignment',
+        description:
+          'Added clear neutrality disclaimers to About and Repositories pages and aligned the About page license badge and text with GPLv3.'
+      }
+    ],
+    mobile: []
+  },
+  {
     version: '3.0.0-beta.6',
     date: '2026-12-30',
     summary:

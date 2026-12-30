@@ -108,7 +108,7 @@ const jsonLd = {
         "https://anasx07.github.io/AutaKimi/assets/screenshots/anime-details-episode-list.png",
         "https://anasx07.github.io/AutaKimi/assets/screenshots/themes-showcase.png",
       ],
-      softwareVersion: "3.0.0-beta.6",
+      softwareVersion: "3.0.0-beta.7",
       author: {
         "@type": "Person",
         name: "anasx07",
