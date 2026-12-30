@@ -382,7 +382,8 @@ pub async fn cf_fetch_html(
     resp.text().await.map_err(|e| e.to_string())
 }
 
-/// Clears cached CF cookies from memory, disk, and the `cf-bypass` WebView if open.
+/// Clears cached CF cookies, captured User-Agent, proxy CF state, and both the
+/// `cf-bypass` and hidden `cf-fetcher` WebViews if open.
 #[tauri::command]
 pub fn cf_clear_cookies(app: AppHandle, state: State<'_, AppState>) -> Result<Value, String> {
     {
@@ -392,12 +393,30 @@ pub fn cf_clear_cookies(app: AppHandle, state: State<'_, AppState>) -> Result<Va
             .unwrap_or_else(|p| p.into_inner());
         guard.clear();
     }
-    let path = cf_cookies_path(&state.core.data_dir);
-    if path.exists() {
-        let _ = std::fs::remove_file(path);
+    {
+        let mut ua_guard = state
+            .cf_user_agent
+            .write()
+            .unwrap_or_else(|p| p.into_inner());
+        *ua_guard = None;
+    }
+    state.proxy_state.set_cf_cookies(HashMap::new());
+    state.proxy_state.set_cf_user_agent(None);
+
+    let cookies_path = cf_cookies_path(&state.core.data_dir);
+    if cookies_path.exists() {
+        let _ = std::fs::remove_file(cookies_path);
+    }
+    let ua_path = cf_ua_path(&state.core.data_dir);
+    if ua_path.exists() {
+        let _ = std::fs::remove_file(ua_path);
     }
     if let Some(win) = app.get_webview_window(CF_WINDOW_LABEL) {
         let _ = win.clear_all_browsing_data();
+    }
+    if let Some(fetcher) = app.get_webview_window(CF_FETCHER_LABEL) {
+        let _ = fetcher.clear_all_browsing_data();
+        let _ = fetcher.close();
     }
     Ok(json!({ "success": true }))
 }
