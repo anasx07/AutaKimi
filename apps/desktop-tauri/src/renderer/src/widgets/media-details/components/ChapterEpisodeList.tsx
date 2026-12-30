@@ -22,7 +22,7 @@ import {
   NinjaCatMascot
 } from '@renderer/shared/ui'
 import { DataService } from '@renderer/shared/api'
-import { sortSequencesByNumber } from '@common/utils/chapterSort'
+import { formatSequenceNumber, sortSequencesByNumber } from '@common/utils/chapterSort'
 import { cn } from '@renderer/shared/lib/utils'
 import { Chapter, MediaSeason } from '@renderer/shared/api/sources/types'
 
@@ -153,10 +153,7 @@ export const ChapterEpisodeList = ({
     const hasProgress = (pageProgress[item.id] || 0) > 1
     const isRead = isFinished || hasProgress
     const downloadStatus = downloadStatuses[item.id] || 'none'
-    const displayChapterNum =
-      item.number !== undefined && item.number !== null && Number(item.number) > 0
-        ? item.number
-        : (String(item.title || '').match(/[\d.]+/) || [item.number ?? 0])[0]
+    const displayChapterNum = formatSequenceNumber(item.number, item.title)
 
     const cleanTitle = (item.title || '').trim().toLowerCase()
     const cleanPrefix = prefix.toLowerCase()

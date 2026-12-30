@@ -258,12 +258,19 @@ export class MadaraSource implements ISourceAdapter {
       const a = $(el)
       const url = a.attr('href') || ''
       const title = a.text().trim()
-      const numStr = title.match(/\d+[\.\d]*/)?.[0] || '0'
+      const numMatch = title.match(/\d+(?:\.\d+)?/)
+      const parsedNum = numMatch ? parseFloat(numMatch[0]) : NaN
       const container = a.closest('.wp-manga-chapter, li, .chapter-item')
       let dateStr = container.find('.chapter-release-date, .post-on').text().trim()
       if (!dateStr || dateStr.length < 3) dateStr = container.find('.post-on a').attr('title') || container.find('.chapter-release-date a').attr('title') || ''
       if (url) {
-        chapters.push({ id: url, title, url, number: parseFloat(numStr) || rows.length - i, date: dateStr || undefined })
+        chapters.push({
+          id: url,
+          title,
+          url,
+          number: Number.isFinite(parsedNum) ? parsedNum : rows.length - i,
+          date: dateStr || undefined
+        })
       }
     })
     return chapters

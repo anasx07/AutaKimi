@@ -141,11 +141,13 @@ export class ZeistMangaSource implements ISourceAdapter {
     return data.feed.entry.map((entry: any) => {
       const urlLink = entry.link?.find((l: any) => l.rel === 'alternate')?.href || ''
       const title = entry.title?.$t || ''
+      const numMatch = title.match(/\d+(?:\.\d+)?/)
+      const parsedNum = numMatch ? parseFloat(numMatch[0]) : NaN
       return {
         id: urlLink,
         title: title.trim(),
         url: urlLink,
-        number: parseFloat(title.replace(/[^\d.]/g, '')) || 1,
+        number: Number.isFinite(parsedNum) ? parsedNum : 0,
         date: entry.published?.$t
       }
     })
