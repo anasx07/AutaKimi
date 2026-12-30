@@ -181,14 +181,18 @@ pub async fn cf_bypass(
 }
 
 const CF_FETCHER_LABEL: &str = "cf-fetcher";
+#[cfg(windows)]
 static CF_FETCHER_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+#[cfg(windows)]
 static CF_FETCHER_NAV_SEQ: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
 
+#[cfg(any(windows, test))]
 fn normalize_host(host: &str) -> String {
     let lower = host.trim().to_ascii_lowercase();
     lower.strip_prefix("www.").unwrap_or(&lower).to_string()
 }
 
+#[cfg(any(windows, test))]
 fn normalize_path(path: &str) -> String {
     let trimmed = path.trim_end_matches('/');
     if trimmed.is_empty() {
@@ -198,6 +202,7 @@ fn normalize_path(path: &str) -> String {
     }
 }
 
+#[cfg(any(windows, test))]
 fn current_host_matches_target(current_href: &str, target: &Url) -> bool {
     let Ok(current) = Url::parse(current_href) else {
         return false;
@@ -211,6 +216,7 @@ fn current_host_matches_target(current_href: &str, target: &Url) -> bool {
     normalize_host(cur_host) == normalize_host(target_host)
 }
 
+#[cfg(any(windows, test))]
 fn current_url_matches_target(current_href: &str, target: &Url) -> bool {
     if !current_host_matches_target(current_href, target) {
         return false;
@@ -308,6 +314,7 @@ pub async fn fetch_html_via_webview(app: AppHandle, url: String) -> Option<Strin
     None
 }
 
+#[cfg(any(windows, test))]
 fn filter_safe_fetch_headers(headers: &HashMap<String, String>) -> HashMap<String, String> {
     const FORBIDDEN: &[&str] = &[
         "cookie",
