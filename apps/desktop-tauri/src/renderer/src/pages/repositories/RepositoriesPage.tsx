@@ -541,6 +541,12 @@ export default function RepositoriesPage({
               )}
             </div>
 
+            <p className="text-[11px] text-muted-foreground leading-relaxed px-1">
+              AutaKimi is a standalone viewer and does not host, verify, or endorse third-party
+              repositories, extensions, or plugins. Only add sources you trust — third-party
+              content is used at your own responsibility.
+            </p>
+
             {/* Error Message */}
             {repoError && (
               <div className="p-4 bg-destructive/10 border border-destructive/20 rounded-xl flex items-center gap-3 text-destructive text-sm animate-in shake duration-500">
