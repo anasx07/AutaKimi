@@ -28,6 +28,8 @@ pub struct RuntimeOptions {
     pub user_agent: Option<String>,
     /// Optional cancellation flag checked by the QuickJS interrupt handler and fetch loop.
     pub cancel_flag: Option<Arc<AtomicBool>>,
+    /// Optional collector populated with URLs that returned a Cloudflare challenge response.
+    pub cf_challenges: Option<Arc<std::sync::Mutex<Vec<String>>>>,
 }
 
 impl Default for RuntimeOptions {
@@ -39,8 +41,29 @@ impl Default for RuntimeOptions {
             cookies: HashMap::new(),
             user_agent: None,
             cancel_flag: None,
+            cf_challenges: None,
         }
     }
+}
+
+/// Detects whether an HTTP response is a Cloudflare challenge page (403/503).
+pub fn is_cloudflare_challenge(
+    status: u16,
+    headers: &HashMap<String, String>,
+    body: &str,
+) -> bool {
+    if status != 403 && status != 503 {
+        return false;
+    }
+    if headers
+        .get("cf-mitigated")
+        .is_some_and(|v| v.to_ascii_lowercase().contains("challenge"))
+    {
+        return true;
+    }
+    body.contains("Just a moment...")
+        || body.contains("challenges.cloudflare.com")
+        || body.contains("_cf_chl_opt")
 }
 
 /// Looks up a Cookie header for `host`, matching exact domain or any parent suffix
@@ -733,6 +756,7 @@ pub async fn execute_extension_js(
 
         let deadline = Instant::now() + options.timeout;
         let cancel_flag = options.cancel_flag.clone();
+    let cf_challenges = options.cf_challenges.clone();
         let cancel_for_interrupt = cancel_flag.clone();
         runtime.set_interrupt_handler(Some(Box::new(move || {
             Instant::now() >= deadline
@@ -863,6 +887,7 @@ pub async fn execute_extension_js(
 
                             let client_task = client_clone.clone();
                             let tx_task = tx_clone.clone();
+                            let cf_challenges_task = cf_challenges.clone();
                             handle_clone.spawn(async move {
                                 let mut req = client_task
                                     .request(req_method, parsed.clone())
@@ -887,6 +912,15 @@ pub async fn execute_extension_js(
                                             }
                                         }
                                         let text = resp.text().await.unwrap_or_default();
+                                        if is_cloudflare_challenge(status, &resp_headers, &text) {
+                                            if let Some(ref collector) = cf_challenges_task {
+                                                if let Ok(mut guard) = collector.lock() {
+                                                    if !guard.iter().any(|u| u == &final_url) {
+                                                        guard.push(final_url.clone());
+                                                    }
+                                                }
+                                            }
+                                        }
                                         json!({
                                             "status": status,
                                             "url": final_url,
@@ -1107,6 +1141,19 @@ mod tests {
         )
         .await;
         assert!(loop_res.is_err());
+    }
+
+    #[test]
+    fn detects_cloudflare_challenge_responses() {
+        let mut headers = HashMap::new();
+        assert!(!is_cloudflare_challenge(200, &headers, "Just a moment..."));
+        assert!(!is_cloudflare_challenge(404, &headers, "Just a moment..."));
+        assert!(is_cloudflare_challenge(403, &headers, "<title>Just a moment...</title>"));
+        assert!(is_cloudflare_challenge(503, &headers, "challenges.cloudflare.com"));
+        assert!(!is_cloudflare_challenge(403, &headers, "Forbidden"));
+
+        headers.insert("cf-mitigated".into(), "challenge".into());
+        assert!(is_cloudflare_challenge(403, &headers, "empty"));
     }
 
     #[tokio::test]
