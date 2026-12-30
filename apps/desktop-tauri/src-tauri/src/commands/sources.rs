@@ -7,7 +7,7 @@ use autakimi_core::{
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tauri::State;
+use tauri::{Emitter, State};
 use url::Url;
 
 use crate::AppState;
@@ -656,8 +656,27 @@ pub async fn extension_install(
     Ok(json!({ "success": true, "extension": to_save }))
 }
 
+static CF_PROMPT_COOLDOWN: std::sync::OnceLock<
+    std::sync::Mutex<std::collections::HashMap<String, Instant>>,
+> = std::sync::OnceLock::new();
+const CF_PROMPT_COOLDOWN_SECS: u64 = 60;
+
+fn should_emit_cf_prompt(host: &str) -> bool {
+    let map = CF_PROMPT_COOLDOWN.get_or_init(|| std::sync::Mutex::new(Default::default()));
+    let mut guard = map.lock().unwrap_or_else(|p| p.into_inner());
+    let key = host.to_ascii_lowercase();
+    if let Some(last) = guard.get(&key) {
+        if last.elapsed() < Duration::from_secs(CF_PROMPT_COOLDOWN_SECS) {
+            return false;
+        }
+    }
+    guard.insert(key, Instant::now());
+    true
+}
+
 #[tauri::command]
 pub async fn extension_execute(
+    app: tauri::AppHandle,
     state: State<'_, AppState>,
     args: ExecuteExtensionArgs,
 ) -> Result<Value, String> {
@@ -697,15 +716,35 @@ pub async fn extension_execute(
         guard.push(cancel_flag.clone());
     }
 
+    let cf_challenges = Arc::new(std::sync::Mutex::new(Vec::new()));
     let options = RuntimeOptions {
         cookies,
         cancel_flag: Some(cancel_flag.clone()),
+        cf_challenges: Some(cf_challenges.clone()),
         ..RuntimeOptions::default()
     };
 
     let result = execute_extension_js(code, args.context_args.unwrap_or_else(|| json!({})), options)
         .await
         .map_err(|e| e.to_string());
+
+    // Emit throttled manual CF challenge prompt if sandbox-fetch hit a 403/503 challenge
+    let detected: Vec<String> = cf_challenges
+        .lock()
+        .map(|g| g.clone())
+        .unwrap_or_default();
+    if let Some(first_url) = detected.first() {
+        if let Ok(parsed) = Url::parse(first_url) {
+            if let Some(host) = parsed.host_str() {
+                if should_emit_cf_prompt(host) {
+                    let _ = app.emit(
+                        "cf-challenge",
+                        json!({ "url": first_url, "host": host }),
+                    );
+                }
+            }
+        }
+    }
 
     {
         let mut guard = state

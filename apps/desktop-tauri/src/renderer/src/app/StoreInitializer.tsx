@@ -26,6 +26,14 @@ export const StoreInitializer: React.FC<StoreInitializerProps> = ({ children }) 
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
+    const onCfBypassed = () => {
+      void queryClient.invalidateQueries({ queryKey: ['media'] })
+    }
+    window.addEventListener('autakimi:cf-bypassed', onCfBypassed)
+    return () => window.removeEventListener('autakimi:cf-bypassed', onCfBypassed)
+  }, [queryClient])
+
+  useEffect(() => {
     const init = async () => {
       try {
         const bootStart = performance.now()

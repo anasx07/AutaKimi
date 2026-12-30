@@ -557,6 +557,7 @@ pub async fn plugins_execute(
             .clone(),
         user_agent: None,
         cancel_flag: Some(cancel_flag),
+        cf_challenges: None,
     };
 
     let result = execute_extension_js(wrapped, Value::Object(params), options)

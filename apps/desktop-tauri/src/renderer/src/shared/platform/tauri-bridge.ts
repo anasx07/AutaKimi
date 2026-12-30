@@ -344,5 +344,25 @@ export function initTauriBridgeIfNeeded(): boolean {
   } as unknown as ElectronApi
 
   setPlatformApi(api)
+
+  // Auto-open the visible manual Cloudflare verification WebView when the
+  // sandbox detects a 403/503 challenge, guarded per host against duplicate pops.
+  const activeCfHosts = new Set<string>()
+  subscribeTauriEvent<{ url?: string; host?: string }>('cf-challenge', (payload) => {
+    const url = payload?.url
+    const host = (payload?.host || '').toLowerCase()
+    if (!url || !host || activeCfHosts.has(host)) return
+    activeCfHosts.add(host)
+    void tauriCall('cf_bypass', { url, silent: false })
+      .then((res) => {
+        if (res.ok) {
+          window.dispatchEvent(new CustomEvent('autakimi:cf-bypassed', { detail: { host, url } }))
+        }
+      })
+      .finally(() => {
+        activeCfHosts.delete(host)
+      })
+  })
+
   return true
 }
