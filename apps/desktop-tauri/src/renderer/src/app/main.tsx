@@ -10,6 +10,20 @@ import { initTauriBridgeIfNeeded } from '../shared/platform/tauri-bridge'
 
 initTauriBridgeIfNeeded()
 
+// Disable native right-click context menu globally (preserve editable fields)
+document.addEventListener('contextmenu', (event) => {
+  const target = event.target as HTMLElement | null
+  if (
+    target &&
+    (target.tagName === 'INPUT' ||
+      target.tagName === 'TEXTAREA' ||
+      target.isContentEditable)
+  ) {
+    return
+  }
+  event.preventDefault()
+})
+
 const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
