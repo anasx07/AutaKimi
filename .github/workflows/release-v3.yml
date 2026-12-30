@@ -67,6 +67,9 @@ jobs:
 
       - name: Build Tauri bundle (Vite frontend runs via beforeBuildCommand)
         working-directory: apps/desktop-tauri
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         run: npm run build -- --bundles ${{ matrix.bundles }}
 
       - name: Rename artifacts (AutaKimi-Desktop-<OS>-<Arch>.<ext>)
