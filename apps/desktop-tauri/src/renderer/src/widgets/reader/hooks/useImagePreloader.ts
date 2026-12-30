@@ -7,19 +7,29 @@ interface PreloadItem {
   index: number
 }
 
-const CONCURRENCY_LIMIT = 4
+const CONCURRENCY_LIMIT = 2
+
+/** Hosts observed to require the local Tauri image proxy (e.g. Cloudflare/hotlink). */
+export const proxyRequiredHosts = new Set<string>()
+
+export function getUrlHost(url: string): string | null {
+  try {
+    return new URL(url).hostname.toLowerCase()
+  } catch {
+    return null
+  }
+}
 
 /**
  * Intelligent Progressive Image Preloader for Manga/Webtoon Reader.
  *
  * Prioritizes images relative to the user's current reading position:
- * 1. Immediate forward window: [currentPage, currentPage + 3] (Priority 1)
- * 2. Lookahead forward window: [currentPage + 4, currentPage + 7] (Priority 2)
- * 3. Rest of the chapter forward: [currentPage + 8, ...lastPage] (Priority 3)
- * 4. Backward window: [currentPage - 1, ...1] (Priority 4)
+ * 1. Immediate forward window: [currentPage, currentPage + 1] (Priority 1, high fetchPriority)
+ * 2. Lookahead forward window: [currentPage + 2, currentPage + 4] (Priority 2, low fetchPriority)
+ * 3. Backward buffer: [currentPage - 1] (Priority 3, low fetchPriority)
  *
- * Uses managed concurrency (4 simultaneous connections) and dynamically
- * re-prioritizes the pending queue whenever the user scrolls or jumps.
+ * Uses tight concurrency (2 simultaneous connections) so the active and next
+ * pages receive full download bandwidth instead of competing with distant pages.
  */
 export function useImagePreloader(
   pages: string[] = [],
@@ -64,19 +74,19 @@ export function useImagePreloader(
     // 1. Build bounded prioritized sliding window (avoids clogging memory with 100+ images)
     const prioritizedIndices: { index: number; priority: number }[] = []
 
-    // Priority 1: Current page and immediate 3 forward pages
-    for (let i = currIdx; i < Math.min(total, currIdx + 4); i++) {
+    // Priority 1: Current page and immediate next page (full bandwidth priority)
+    for (let i = currIdx; i < Math.min(total, currIdx + 2); i++) {
       prioritizedIndices.push({ index: i, priority: 1 })
     }
 
-    // Priority 2: Next 3 forward lookahead pages
-    for (let i = currIdx + 4; i < Math.min(total, currIdx + 7); i++) {
+    // Priority 2: Bounded lookahead forward pages
+    for (let i = currIdx + 2; i < Math.min(total, currIdx + 5); i++) {
       prioritizedIndices.push({ index: i, priority: 2 })
     }
 
-    // Priority 3: Bounded backward buffer (max 2 pages behind current reading position)
-    for (let i = currIdx - 1; i >= Math.max(0, currIdx - 2); i--) {
-      prioritizedIndices.push({ index: i, priority: 3 })
+    // Priority 3: Minimal backward buffer (1 page behind current reading position)
+    if (currIdx - 1 >= 0) {
+      prioritizedIndices.push({ index: currIdx - 1, priority: 3 })
     }
 
     // Prune loadedUrls cache if it grows too large to free memory
@@ -110,14 +120,21 @@ export function useImagePreloader(
         const next = queueRef.current.shift()
         if (!next || loadedUrlsRef.current.has(next.url)) continue
 
+        // Skip preloading direct URLs on hosts known to require the Tauri proxy
+        // (avoids wasting bandwidth on guaranteed 403/CF challenges).
+        const host = getUrlHost(next.url)
+        if (host && proxyRequiredHosts.has(host)) {
+          continue
+        }
+
         loadedUrlsRef.current.add(next.url)
         activeCountRef.current++
         const img = new Image()
         img.referrerPolicy = 'no-referrer'
 
-        // Use browser fetchPriority if available
+        // Use browser fetchPriority if available — high only for current + next page
         if ('fetchPriority' in img) {
-          ;(img as any).fetchPriority = next.priority <= 2 ? 'high' : 'low'
+          ;(img as any).fetchPriority = next.priority === 1 ? 'high' : 'low'
         }
 
         const handleComplete = (succeeded: boolean) => {

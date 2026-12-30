@@ -6,7 +6,7 @@ import { useChapterPages } from '@renderer/entities/manga/api/useMangaQueries'
 import { Chapter } from '@renderer/shared/api/sources/types'
 import { BypassService } from '@renderer/shared/api/bypass.service'
 import { buildTauriProxyUrl } from '@renderer/shared/platform/tauri-bridge'
-import { useImagePreloader } from '../hooks/useImagePreloader'
+import { useImagePreloader, proxyRequiredHosts, getUrlHost } from '../hooks/useImagePreloader'
 import { getDoublePageSlot, PageDimensions, PageDimensionsMap } from '../lib/doublePageSpread'
 
 interface ChapterSectionProps {
@@ -38,7 +38,8 @@ function ReaderImage({
   style,
   priority = false,
   chapterUrl,
-  onDimensions
+  onDimensions,
+  onSettled
 }: {
   src: string
   alt: string
@@ -47,15 +48,22 @@ function ReaderImage({
   priority?: boolean
   chapterUrl?: string
   onDimensions?: (dimensions: PageDimensions) => void
+  onSettled?: () => void
 }) {
+  const host = getUrlHost(src)
   const [hasError, setHasError] = useState(false)
-  const [useProxy, setUseProxy] = useState(false)
+  const [useProxy, setUseProxy] = useState(() => Boolean(host && proxyRequiredHosts.has(host)))
+  const [isImgLoaded, setIsImgLoaded] = useState(false)
   const [retryKey, setRetryKey] = useState(0)
   const [isBypassingCf, setIsBypassingCf] = useState(false)
+  const onSettledRef = useRef(onSettled)
+  onSettledRef.current = onSettled
 
   useEffect(() => {
+    const h = getUrlHost(src)
     setHasError(false)
-    setUseProxy(false)
+    setUseProxy(Boolean(h && proxyRequiredHosts.has(h)))
+    setIsImgLoaded(false)
     setRetryKey(0)
   }, [src])
 
@@ -149,31 +157,51 @@ function ReaderImage({
   const displaySrc = (useProxy ? getProxySrc(baseSrc) : null) || baseSrc
 
   return (
-    <img
-      key={`${retryKey}-${useProxy ? 'p' : 'd'}`}
-      src={displaySrc}
-      alt={alt}
-      referrerPolicy="no-referrer"
-      onLoad={(e) => {
-        const w = e.currentTarget.naturalWidth
-        const h = e.currentTarget.naturalHeight
-        if (w > 0 && h > 0) {
-          onDimensions?.({ width: w, height: h })
-        }
-      }}
-      onError={() => {
-        if (!useProxy && getProxySrc(src)) {
-          setUseProxy(true)
-          return
-        }
-        setHasError(true)
-      }}
-      className={className}
-      style={style}
-      decoding="async"
-      loading={priority ? 'eager' : 'lazy'}
-      {...({ fetchPriority: priority ? 'high' : 'auto' } as any)}
-    />
+    <div className="relative w-full h-full flex items-center justify-center">
+      {!isImgLoaded && (
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 min-h-[280px] flex flex-col items-center justify-center gap-2 bg-secondary/10 animate-pulse pointer-events-none"
+        >
+          <Loader2 className="h-5 w-5 animate-spin text-primary/60" />
+          <span className="text-[11px] font-mono text-muted-foreground/60">
+            Loading {alt}...
+          </span>
+        </div>
+      )}
+      <img
+        key={`${retryKey}-${useProxy ? 'p' : 'd'}`}
+        src={displaySrc}
+        alt={alt}
+        referrerPolicy="no-referrer"
+        onLoad={(e) => {
+          setIsImgLoaded(true)
+          if (useProxy && host) {
+            proxyRequiredHosts.add(host)
+          }
+          const w = e.currentTarget.naturalWidth
+          const h = e.currentTarget.naturalHeight
+          if (w > 0 && h > 0) {
+            onDimensions?.({ width: w, height: h })
+          }
+          onSettledRef.current?.()
+        }}
+        onError={() => {
+          if (!useProxy && getProxySrc(src)) {
+            setUseProxy(true)
+            return
+          }
+          setIsImgLoaded(true)
+          setHasError(true)
+          onSettledRef.current?.()
+        }}
+        className={cn(className, !isImgLoaded && 'opacity-0')}
+        style={style}
+        decoding="async"
+        loading={priority ? 'eager' : 'lazy'}
+        {...({ fetchPriority: priority ? 'high' : 'low' } as any)}
+      />
+    </div>
   )
 }
 
@@ -185,9 +213,12 @@ interface VirtualizedWebtoonPageProps {
   readingMode: string
   readerTheme: string
   cropBorders?: boolean
+  isHighPriority: boolean
+  canLoad: boolean
   isHalfway: boolean
   halfwayRef: React.RefObject<HTMLDivElement | null>
   onRef: (el: HTMLDivElement | null) => void
+  onSettled: (pageIndex: number) => void
 }
 
 function VirtualizedWebtoonPage({
@@ -198,11 +229,14 @@ function VirtualizedWebtoonPage({
   readingMode,
   readerTheme,
   cropBorders = false,
+  isHighPriority,
+  canLoad,
   isHalfway,
   halfwayRef,
-  onRef
+  onRef,
+  onSettled
 }: VirtualizedWebtoonPageProps) {
-  const [isInViewport, setIsInViewport] = useState(pageIndex < 4)
+  const [isInViewport, setIsInViewport] = useState(pageIndex < 2)
   const [measuredHeight, setMeasuredHeight] = useState<number | null>(null)
   const containerRef = useRef<HTMLDivElement | null>(null)
 
@@ -218,7 +252,7 @@ function VirtualizedWebtoonPage({
         }
       },
       {
-        rootMargin: '2500px 0px 1500px 0px',
+        rootMargin: '600px 0px 1000px 0px',
         threshold: 0
       }
     )
@@ -226,6 +260,8 @@ function VirtualizedWebtoonPage({
     observer.observe(el)
     return () => observer.disconnect()
   }, [])
+
+  const shouldRenderImage = (isInViewport || isHighPriority) && canLoad
 
   return (
     <div
@@ -245,12 +281,13 @@ function VirtualizedWebtoonPage({
         minHeight: measuredHeight ? `${measuredHeight}px` : '400px'
       }}
     >
-      {isInViewport ? (
+      {shouldRenderImage ? (
         <ReaderImage
           src={url}
           alt={`Page ${pageIndex + 1}`}
           chapterUrl={chapterUrl}
-          priority={pageIndex < 4}
+          priority={isHighPriority}
+          onSettled={() => onSettled(pageIndex)}
           className={cn(
             'w-full h-auto block max-w-full select-none pointer-events-none transition-transform duration-200',
             cropBorders && 'scale-[1.06] origin-center'
@@ -258,10 +295,17 @@ function VirtualizedWebtoonPage({
         />
       ) : (
         <div
-          className="w-full flex items-center justify-center bg-secondary/5 text-muted-foreground/30 text-xs font-mono select-none"
+          className="w-full flex flex-col items-center justify-center gap-1.5 bg-secondary/5 text-muted-foreground/40 text-xs font-mono select-none"
           style={{ height: measuredHeight ? `${measuredHeight}px` : '400px' }}
         >
-          Page {pageIndex + 1}
+          {isInViewport ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin text-primary/40" />
+              <span>Queued • Page {pageIndex + 1}</span>
+            </>
+          ) : (
+            <span>Page {pageIndex + 1}</span>
+          )}
         </div>
       )}
 
@@ -302,6 +346,29 @@ export const ChapterSection = memo(
     onPageDimensions
   }: ChapterSectionProps) => {
     const { data: pages = [], isLoading } = useChapterPages(mangaId, pkg, chapter)
+    const [settledIndices, setSettledIndices] = useState<Set<number>>(() => new Set())
+    useEffect(() => {
+      setSettledIndices(new Set())
+    }, [chapter.id])
+
+    const handlePageSettled = useCallback((idx: number) => {
+      setSettledIndices((prev) => {
+        if (prev.has(idx)) return prev
+        const next = new Set(prev)
+        next.add(idx)
+        return next
+      })
+    }, [])
+
+    // Waterfall concurrency gate: Pages 1 & 2 (or active page + next page) load immediately;
+    // subsequent pages unlock 2 at a time as earlier pages finish so initial pages get full bandwidth.
+    const activeIdx = Math.max(0, currentPage - 1)
+    let sequentialFrontier = 0
+    while (sequentialFrontier < pages.length && settledIndices.has(sequentialFrontier)) {
+      sequentialFrontier++
+    }
+    const maxWaterfallIndex = Math.max(sequentialFrontier + 1, activeIdx + 1)
+
     const isDouble = readingMode === 'paged-double-ltr' || readingMode === 'paged-double-rtl'
     const handlePreloaderDimensions = useCallback(
       (pageNumber: number, dimensions: PageDimensions) => {
@@ -574,8 +641,15 @@ export const ChapterSection = memo(
                 readingMode={readingMode}
                 readerTheme={readerTheme}
                 cropBorders={cropBorders}
+                isHighPriority={i <= activeIdx + 1}
+                canLoad={
+                  settledIndices.has(i) ||
+                  i <= maxWaterfallIndex ||
+                  (i >= activeIdx - 1 && i <= activeIdx + 1)
+                }
                 isHalfway={i === Math.floor(pages.length / 2)}
                 halfwayRef={halfwayRef}
+                onSettled={handlePageSettled}
                 onRef={(el) => {
                   pageRefs.current[i] = el
                 }}
