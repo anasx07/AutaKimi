@@ -258,6 +258,16 @@ export default function AboutPage(): React.JSX.Element {
           </Card>
         </div>
 
+        {/* Disclaimer */}
+        <Card className="px-4 py-3 rounded-2xl border-border/40 bg-secondary/20 text-center">
+          <p className="text-[11px] text-muted-foreground leading-relaxed">
+            <span className="font-bold text-foreground/90">Disclaimer:</span> AutaKimi is a
+            standalone, empty-shell viewer. It does not host, provide, or distribute any media
+            content. Third-party repositories, extensions, plugins, and external websites are added
+            and used at your own discretion and responsibility.
+          </p>
+        </Card>
+
         {/* Footer Note */}
         <div className="text-center pt-1 pb-1">
           <p className="text-[10px] font-bold uppercase tracking-[0.3em] text-muted-foreground/40 flex items-center justify-center gap-1.5">
