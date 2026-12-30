@@ -28,6 +28,7 @@ export const StoreInitializer: React.FC<StoreInitializerProps> = ({ children }) 
   useEffect(() => {
     const onCfBypassed = () => {
       void queryClient.invalidateQueries({ queryKey: ['media'] })
+      void queryClient.invalidateQueries({ queryKey: ['manga', 'pages'] })
     }
     window.addEventListener('autakimi:cf-bypassed', onCfBypassed)
     return () => window.removeEventListener('autakimi:cf-bypassed', onCfBypassed)
