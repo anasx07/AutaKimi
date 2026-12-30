@@ -177,6 +177,123 @@ pub async fn cf_bypass(
     Ok(json!({ "success": true, "reused": false }))
 }
 
+const CF_FETCHER_LABEL: &str = "cf-fetcher";
+static CF_FETCHER_LOCK: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
+/// Mihon-style WebView2 HTML fetch fallback.
+/// Only called when `reqwest` receives a Cloudflare 403/503 challenge on a domain
+/// where the user has already completed manual verification in WebView2.
+#[cfg(windows)]
+pub async fn fetch_html_via_webview(app: AppHandle, url: String) -> Option<String> {
+    let validated = validate_public_url(&url).ok()?;
+    let _guard = CF_FETCHER_LOCK.lock().await;
+
+    let window = if let Some(existing) = app.get_webview_window(CF_FETCHER_LABEL) {
+        let _ = existing.navigate(validated.clone());
+        existing
+    } else {
+        WebviewWindowBuilder::new(&app, CF_FETCHER_LABEL, WebviewUrl::External(validated))
+            .title("AutaKimi — Loader")
+            .inner_size(980.0, 680.0)
+            .visible(false)
+            .build()
+            .ok()?
+    };
+
+    // Poll until document finishes loading and is no longer a Cloudflare challenge page.
+    let probe_script = r#"(function() {
+        var title = document.title || '';
+        var html = document.documentElement ? document.documentElement.outerHTML : '';
+        var isCf = title.indexOf('Just a moment') !== -1
+            || html.indexOf('challenges.cloudflare.com') !== -1
+            || html.indexOf('_cf_chl_opt') !== -1;
+        return JSON.stringify({
+            ready: document.readyState === 'complete',
+            isCf: isCf,
+            len: html.length,
+            html: (!isCf && document.readyState === 'complete') ? html : ''
+        });
+    })()"#;
+
+    for _ in 0..24 {
+        tokio::time::sleep(Duration::from_millis(500)).await;
+        if let Some(json_str) = eval_webview2_string(&window, probe_script).await {
+            if let Ok(parsed) = serde_json::from_str::<Value>(&json_str) {
+                let ready = parsed.get("ready").and_then(Value::as_bool).unwrap_or(false);
+                let is_cf = parsed.get("isCf").and_then(Value::as_bool).unwrap_or(true);
+                let html = parsed.get("html").and_then(Value::as_str).unwrap_or("");
+                if ready && !is_cf && html.len() > 200 {
+                    return Some(html.to_string());
+                }
+                if ready && is_cf {
+                    // Still gated by an interactive challenge; let caller open manual window.
+                    return None;
+                }
+            }
+        }
+    }
+
+    None
+}
+
+#[cfg(windows)]
+async fn eval_webview2_string(
+    window: &tauri::WebviewWindow,
+    script: &str,
+) -> Option<String> {
+    let (tx, rx) = tokio::sync::oneshot::channel::<Option<String>>();
+    let tx = std::sync::Arc::new(std::sync::Mutex::new(Some(tx)));
+    let script_owned = script.to_string();
+
+    let scheduled = window.with_webview(move |webview| {
+        use webview2_com::ExecuteScriptCompletedHandler;
+        use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2;
+
+        unsafe {
+            let core: Result<ICoreWebView2, _> = webview.controller().CoreWebView2();
+            let Ok(core) = core else {
+                if let Some(sender) = tx.lock().ok().and_then(|mut g| g.take()) {
+                    let _ = sender.send(None);
+                }
+                return;
+            };
+            let wide: Vec<u16> = script_owned
+                .encode_utf16()
+                .chain(std::iter::once(0))
+                .collect();
+            let tx_cb = tx.clone();
+            let handler = ExecuteScriptCompletedHandler::create(Box::new(move |res, result_str| {
+                let value = if res.is_ok() {
+                    // WebView2 returns the script result JSON-encoded (so a JS string is quoted).
+                    serde_json::from_str::<String>(&result_str).ok()
+                } else {
+                    None
+                };
+                if let Some(sender) = tx_cb.lock().ok().and_then(|mut g| g.take()) {
+                    let _ = sender.send(value);
+                }
+                Ok(())
+            }));
+            let _ = core.ExecuteScript(windows_core::PCWSTR(wide.as_ptr()), &handler);
+        }
+    });
+
+    if scheduled.is_err() {
+        return None;
+    }
+
+    tokio::time::timeout(Duration::from_secs(3), rx)
+        .await
+        .ok()
+        .and_then(|r| r.ok())
+        .flatten()
+}
+
+#[cfg(not(windows))]
+pub async fn fetch_html_via_webview(_app: AppHandle, _url: String) -> Option<String> {
+    None
+}
+
 /// Fetches HTML over HTTP with SSRF validation and automatically replays cached CF cookies.
 #[tauri::command]
 pub async fn cf_fetch_html(

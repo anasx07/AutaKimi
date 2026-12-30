@@ -16,7 +16,11 @@ pub const DEFAULT_MEMORY_LIMIT_BYTES: usize = 64 * 1024 * 1024; // 64 MB
 pub const DEFAULT_STACK_LIMIT_BYTES: usize = 2 * 1024 * 1024; // 2 MB
 pub const DEFAULT_TIMEOUT: Duration = Duration::from_secs(30);
 
-#[derive(Debug, Clone)]
+pub type HtmlFallbackFuture =
+    std::pin::Pin<Box<dyn std::future::Future<Output = Option<String>> + Send>>;
+pub type HtmlFallbackFn = Arc<dyn Fn(String) -> HtmlFallbackFuture + Send + Sync>;
+
+#[derive(Clone)]
 pub struct RuntimeOptions {
     pub memory_limit_bytes: usize,
     pub timeout: Duration,
@@ -30,6 +34,24 @@ pub struct RuntimeOptions {
     pub cancel_flag: Option<Arc<AtomicBool>>,
     /// Optional collector populated with URLs that returned a Cloudflare challenge response.
     pub cf_challenges: Option<Arc<std::sync::Mutex<Vec<String>>>>,
+    /// Optional Mihon-style real WebView HTML fallback invoked ONLY when a GET request
+    /// hits a Cloudflare 403/503 challenge (never used for normal 200 responses).
+    pub cf_html_fallback: Option<HtmlFallbackFn>,
+}
+
+impl std::fmt::Debug for RuntimeOptions {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("RuntimeOptions")
+            .field("memory_limit_bytes", &self.memory_limit_bytes)
+            .field("timeout", &self.timeout)
+            .field("allowed_hosts", &self.allowed_hosts)
+            .field("has_cookies", &!self.cookies.is_empty())
+            .field("has_user_agent", &self.user_agent.is_some())
+            .field("has_cancel_flag", &self.cancel_flag.is_some())
+            .field("has_cf_challenges", &self.cf_challenges.is_some())
+            .field("has_cf_html_fallback", &self.cf_html_fallback.is_some())
+            .finish()
+    }
 }
 
 impl Default for RuntimeOptions {
@@ -42,6 +64,7 @@ impl Default for RuntimeOptions {
             user_agent: None,
             cancel_flag: None,
             cf_challenges: None,
+            cf_html_fallback: None,
         }
     }
 }
@@ -757,6 +780,7 @@ pub async fn execute_extension_js(
         let deadline = Instant::now() + options.timeout;
         let cancel_flag = options.cancel_flag.clone();
     let cf_challenges = options.cf_challenges.clone();
+    let cf_html_fallback = options.cf_html_fallback.clone();
         let cancel_for_interrupt = cancel_flag.clone();
         runtime.set_interrupt_handler(Some(Box::new(move || {
             Instant::now() >= deadline
@@ -888,6 +912,8 @@ pub async fn execute_extension_js(
                             let client_task = client_clone.clone();
                             let tx_task = tx_clone.clone();
                             let cf_challenges_task = cf_challenges.clone();
+                            let cf_fallback_task = cf_html_fallback.clone();
+                            let is_get = req_method == reqwest::Method::GET;
                             handle_clone.spawn(async move {
                                 let mut req = client_task
                                     .request(req_method, parsed.clone())
@@ -913,6 +939,31 @@ pub async fn execute_extension_js(
                                         }
                                         let text = resp.text().await.unwrap_or_default();
                                         if is_cloudflare_challenge(status, &resp_headers, &text) {
+                                            // Mihon-style fallback: ONLY for GET requests that hit a real CF challenge
+                                            if is_get {
+                                                if let Some(ref fallback) = cf_fallback_task {
+                                                    if let Some(webview_html) =
+                                                        fallback(final_url.clone()).await
+                                                    {
+                                                        #[cfg(debug_assertions)]
+                                                        eprintln!(
+                                                            "[sandbox-fetch] WebView2 fallback OK ({} bytes) {final_url}",
+                                                            webview_html.len()
+                                                        );
+                                                        let _ = tx_task.send((
+                                                            id,
+                                                            json!({
+                                                                "status": 200,
+                                                                "url": final_url,
+                                                                "headers": { "content-type": "text/html; charset=utf-8" },
+                                                                "body": webview_html
+                                                            })
+                                                            .to_string(),
+                                                        ));
+                                                        return;
+                                                    }
+                                                }
+                                            }
                                             if let Some(ref collector) = cf_challenges_task {
                                                 if let Ok(mut guard) = collector.lock() {
                                                     if !guard.iter().any(|u| u == &final_url) {

@@ -722,11 +722,27 @@ pub async fn extension_execute(
         .unwrap_or_else(|p| p.into_inner())
         .clone();
     let cf_challenges = Arc::new(std::sync::Mutex::new(Vec::new()));
+    let app_for_fallback = app.clone();
+    let cookies_for_fallback = cookies.clone();
+    let cf_html_fallback: Option<autakimi_core::runtime::HtmlFallbackFn> = Some(Arc::new(
+        move |target_url: String| {
+            let app_inner = app_for_fallback.clone();
+            let cookies_inner = cookies_for_fallback.clone();
+            Box::pin(async move {
+                // Only engage WebView2 fallback for domains where the user already has a saved CF cookie
+                // (never affects extensions that work without Cloudflare).
+                let host = Url::parse(&target_url).ok()?.host_str()?.to_string();
+                autakimi_core::lookup_cookie_for_host(&cookies_inner, &host)?;
+                crate::commands::cf_bypass::fetch_html_via_webview(app_inner, target_url).await
+            })
+        },
+    ));
     let options = RuntimeOptions {
         cookies,
         user_agent,
         cancel_flag: Some(cancel_flag.clone()),
         cf_challenges: Some(cf_challenges.clone()),
+        cf_html_fallback,
         ..RuntimeOptions::default()
     };
 
