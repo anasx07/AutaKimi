@@ -35,6 +35,21 @@ export function extractSequenceNumber(numberVal: unknown, titleVal?: unknown): n
 }
 
 /**
+ * Formats a chapter/episode number for display, properly supporting 0 (Prologue)
+ * and decimal chapters (e.g. 0.5, 4.5, 12.1) without floating-point noise.
+ */
+export function formatSequenceNumber(numberVal: unknown, titleVal?: unknown): string {
+  const hasExplicit =
+    numberVal !== undefined && numberVal !== null && String(numberVal).trim() !== ''
+  const parsedExplicit = hasExplicit ? Number(numberVal) : NaN
+  const num =
+    Number.isFinite(parsedExplicit) && parsedExplicit >= 0
+      ? parsedExplicit
+      : extractSequenceNumber(undefined, titleVal)
+  return String(Number(num.toFixed(2)))
+}
+
+/**
  * Returns a new array of chapters/episodes sorted numerically in ascending ('asc', 1 -> N)
  * or descending ('desc', N -> 1) order without mutating the input.
  */

@@ -2,6 +2,7 @@ import { Play } from 'lucide-react'
 import { Button } from '@renderer/shared/ui'
 import { cn } from '@renderer/shared/lib/utils'
 import { Chapter } from '@renderer/shared/api/sources/types'
+import { formatSequenceNumber } from '@common/utils/chapterSort'
 
 interface ContinueBannerProps {
   nextToRead: Chapter | null
@@ -34,10 +35,7 @@ export const ContinueBanner = ({
     return isAnime ? 'Start Watching' : 'Start Reading'
   })()
 
-  const displayNum =
-    nextToRead.number !== undefined && nextToRead.number !== null && Number(nextToRead.number) > 0
-      ? nextToRead.number
-      : (String(nextToRead.title || '').match(/[\d.]+/) || [nextToRead.number ?? 0])[0]
+  const displayNum = formatSequenceNumber(nextToRead.number, nextToRead.title)
 
   const cleanTitle = (nextToRead.title || '').trim().toLowerCase()
   const numStr = String(displayNum).toLowerCase()
