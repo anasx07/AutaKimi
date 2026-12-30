@@ -215,6 +215,9 @@ pub async fn fetch_html_via_webview(app: AppHandle, url: String) -> Option<Strin
         });
     })()"#;
 
+    const CF_CHALLENGE_GRACE_TICKS: u8 = 10; // ~5s for CF JS auto-check/redirect to finish
+    let mut consecutive_cf_ready_ticks: u8 = 0;
+
     for _ in 0..24 {
         tokio::time::sleep(Duration::from_millis(500)).await;
         if let Some(json_str) = eval_webview2_string(&window, probe_script).await {
@@ -226,8 +229,13 @@ pub async fn fetch_html_via_webview(app: AppHandle, url: String) -> Option<Strin
                     return Some(html.to_string());
                 }
                 if ready && is_cf {
-                    // Still gated by an interactive challenge; let caller open manual window.
-                    return None;
+                    consecutive_cf_ready_ticks = consecutive_cf_ready_ticks.saturating_add(1);
+                    if consecutive_cf_ready_ticks >= CF_CHALLENGE_GRACE_TICKS {
+                        // Persistent interactive challenge; let caller open manual window.
+                        return None;
+                    }
+                } else {
+                    consecutive_cf_ready_ticks = 0;
                 }
             }
         }
