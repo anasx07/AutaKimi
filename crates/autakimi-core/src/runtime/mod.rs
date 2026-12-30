@@ -101,9 +101,18 @@ pub fn is_cloudflare_challenge(
     {
         return true;
     }
-    body.contains("Just a moment...")
+    if body.contains("Just a moment...")
         || body.contains("challenges.cloudflare.com")
         || body.contains("_cf_chl_opt")
+        || body.contains("cf-browser-verification")
+    {
+        return true;
+    }
+    // Also catch Cloudflare-served 403/503 responses where the body uses a localized/custom challenge template
+    headers
+        .get("server")
+        .is_some_and(|v| v.to_ascii_lowercase().contains("cloudflare"))
+        && headers.contains_key("cf-ray")
 }
 
 /// Looks up a Cookie header for `host`, matching exact domain or any parent suffix
