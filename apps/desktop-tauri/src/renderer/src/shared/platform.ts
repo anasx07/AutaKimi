@@ -2,9 +2,13 @@ export const isElectron = (): boolean => {
   return typeof window !== 'undefined' && !!(window as any).api
 }
 
+export const isTauri = (): boolean => {
+  return typeof window !== 'undefined' && !!(window as any).__TAURI_INTERNALS__
+}
+
 export const isMobile = (): boolean => {
-  // If we are on Desktop (Electron), we are never mobile
-  if (isElectron()) return false
+  // Desktop shells (Electron or Tauri) are never mobile
+  if (isElectron() || isTauri()) return false
   // For other platforms (Web), any window under 1024px is mobile
   return window.innerWidth < 1024
 }
