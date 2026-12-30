@@ -473,6 +473,8 @@ fn main() {
             let sync = commands::sync::new_sync_state();
             let cf_cookies = commands::cf_bypass::load_cf_cookies(&data_dir);
             let cf_user_agent = commands::cf_bypass::load_cf_user_agent(&data_dir);
+            proxy_state.set_cf_cookies(cf_cookies.clone());
+            proxy_state.set_cf_user_agent(cf_user_agent.clone());
             let plugin_cache = commands::plugins::load_plugin_snapshot(&data_dir);
             app.manage(AppState {
                 core: core.clone(),
