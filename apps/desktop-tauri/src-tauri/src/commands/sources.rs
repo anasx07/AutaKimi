@@ -583,7 +583,8 @@ pub async fn extension_install(
             if to_save.lang.as_deref().unwrap_or("").trim().is_empty() {
                 to_save.lang = meta.get("lang").and_then(|v| v.as_str()).map(str::to_string);
             }
-            if to_save.version.as_deref().unwrap_or("").trim().is_empty() {
+            let existing_ver = to_save.version.as_deref().unwrap_or("").trim();
+            if existing_ver.is_empty() || existing_ver == "0.0.0" {
                 to_save.version = meta
                     .get("version")
                     .and_then(|v| v.as_str())
