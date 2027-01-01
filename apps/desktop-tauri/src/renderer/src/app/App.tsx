@@ -1,12 +1,11 @@
 import { lazy, Suspense } from 'react'
-import { Routes, Route, Navigate } from 'react-router-dom'
+import { Routes, Route, Navigate, useNavigate, useLocation } from 'react-router-dom'
 import { AppLayout } from './layouts/AppLayout'
-import { useBrowseCacheStore } from '@renderer/shared/model'
+import { useBrowseCacheStore, useLibraryStore } from '@renderer/shared/model'
 import { DownloadSync } from './components/DownloadSync'
 import { CfBypassOverlay } from './components/CfBypassOverlay'
 import { CommandPalette } from './components/CommandPalette'
 import { useEffect } from 'react'
-import { useLocation } from 'react-router-dom'
 import { useUIStore } from '@renderer/shared/model/ui.store'
 import { DataService } from '../shared/api/data.service'
 
@@ -38,6 +37,64 @@ function App(): React.JSX.Element {
   const invalidateGroup = useBrowseCacheStore((s) => s.invalidateGroup)
   const setIsCfBypassing = useUIStore((s) => s.setIsCfBypassing)
   const location = useLocation()
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    const goBack = () => {
+      const lib = useLibraryStore.getState()
+      if (lib.activeChapter || lib.isWatchStageOpen) {
+        lib.setActiveChapter(null)
+        return
+      }
+      if (lib.selectedManga) {
+        lib.setSelectedManga(null)
+        return
+      }
+      navigate(-1)
+    }
+
+    const goForward = () => {
+      navigate(1)
+    }
+
+    const onMouseDown = (e: MouseEvent) => {
+      // Prevent WebView2 native back/forward double-navigation on side buttons
+      if (e.button === 3 || e.button === 4) {
+        e.preventDefault()
+      }
+    }
+
+    const onMouseUp = (e: MouseEvent) => {
+      if (e.button === 3) {
+        e.preventDefault()
+        e.stopPropagation()
+        goBack()
+      } else if (e.button === 4) {
+        e.preventDefault()
+        e.stopPropagation()
+        goForward()
+      }
+    }
+
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'BrowserBack') {
+        e.preventDefault()
+        goBack()
+      } else if (e.key === 'BrowserForward') {
+        e.preventDefault()
+        goForward()
+      }
+    }
+
+    window.addEventListener('mousedown', onMouseDown, true)
+    window.addEventListener('mouseup', onMouseUp, true)
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => {
+      window.removeEventListener('mousedown', onMouseDown, true)
+      window.removeEventListener('mouseup', onMouseUp, true)
+      window.removeEventListener('keydown', onKeyDown, true)
+    }
+  }, [navigate])
 
   useEffect(() => {
     // Force clear bypass state on navigation to prevent stuck overlays
