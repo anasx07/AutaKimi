@@ -101,7 +101,7 @@ describe("Multi-repo Option A isolation & coexistence", () => {
   it("prevents version conflicts between two repos that share the same pkg", () => {
     const catalog: ExtensionMetadata[] = [
       {
-        pkg: "ar.teamx",
+        pkg: "ar.sample",
         name: "Team-X",
         lang: "ar",
         version: "0.0.5",
@@ -110,7 +110,7 @@ describe("Multi-repo Option A isolation & coexistence", () => {
         repoUrl: repoAutakimi,
       },
       {
-        pkg: "ar.teamx",
+        pkg: "ar.sample",
         name: "Team-X",
         lang: "ar",
         version: "14.8.2",
@@ -123,7 +123,7 @@ describe("Multi-repo Option A isolation & coexistence", () => {
     // User installed Team-X from AutaKimi at latest 0.0.5
     const installed: ExtensionMetadata[] = [
       {
-        pkg: "ar.teamx",
+        pkg: "ar.sample",
         name: "Team-X",
         lang: "ar",
         version: "0.0.5",
@@ -139,7 +139,7 @@ describe("Multi-repo Option A isolation & coexistence", () => {
 
   it("scopes the second repo pkg when installing the same pkg from a second repository (Option A)", () => {
     const keiyoushiExt: ExtensionMetadata = {
-      pkg: "ar.teamx",
+      pkg: "ar.sample",
       name: "Team-X",
       lang: "ar",
       version: "14.8.2",
@@ -149,7 +149,7 @@ describe("Multi-repo Option A isolation & coexistence", () => {
     };
 
     const autakimiExt: ExtensionMetadata = {
-      pkg: "ar.teamx",
+      pkg: "ar.sample",
       name: "Team-X",
       lang: "ar",
       version: "0.0.5",
@@ -160,7 +160,7 @@ describe("Multi-repo Option A isolation & coexistence", () => {
 
     // 1. Install AutaKimi copy first -> keeps un-scoped base pkg
     const firstPayload = resolveInstallPayload(autakimiExt, []);
-    expect(firstPayload.pkg).toBe("ar.teamx");
+    expect(firstPayload.pkg).toBe("ar.sample");
 
     const installedAfterFirst: ExtensionMetadata[] = [firstPayload];
 
@@ -169,16 +169,16 @@ describe("Multi-repo Option A isolation & coexistence", () => {
       keiyoushiExt,
       installedAfterFirst,
     );
-    expect(secondPayload.pkg).not.toBe("ar.teamx");
-    expect(secondPayload.pkg.startsWith("ar.teamx::")).toBe(true);
-    expect(extractBasePkg(secondPayload.pkg)).toBe("ar.teamx");
+    expect(secondPayload.pkg).not.toBe("ar.sample");
+    expect(secondPayload.pkg.startsWith("ar.sample::")).toBe(true);
+    expect(extractBasePkg(secondPayload.pkg)).toBe("ar.sample");
     expect(secondPayload.repoColor).toBe("#a855f7");
     expect(secondPayload.repoName).toBe("Keiyoushi");
 
     // 3. Updating the Keiyoushi copy preserves its scoped pkg and resolves match per repo
     const installedBoth = [...installedAfterFirst, secondPayload];
     expect(findInstalledMatch(autakimiExt, installedBoth)?.pkg).toBe(
-      "ar.teamx",
+      "ar.sample",
     );
     expect(findInstalledMatch(keiyoushiExt, installedBoth)?.pkg).toBe(
       secondPayload.pkg,
@@ -203,9 +203,9 @@ describe("Multi-repo Option A isolation & coexistence", () => {
         "https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.json",
       ),
     );
-    expect(buildCatalogKey("ar.teamx::abc123", repoKeiyoushi)).toBe(
+    expect(buildCatalogKey("ar.sample::abc123", repoKeiyoushi)).toBe(
       buildCatalogKey(
-        "ar.teamx",
+        "ar.sample",
         "https://raw.githubusercontent.com/keiyoushi/extensions/repo/index.json",
       ),
     );
@@ -238,8 +238,8 @@ describe("SourceService multi-repo key isolation", () => {
               headers: new Headers({ "content-type": "application/json" }),
               json: async () => [
                 {
-                  id: "ar.teamx",
-                  pkg: "ar.teamx",
+                  id: "ar.sample",
+                  pkg: "ar.sample",
                   name: "Team-X",
                   lang: "ar",
                   version: "1.0.0",
@@ -256,8 +256,8 @@ describe("SourceService multi-repo key isolation", () => {
             headers: new Headers({ "content-type": "application/json" }),
             json: async () => [
               {
-                id: "ar.teamx",
-                pkg: "ar.teamx",
+                id: "ar.sample",
+                pkg: "ar.sample",
                 name: "Team-X",
                 lang: "ar",
                 version: "2.5.0",
