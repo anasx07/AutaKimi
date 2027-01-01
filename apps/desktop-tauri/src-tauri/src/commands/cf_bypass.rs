@@ -182,6 +182,7 @@ pub async fn cf_bypass(
 
 const CF_FETCHER_LABEL: &str = "cf-fetcher";
 const CF_WEBVIEW_HOST_TTL: Duration = Duration::from_secs(30 * 60); // 30 minutes
+#[cfg(windows)]
 const CF_HTML_CACHE_TTL: Duration = Duration::from_secs(15); // 15s dedupe/cache for parallel calls
 
 #[cfg(windows)]
@@ -202,6 +203,7 @@ fn normalize_host(host: &str) -> String {
     lower.strip_prefix("www.").unwrap_or(&lower).to_string()
 }
 
+#[cfg(any(windows, test))]
 fn normalize_path(path: &str) -> String {
     let trimmed = path.trim_end_matches('/');
     if trimmed.is_empty() {
@@ -211,6 +213,7 @@ fn normalize_path(path: &str) -> String {
     }
 }
 
+#[cfg(any(windows, test))]
 fn normalize_cache_key(url: &Url) -> String {
     let host = url.host_str().map(normalize_host).unwrap_or_default();
     let path = normalize_path(url.path());
@@ -220,6 +223,7 @@ fn normalize_cache_key(url: &Url) -> String {
     }
 }
 
+#[cfg(any(windows, test))]
 pub fn mark_cf_webview_host(url: &str) {
     let Ok(parsed) = Url::parse(url) else { return };
     let Some(host) = parsed.host_str() else { return };
@@ -243,6 +247,7 @@ pub fn is_cf_webview_host(url: &str) -> bool {
     false
 }
 
+#[cfg(windows)]
 fn get_cf_html_cache(key: &str) -> Option<String> {
     let mut map = CF_HTML_CACHE.lock().ok()?;
     if let Some((ts, html)) = map.get(key) {
@@ -254,6 +259,7 @@ fn get_cf_html_cache(key: &str) -> Option<String> {
     None
 }
 
+#[cfg(windows)]
 fn put_cf_html_cache(key: String, html: String) {
     if let Ok(mut map) = CF_HTML_CACHE.lock() {
         map.retain(|_, (ts, _)| ts.elapsed() < CF_HTML_CACHE_TTL);
