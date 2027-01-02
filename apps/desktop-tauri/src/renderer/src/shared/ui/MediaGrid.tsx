@@ -76,7 +76,7 @@ export function MediaGridItem({
           }
         }}
         className={cn(
-          'group relative h-[212px] cursor-pointer p-[1px] bg-border hover:bg-primary/80 transition-all duration-300 ease-out hover:-translate-y-1 hover:drop-shadow-[0_14px_24px_hsl(var(--primary)/0.28)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+          'group relative h-[212px] cursor-pointer p-[1px] bg-border hover:bg-primary/80 transition-all duration-300 ease-out hover:-translate-y-1 active:scale-[0.97] active:translate-y-0 active:duration-100 hover:drop-shadow-[0_14px_24px_hsl(var(--primary)/0.28)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
           className
         )}
         style={{ clipPath: 'polygon(18px 0, 100% 0, 100% 100%, 0 100%)' }}
@@ -229,7 +229,7 @@ export function MediaGridItem({
         }
       }}
       className={cn(
-        'group relative cursor-pointer overflow-hidden rounded-2xl border border-border/80 bg-card transition-all duration-300 ease-out hover:-translate-y-1.5 hover:border-primary/60 hover:shadow-[0_14px_30px_-10px_hsl(var(--primary)/0.32)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
+        'group relative cursor-pointer overflow-hidden rounded-2xl border border-border/80 bg-card transition-all duration-300 ease-out hover:-translate-y-1.5 active:scale-[0.97] active:translate-y-0 active:duration-100 hover:border-primary/60 hover:shadow-[0_14px_30px_-10px_hsl(var(--primary)/0.32)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary',
         className
       )}
     >
