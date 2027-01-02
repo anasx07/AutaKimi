@@ -54,6 +54,41 @@ export interface ResolveWhatsNewOptions {
  */
 export const RELEASE_NOTES: readonly ReleaseNoteEntry[] = [
   {
+    version: '3.0.1',
+    date: '2027-01-02',
+    summary:
+      'Stable v3.0.1 Desktop release featuring non-blocking circular wave theme transitions, a complete Framer Motion micro-interaction suite, mouse side-button navigation, and CI/Pages hardening.',
+    bannerUrl: 'https://anasx07.github.io/AutaKimi/images/winter-v3-banner.jpg',
+    shared: [],
+    desktop: [
+      {
+        kind: 'feature',
+        title: 'Non-Blocking Circular Wave Theme Transition',
+        description:
+          'Switching themes (Dark/Light, color palettes, Studio presets, and System Sync) now expands a smooth feathered radial wave from your exact click position while keeping the cursor and rapid A -> B -> C clicks 100% live.'
+      },
+      {
+        kind: 'feature',
+        title: 'Complete Micro-Interaction & Sliding Pill Suite',
+        description:
+          'Added spring-animated sliding active pills across Sidebar (expanded & collapsed), BrowseIndex, BrowsePage, ChapterEpisodeList, and Settings tabs; spring Save/Heart pop; tactile card press feedback; animated Read/Unread Eye toggle; sort icon flip; smooth progress bar; Spring Switch thumb; TitleBar press feedback; and Toast slide + countdown bar.'
+      },
+      {
+        kind: 'feature',
+        title: 'Mouse Back / Forward Side Buttons & BrowserBack/Forward',
+        description:
+          'Mouse buttons 3/4 and BrowserBack/Forward keys now close Reader/AnimeViewer first, then MediaDetails, and then navigate React Router history — matching native browser behavior.'
+      },
+      {
+        kind: 'fix',
+        title: 'Toast Timer Sync & Optimistic Theme Updates',
+        description:
+          'Synchronized Toast auto-dismiss duration with ui.store.ts (3000ms default) and applied theme CSS/state updates synchronously before persisting to SQLite.'
+      }
+    ],
+    mobile: []
+  },
+  {
     version: '3.0.0-beta.7',
     date: '2026-12-30',
     summary:
