@@ -188,7 +188,7 @@ export const ChapterEpisodeList = ({
     return (
       <div
         key={item.id}
-        className="flex items-center justify-between w-full px-4 py-3 hover:bg-primary/[0.06] transition-all duration-150 group cursor-pointer relative border-b border-border/40 last:border-b-0 before:content-[''] before:absolute before:left-0 before:inset-y-2 before:w-[3px] before:rounded-r-full before:bg-primary before:opacity-0 hover:before:opacity-100 before:transition-opacity"
+        className="flex items-center justify-between w-full px-4 py-3 hover:bg-primary/[0.06] active:scale-[0.992] transition-all duration-150 group cursor-pointer relative border-b border-border/40 last:border-b-0 before:content-[''] before:absolute before:left-0 before:inset-y-2 before:w-[3px] before:rounded-r-full before:bg-primary before:opacity-0 hover:before:opacity-100 before:transition-opacity"
         onClick={() => onItemClick(item)}
       >
         <div className="flex-1 flex flex-col items-start text-left min-w-0 pr-4">
@@ -500,7 +500,12 @@ export const ChapterEpisodeList = ({
             onClick={() => setSortOrder((prev) => (prev === 'desc' ? 'asc' : 'desc'))}
             title={sortOrder === 'desc' ? 'Sorted Newest First (Desc)' : 'Sorted Oldest First (Asc)'}
           >
-            <ArrowUpDown className="h-3.5 w-3.5" />
+            <ArrowUpDown
+              className={cn(
+                'h-3.5 w-3.5 transition-transform duration-300 ease-out',
+                sortOrder === 'asc' && 'rotate-180'
+              )}
+            />
             <span>{sortOrder === 'desc' ? 'Newest' : 'Oldest'}</span>
           </Button>
           <Button
@@ -532,7 +537,7 @@ export const ChapterEpisodeList = ({
         <div className="flex items-center gap-3 px-1 shrink-0">
           <div className="flex-1 h-1.5 rounded-full bg-secondary/70 overflow-hidden">
             <div
-              className="h-full bg-primary rounded-full transition-all duration-300"
+              className="h-full bg-primary rounded-full transition-all duration-500 ease-out"
               style={{ width: `${overallPercent}%` }}
             />
           </div>
