@@ -71,10 +71,12 @@ export function runThemeTransition(
   })
   activeTransition = transition
 
-  transition.finished.finally(() => {
-    if (activeTransition === transition) {
-      activeTransition = null
-      root.classList.remove('autakimi-theme-transitioning')
-    }
-  })
+  transition.finished
+    .catch(() => {})
+    .finally(() => {
+      if (activeTransition === transition) {
+        activeTransition = null
+        root.classList.remove('autakimi-theme-transitioning')
+      }
+    })
 }
