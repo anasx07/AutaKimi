@@ -252,7 +252,7 @@ export const ChapterEpisodeList = ({
               variant="ghost"
               size="icon"
               className={cn(
-                'h-9 w-9 rounded-full transition-all duration-150',
+                'h-9 w-9 rounded-full transition-all duration-150 active:scale-90',
                 isRead
                   ? 'text-muted-foreground hover:text-primary hover:bg-primary/10 opacity-75 hover:opacity-100'
                   : 'text-muted-foreground/60 hover:text-primary hover:bg-primary/10 opacity-0 group-hover:opacity-100 focus-visible:opacity-100'
@@ -267,7 +267,15 @@ export const ChapterEpisodeList = ({
                 onToggleItemRead(item, !isRead)
               }}
             >
-              {isRead ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              <motion.span
+                key={isRead ? 'read' : 'unread'}
+                initial={{ scale: 0.7, opacity: 0 }}
+                animate={{ scale: 1, opacity: 1 }}
+                transition={{ type: 'spring', stiffness: 520, damping: 24 }}
+                className="inline-flex"
+              >
+                {isRead ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </motion.span>
             </Button>
           )}
           {!isAnime && (
