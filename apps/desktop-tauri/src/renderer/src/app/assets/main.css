@@ -451,17 +451,19 @@ html.dark.theme-naruto {
   }
 }
 
-html.autakimi-theme-transitioning::view-transition,
-html.autakimi-theme-transitioning::view-transition-group(root),
-html.autakimi-theme-transitioning::view-transition-old(root),
-html.autakimi-theme-transitioning::view-transition-new(root) {
-  pointer-events: none;
+::view-transition,
+::view-transition-group(*),
+::view-transition-image-pair(*),
+::view-transition-old(*),
+::view-transition-new(*) {
+  pointer-events: none !important;
 }
 
 html.autakimi-theme-transitioning::view-transition-old(root),
 html.autakimi-theme-transitioning::view-transition-new(root) {
   animation: none;
   mix-blend-mode: normal;
+  pointer-events: none !important;
 }
 
 html.autakimi-theme-transitioning::view-transition-old(root) {
@@ -470,5 +472,5 @@ html.autakimi-theme-transitioning::view-transition-old(root) {
 
 html.autakimi-theme-transitioning::view-transition-new(root) {
   z-index: 2;
-  animation: autakimi-circular-ripple 500ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: autakimi-circular-ripple 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
