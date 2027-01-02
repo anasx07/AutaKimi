@@ -15,6 +15,7 @@ import {
   EyeOff
 } from 'lucide-react'
 import { Virtuoso } from 'react-virtuoso'
+import { motion } from 'framer-motion'
 import {
   Button,
   Input,
@@ -375,48 +376,73 @@ export const ChapterEpisodeList = ({
                 type="button"
                 onClick={() => setFilterMode('all')}
                 className={cn(
-                  'px-2.5 py-1 rounded-lg text-xs font-semibold transition-all',
+                  'relative px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors',
                   filterMode === 'all'
-                    ? 'bg-background text-primary shadow-sm ring-1 ring-border/20'
+                    ? 'text-primary'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
-                All
+                {filterMode === 'all' && (
+                  <motion.span
+                    layoutId="chapter-filter-pill"
+                    transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                    className="absolute inset-0 rounded-lg bg-background shadow-sm ring-1 ring-border/20"
+                  />
+                )}
+                <span className="relative z-10">All</span>
               </button>
               <button
                 type="button"
                 onClick={() => setFilterMode('unread')}
                 className={cn(
-                  'px-2.5 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1',
+                  'relative px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1',
                   filterMode === 'unread'
-                    ? 'bg-background text-primary shadow-sm ring-1 ring-border/20'
+                    ? 'text-primary'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
-                <span>{isAnime ? 'Unwatched' : 'Unread'}</span>
-                {unreadCount > 0 && (
-                  <span className="text-[10px] px-1 py-0.2 rounded-full bg-primary/10 text-primary font-bold">
-                    {unreadCount}
-                  </span>
+                {filterMode === 'unread' && (
+                  <motion.span
+                    layoutId="chapter-filter-pill"
+                    transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                    className="absolute inset-0 rounded-lg bg-background shadow-sm ring-1 ring-border/20"
+                  />
                 )}
+                <span className="relative z-10 flex items-center gap-1">
+                  <span>{isAnime ? 'Unwatched' : 'Unread'}</span>
+                  {unreadCount > 0 && (
+                    <span className="text-[10px] px-1 py-0.2 rounded-full bg-primary/10 text-primary font-bold">
+                      {unreadCount}
+                    </span>
+                  )}
+                </span>
               </button>
               {!isAnime && (
                 <button
                   type="button"
                   onClick={() => setFilterMode('downloaded')}
                   className={cn(
-                    'px-2.5 py-1 rounded-lg text-xs font-semibold transition-all flex items-center gap-1',
+                    'relative px-2.5 py-1 rounded-lg text-xs font-semibold transition-colors flex items-center gap-1',
                     filterMode === 'downloaded'
-                      ? 'bg-background text-primary shadow-sm ring-1 ring-border/20'
+                      ? 'text-primary'
                       : 'text-muted-foreground hover:text-foreground'
                   )}
                 >
-                  <span>Downloaded</span>
-                  {downloadedCount > 0 && (
-                    <span className="text-[10px] px-1 py-0.2 rounded-full bg-primary/10 text-primary font-bold">
-                      {downloadedCount}
-                    </span>
+                  {filterMode === 'downloaded' && (
+                    <motion.span
+                      layoutId="chapter-filter-pill"
+                      transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                      className="absolute inset-0 rounded-lg bg-background shadow-sm ring-1 ring-border/20"
+                    />
                   )}
+                  <span className="relative z-10 flex items-center gap-1">
+                    <span>Downloaded</span>
+                    {downloadedCount > 0 && (
+                      <span className="text-[10px] px-1 py-0.2 rounded-full bg-primary/10 text-primary font-bold">
+                        {downloadedCount}
+                      </span>
+                    )}
+                  </span>
                 </button>
               )}
             </div>
