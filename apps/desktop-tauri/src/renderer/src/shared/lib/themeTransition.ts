@@ -1,4 +1,5 @@
 let lastPointer: { x: number; y: number } | null = null
+let activeTransition: { finished: Promise<void>; skipTransition?: () => void } | null = null
 
 if (typeof window !== 'undefined') {
   window.addEventListener(
@@ -15,9 +16,8 @@ if (typeof window !== 'undefined') {
  * Telegram/Linear-style circular ripple reveal expanding from the click origin.
  * Falls back to an instant update when reduced motion is preferred or unsupported.
  *
- * IMPORTANT: `applyTheme` must mutate the DOM synchronously (e.g. optimistic
- * store update + CSS class/var update before awaiting IPC persistence) so
- * Chromium/WebView2 never blocks the View Transition snapshot.
+ * Skips any in-flight transition so rapid theme clicks (A -> B -> C) respond
+ * immediately without blocking pointer interaction.
  */
 export function runThemeTransition(
   applyTheme: () => void | Promise<void>,
@@ -34,13 +34,23 @@ export function runThemeTransition(
 
   const startViewTransition = (
     document as Document & {
-      startViewTransition?: (cb: () => void) => { finished: Promise<void> }
+      startViewTransition?: (cb: () => void) => {
+        finished: Promise<void>
+        skipTransition?: () => void
+      }
     }
   ).startViewTransition
 
   if (prefersReduced || typeof startViewTransition !== 'function') {
     void applyTheme()
     return
+  }
+
+  // Cancel any in-flight ripple immediately so rapid A -> B -> C clicks stay snappy
+  if (activeTransition?.skipTransition) {
+    try {
+      activeTransition.skipTransition()
+    } catch {}
   }
 
   const root = document.documentElement
@@ -59,8 +69,12 @@ export function runThemeTransition(
   const transition = startViewTransition.call(document, () => {
     void applyTheme()
   })
+  activeTransition = transition
 
   transition.finished.finally(() => {
-    root.classList.remove('autakimi-theme-transitioning')
+    if (activeTransition === transition) {
+      activeTransition = null
+      root.classList.remove('autakimi-theme-transitioning')
+    }
   })
 }
