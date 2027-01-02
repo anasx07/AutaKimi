@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { NavLink, useLocation } from 'react-router-dom'
+import { motion } from 'framer-motion'
 import {
   BookOpen,
   Compass,
@@ -213,25 +214,34 @@ export function Sidebar({
               }}
               className={({ isActive }) =>
                 cn(
-                  'flex items-center w-full h-10 rounded-lg text-[13px] font-medium transition-all duration-150 group relative border',
+                  'flex items-center w-full h-10 rounded-lg text-[13px] font-medium transition-colors duration-150 group relative border border-transparent active:scale-[0.98]',
                   isSidebarCollapsed ? 'justify-center px-0' : 'px-3 gap-3',
                   isActive
-                    ? 'bg-primary/10 border-primary/25 text-foreground font-semibold shadow-sm'
-                    : 'border-transparent text-muted-foreground hover:bg-secondary/45 hover:text-foreground'
+                    ? 'text-foreground font-semibold'
+                    : 'text-muted-foreground hover:bg-secondary/45 hover:text-foreground'
                 )
               }
             >
               {({ isActive }) => (
                 <>
                   {isActive && (
-                    <div
+                    <motion.span
+                      layoutId="sidebar-active-pill"
+                      transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                      className="pointer-events-none absolute -inset-px rounded-lg bg-primary/10 border border-primary/25 shadow-sm"
+                    />
+                  )}
+                  {isActive && (
+                    <motion.span
+                      layoutId="sidebar-active-bar"
+                      transition={{ type: 'spring', stiffness: 460, damping: 34 }}
                       className={cn(
-                        'absolute left-0 w-[3px] h-5 bg-primary rounded-r-full shadow-[0_0_8px_hsl(var(--primary)/0.6)] transition-all duration-200',
+                        'pointer-events-none absolute left-0 w-[3px] h-5 bg-primary rounded-r-full shadow-[0_0_8px_hsl(var(--primary)/0.6)] z-10',
                         isSidebarCollapsed && 'h-4'
                       )}
                     />
                   )}
-                  <div className="relative shrink-0">
+                  <div className="relative z-10 shrink-0">
                     <Icon
                       className={cn(
                         'h-[18px] w-[18px] shrink-0 transition-all duration-150 group-hover:scale-105',
@@ -245,11 +255,11 @@ export function Sidebar({
                     )}
                   </div>
                   {!isSidebarCollapsed && (
-                    <span className="truncate flex-1">{item.label}</span>
+                    <span className="relative z-10 truncate flex-1">{item.label}</span>
                   )}
                   {!isSidebarCollapsed && item.id === 'about' && hasUpdateReady && (
                     <span
-                      className="h-2 w-2 rounded-full bg-emerald-500 shrink-0 animate-pulse"
+                      className="relative z-10 h-2 w-2 rounded-full bg-emerald-500 shrink-0 animate-pulse"
                       title={`Update${updateVersion ? ` v${updateVersion}` : ''} ready`}
                     />
                   )}
