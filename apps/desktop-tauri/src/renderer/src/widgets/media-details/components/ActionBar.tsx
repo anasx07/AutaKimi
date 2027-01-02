@@ -1,5 +1,6 @@
 import { useState, useEffect, ReactNode } from 'react'
 import { Heart, RefreshCw, Globe } from 'lucide-react'
+import { motion } from 'framer-motion'
 import { Button } from '@renderer/shared/ui'
 import { cn } from '@renderer/shared/lib/utils'
 import { DataService } from '@renderer/shared/api'
@@ -28,6 +29,7 @@ export const ActionBar = ({
   extraAction
 }: ActionBarProps) => {
   const [isTrackingOpen, setIsTrackingOpen] = useState(false)
+  const [heartPopKey, setHeartPopKey] = useState(0)
   const { trackers, loadTrackers } = useTrackerStore()
 
   useEffect(() => {
@@ -49,19 +51,39 @@ export const ActionBar = ({
       >
         <Button
           variant="outline"
-          onClick={onToggleLibrary}
+          onClick={() => {
+            setHeartPopKey((k) => k + 1)
+            onToggleLibrary()
+          }}
           disabled={isPending}
           title={isInLibrary ? 'In Library' : 'Add to Library'}
           className={cn(
             compact
-              ? 'h-8 px-2.5 flex-1 flex items-center justify-center gap-1.5 bg-background border-border hover:bg-secondary/60 rounded-lg transition-colors font-medium text-[11px]'
-              : 'h-9 flex items-center justify-center gap-2 bg-card border-border hover:bg-secondary/50 rounded-lg transition-colors font-medium text-xs',
+              ? 'h-8 px-2.5 flex-1 flex items-center justify-center gap-1.5 bg-background border-border hover:bg-secondary/60 rounded-lg transition-all active:scale-[0.97] font-medium text-[11px]'
+              : 'h-9 flex items-center justify-center gap-2 bg-card border-border hover:bg-secondary/50 rounded-lg transition-all active:scale-[0.97] font-medium text-xs',
             isInLibrary
               ? 'border-primary/40 bg-primary/10 text-primary hover:bg-primary/15'
               : 'text-muted-foreground hover:text-foreground'
           )}
         >
-          <Heart className={cn('h-3.5 w-3.5 shrink-0', isInLibrary && 'fill-current')} />
+          <motion.span
+            key={heartPopKey}
+            initial={false}
+            animate={
+              heartPopKey > 0
+                ? { scale: [1, 1.32, 1] }
+                : { scale: 1 }
+            }
+            transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+            className="inline-flex shrink-0"
+          >
+            <Heart
+              className={cn(
+                'h-3.5 w-3.5 transition-all duration-200',
+                isInLibrary && 'fill-current scale-105'
+              )}
+            />
+          </motion.span>
           <span className="truncate">{compact ? (isInLibrary ? 'Saved' : 'Save') : isInLibrary ? 'In Library' : 'Add to Library'}</span>
         </Button>
 
