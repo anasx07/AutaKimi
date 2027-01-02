@@ -441,36 +441,11 @@ html.dark.theme-naruto {
   background: hsl(var(--primary) / 0.5);
 }
 
-/* Telegram / Linear Circular Ripple Theme Transition (View Transitions API) */
-@keyframes autakimi-circular-ripple {
-  from {
-    clip-path: circle(0px at var(--theme-ripple-x, 50%) var(--theme-ripple-y, 50%));
-  }
-  to {
-    clip-path: circle(var(--theme-ripple-r, 150vmax) at var(--theme-ripple-x, 50%) var(--theme-ripple-y, 50%));
-  }
-}
-
-::view-transition,
-::view-transition-group(*),
-::view-transition-image-pair(*),
-::view-transition-old(*),
-::view-transition-new(*) {
-  pointer-events: none !important;
-}
-
-html.autakimi-theme-transitioning::view-transition-old(root),
-html.autakimi-theme-transitioning::view-transition-new(root) {
-  animation: none;
-  mix-blend-mode: normal;
-  pointer-events: none !important;
-}
-
-html.autakimi-theme-transitioning::view-transition-old(root) {
-  z-index: 1;
-}
-
-html.autakimi-theme-transitioning::view-transition-new(root) {
-  z-index: 2;
-  animation: autakimi-circular-ripple 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+/* Non-blocking circular wave overlay for theme changes (keeps cursor & clicks 100% live) */
+.autakimi-theme-wave {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  pointer-events: none;
+  will-change: mask-image, -webkit-mask-image, opacity;
 }
