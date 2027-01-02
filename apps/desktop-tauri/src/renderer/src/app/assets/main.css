@@ -440,3 +440,28 @@ html.dark.theme-naruto {
 .custom-scrollbar::-webkit-scrollbar-thumb:hover {
   background: hsl(var(--primary) / 0.5);
 }
+
+/* Signature AutaKimi Katana Diagonal Slash Theme Transition (View Transitions API) */
+@keyframes autakimi-katana-slash {
+  from {
+    clip-path: polygon(0% 0%, 0% 0%, -22% 100%, 0% 100%);
+  }
+  to {
+    clip-path: polygon(0% 0%, 128% 0%, 106% 100%, 0% 100%);
+  }
+}
+
+html.autakimi-theme-transitioning::view-transition-old(root),
+html.autakimi-theme-transitioning::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.autakimi-theme-transitioning::view-transition-old(root) {
+  z-index: 1;
+}
+
+html.autakimi-theme-transitioning::view-transition-new(root) {
+  z-index: 2;
+  animation: autakimi-katana-slash 420ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}

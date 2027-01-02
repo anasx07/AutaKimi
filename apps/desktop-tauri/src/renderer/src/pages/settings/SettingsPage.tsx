@@ -4,6 +4,7 @@ import { motion } from 'framer-motion'
 import { ThemeType, ColorThemeType } from '@common/types'
 import { isMobile } from '@renderer/shared/platform'
 import { cn } from '@renderer/shared/lib/utils'
+import { runThemeTransition } from '@renderer/shared/lib/themeTransition'
 import { useSettingsStore } from '@renderer/shared/model'
 import { Badge, MobilePage } from '@renderer/shared/ui'
 import { ThemeOption } from '@renderer/shared/config/themes'
@@ -95,8 +96,10 @@ export default function SettingsPage(): React.JSX.Element {
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
 
   const handleThemeSelect = (opt: ThemeOption): void => {
-    setTheme(opt.theme as ThemeType)
-    setColorTheme(opt.colorTheme as ColorThemeType)
+    runThemeTransition(async () => {
+      await setTheme(opt.theme as ThemeType)
+      await setColorTheme(opt.colorTheme as ColorThemeType)
+    })
   }
 
   const handleTabSelect = (id: SettingsTab): void => {
