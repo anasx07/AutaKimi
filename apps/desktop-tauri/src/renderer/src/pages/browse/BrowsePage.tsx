@@ -1,5 +1,6 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
+import { motion } from 'framer-motion'
 import { DataService } from '@renderer/shared/api'
 import { Search, BookOpen, Play, Loader2, LayoutGrid, List, X, Filter } from 'lucide-react'
 import { useLibraryStore, useExtensionStore, useUIStore, useSettingsStore } from '@renderer/shared/model'
@@ -300,24 +301,34 @@ export default function BrowsePage(): React.JSX.Element {
         <div className="space-y-3">
           {/* Tabs (Dynamic Feed Selection) */}
           <div className="flex items-center gap-1 p-1 bg-secondary/60 rounded-lg border border-border overflow-x-auto no-scrollbar">
-            {resolvedFeedTabs.map((tab) => (
-              <button
-                key={tab.id}
-                onClick={() => {
-                  setBrowseFeed(tab.id)
-                  setSearchQuery('')
-                  setDebouncedSearch('')
-                }}
-                className={cn(
-                  'px-4 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap flex-1',
-                  activeFeed === tab.id
-                    ? 'bg-card text-foreground shadow-sm border border-border font-semibold'
-                    : 'text-muted-foreground hover:text-foreground'
-                )}
-              >
-                {tab.label}
-              </button>
-            ))}
+            {resolvedFeedTabs.map((tab) => {
+              const isActive = activeFeed === tab.id
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => {
+                    setBrowseFeed(tab.id)
+                    setSearchQuery('')
+                    setDebouncedSearch('')
+                  }}
+                  className={cn(
+                    'relative px-4 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap flex-1',
+                    isActive
+                      ? 'text-foreground font-semibold'
+                      : 'text-muted-foreground hover:text-foreground'
+                  )}
+                >
+                  {isActive && (
+                    <motion.span
+                      layoutId="browse-feed-pill"
+                      transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                      className="absolute inset-0 rounded-md bg-card shadow-sm border border-border"
+                    />
+                  )}
+                  <span className="relative z-10">{tab.label}</span>
+                </button>
+              )
+            })}
           </div>
 
           <div className={cn('flex gap-2.5', mobile && 'flex-col')}>
