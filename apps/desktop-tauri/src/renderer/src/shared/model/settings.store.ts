@@ -158,11 +158,11 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
     try {
       const current = get().customThemeConfig || DEFAULT_CUSTOM_THEME
       const updated = { ...current, ...partial }
-      await DataService.db.setSetting('custom_theme_config', JSON.stringify(updated))
       set({ customThemeConfig: updated })
       if (get().colorTheme === 'custom') {
         applyCustomThemeVariables(updated)
       }
+      await DataService.db.setSetting('custom_theme_config', JSON.stringify(updated))
     } catch (e) {
       console.error('Failed to save customThemeConfig:', e)
     }
@@ -272,9 +272,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
   setTheme: async (theme) => {
     try {
-      await DataService.db.setSetting('theme', theme)
       set({ theme })
       applyTheme(theme, get().colorTheme, get().customThemeConfig)
+      await DataService.db.setSetting('theme', theme)
     } catch (e) {
       console.error('Failed to save theme:', e)
     }
@@ -282,9 +282,9 @@ export const useSettingsStore = create<SettingsState>((set, get) => ({
 
   setColorTheme: async (colorTheme) => {
     try {
-      await DataService.db.setSetting('colorTheme', colorTheme)
       set({ colorTheme })
       applyTheme(get().theme, colorTheme, get().customThemeConfig)
+      await DataService.db.setSetting('colorTheme', colorTheme)
     } catch (e) {
       console.error('Failed to save color theme:', e)
     }

@@ -96,9 +96,9 @@ export default function SettingsPage(): React.JSX.Element {
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
 
   const handleThemeSelect = (opt: ThemeOption): void => {
-    runThemeTransition(async () => {
-      await setTheme(opt.theme as ThemeType)
-      await setColorTheme(opt.colorTheme as ColorThemeType)
+    runThemeTransition(() => {
+      void setTheme(opt.theme as ThemeType)
+      void setColorTheme(opt.colorTheme as ColorThemeType)
     })
   }
 

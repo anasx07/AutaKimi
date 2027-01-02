@@ -94,12 +94,12 @@ export function GeneralSettings({ onThemeSelect }: GeneralSettingsProps): React.
         : undefined
 
   const handleSelectStudioPalette = async (preset: StudioPalettePreset): Promise<void> => {
-    runThemeTransition(async () => {
-      await setTheme(isLightStudioPalette(preset) ? 'light' : 'dark')
+    runThemeTransition(() => {
+      void setTheme(isLightStudioPalette(preset) ? 'light' : 'dark')
       if (colorTheme !== 'custom') {
-        await setColorTheme('custom')
+        void setColorTheme('custom')
       }
-      await setCustomThemeConfig({
+      void setCustomThemeConfig({
         background: preset.background,
         surface: preset.surface,
         foreground: preset.foreground,
@@ -110,12 +110,12 @@ export function GeneralSettings({ onThemeSelect }: GeneralSettingsProps): React.
 
   const handleSystemSync = async (): Promise<void> => {
     const sysPalette = getSystemStudioPalette()
-    runThemeTransition(async () => {
-      await setTheme('system')
+    runThemeTransition(() => {
+      void setTheme('system')
       if (colorTheme !== 'custom') {
-        await setColorTheme('custom')
+        void setColorTheme('custom')
       }
-      await setCustomThemeConfig({
+      void setCustomThemeConfig({
         background: sysPalette.background,
         surface: sysPalette.surface,
         foreground: sysPalette.foreground,
