@@ -9,6 +9,7 @@ import {
   RefreshCw
 } from 'lucide-react'
 import { useSettingsStore } from '@renderer/shared/model'
+import { runThemeTransition } from '@renderer/shared/lib/themeTransition'
 import { DataService } from '@renderer/shared/api'
 import type { DiscordRpcStatus } from '@common/utils/discordPresence'
 import {
@@ -93,29 +94,33 @@ export function GeneralSettings({ onThemeSelect }: GeneralSettingsProps): React.
         : undefined
 
   const handleSelectStudioPalette = async (preset: StudioPalettePreset): Promise<void> => {
-    await setTheme(isLightStudioPalette(preset) ? 'light' : 'dark')
-    if (colorTheme !== 'custom') {
-      await setColorTheme('custom')
-    }
-    await setCustomThemeConfig({
-      background: preset.background,
-      surface: preset.surface,
-      foreground: preset.foreground,
-      accent: preset.accent
+    runThemeTransition(async () => {
+      await setTheme(isLightStudioPalette(preset) ? 'light' : 'dark')
+      if (colorTheme !== 'custom') {
+        await setColorTheme('custom')
+      }
+      await setCustomThemeConfig({
+        background: preset.background,
+        surface: preset.surface,
+        foreground: preset.foreground,
+        accent: preset.accent
+      })
     })
   }
 
   const handleSystemSync = async (): Promise<void> => {
     const sysPalette = getSystemStudioPalette()
-    await setTheme('system')
-    if (colorTheme !== 'custom') {
-      await setColorTheme('custom')
-    }
-    await setCustomThemeConfig({
-      background: sysPalette.background,
-      surface: sysPalette.surface,
-      foreground: sysPalette.foreground,
-      accent: sysPalette.accent
+    runThemeTransition(async () => {
+      await setTheme('system')
+      if (colorTheme !== 'custom') {
+        await setColorTheme('custom')
+      }
+      await setCustomThemeConfig({
+        background: sysPalette.background,
+        surface: sysPalette.surface,
+        foreground: sysPalette.foreground,
+        accent: sysPalette.accent
+      })
     })
   }
 
