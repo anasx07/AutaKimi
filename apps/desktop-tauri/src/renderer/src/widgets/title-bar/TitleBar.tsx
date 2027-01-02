@@ -122,7 +122,7 @@ export default function TitleBar() {
             type="button"
             aria-label="Minimize"
             onClick={() => void DataService.window.minimize()}
-            className="w-11 h-full flex items-center justify-center text-foreground/70 hover:text-foreground hover:bg-foreground/10 transition-colors"
+            className="w-11 h-full flex items-center justify-center text-foreground/70 hover:text-foreground hover:bg-foreground/10 active:scale-90 transition-all duration-100"
           >
             <Minus className="w-3.5 h-3.5" />
           </button>
@@ -130,7 +130,7 @@ export default function TitleBar() {
             type="button"
             aria-label={maximized ? 'Restore' : 'Maximize'}
             onClick={handleToggleMaximize}
-            className="w-11 h-full flex items-center justify-center text-foreground/70 hover:text-foreground hover:bg-foreground/10 transition-colors"
+            className="w-11 h-full flex items-center justify-center text-foreground/70 hover:text-foreground hover:bg-foreground/10 active:scale-90 transition-all duration-100"
           >
             {maximized ? (
               <Copy className="w-3 h-3 rotate-180" />
@@ -142,7 +142,7 @@ export default function TitleBar() {
             type="button"
             aria-label="Close"
             onClick={() => void DataService.window.close()}
-            className="w-11 h-full flex items-center justify-center text-foreground/70 hover:text-white hover:bg-rose-500 transition-colors"
+            className="w-11 h-full flex items-center justify-center text-foreground/70 hover:text-white hover:bg-rose-500 active:scale-90 transition-all duration-100"
           >
             <X className="w-4 h-4" />
           </button>
