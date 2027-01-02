@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { motion } from 'framer-motion'
 import {
   BookOpen,
   Film,
@@ -204,40 +205,58 @@ export default function BrowseIndexPage(): React.JSX.Element {
                   type="button"
                   onClick={() => setBrowseMediaType('manga')}
                   className={cn(
-                    'flex items-center justify-center gap-2 py-1.5 px-4 rounded-md text-xs font-medium transition-colors',
+                    'relative flex items-center justify-center gap-2 py-1.5 px-4 rounded-md text-xs font-medium transition-colors',
                     browseMediaType === 'manga'
-                      ? 'bg-card text-foreground shadow-sm border border-border font-semibold'
+                      ? 'text-foreground font-semibold'
                       : 'text-muted-foreground hover:text-foreground'
                   )}
                 >
-                  <BookOpen className={cn('h-3.5 w-3.5', browseMediaType === 'manga' && 'text-primary')} />
-                  <span>Manga</span>
-                  <Badge
-                    variant={browseMediaType === 'manga' ? 'default' : 'secondary'}
-                    className="h-4 px-1.5 text-[10px]"
-                  >
-                    {mangaInstalled.length}
-                  </Badge>
+                  {browseMediaType === 'manga' && (
+                    <motion.span
+                      layoutId="browse-media-type-pill"
+                      transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                      className="pointer-events-none absolute inset-0 rounded-md bg-card shadow-sm border border-border"
+                    />
+                  )}
+                  <span className="relative z-10 flex items-center gap-2">
+                    <BookOpen className={cn('h-3.5 w-3.5', browseMediaType === 'manga' && 'text-primary')} />
+                    <span>Manga</span>
+                    <Badge
+                      variant={browseMediaType === 'manga' ? 'default' : 'secondary'}
+                      className="h-4 px-1.5 text-[10px]"
+                    >
+                      {mangaInstalled.length}
+                    </Badge>
+                  </span>
                 </button>
 
                 <button
                   type="button"
                   onClick={() => setBrowseMediaType('anime')}
                   className={cn(
-                    'flex items-center justify-center gap-2 py-1.5 px-4 rounded-md text-xs font-medium transition-colors',
+                    'relative flex items-center justify-center gap-2 py-1.5 px-4 rounded-md text-xs font-medium transition-colors',
                     browseMediaType === 'anime'
-                      ? 'bg-card text-foreground shadow-sm border border-border font-semibold'
+                      ? 'text-foreground font-semibold'
                       : 'text-muted-foreground hover:text-foreground'
                   )}
                 >
-                  <Film className={cn('h-3.5 w-3.5', browseMediaType === 'anime' && 'text-primary')} />
-                  <span>Anime</span>
-                  <Badge
-                    variant={browseMediaType === 'anime' ? 'default' : 'secondary'}
-                    className="h-4 px-1.5 text-[10px]"
-                  >
-                    {animeInstalled.length}
-                  </Badge>
+                  {browseMediaType === 'anime' && (
+                    <motion.span
+                      layoutId="browse-media-type-pill"
+                      transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                      className="pointer-events-none absolute inset-0 rounded-md bg-card shadow-sm border border-border"
+                    />
+                  )}
+                  <span className="relative z-10 flex items-center gap-2">
+                    <Film className={cn('h-3.5 w-3.5', browseMediaType === 'anime' && 'text-primary')} />
+                    <span>Anime</span>
+                    <Badge
+                      variant={browseMediaType === 'anime' ? 'default' : 'secondary'}
+                      className="h-4 px-1.5 text-[10px]"
+                    >
+                      {animeInstalled.length}
+                    </Badge>
+                  </span>
                 </button>
               </div>
             ) : (
@@ -253,20 +272,29 @@ export default function BrowseIndexPage(): React.JSX.Element {
                 type="button"
                 onClick={() => setBrowseSection('sources')}
                 className={cn(
-                  'flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-md text-xs font-medium transition-colors whitespace-nowrap',
+                  'relative flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-md text-xs font-medium transition-colors whitespace-nowrap',
                   browseSection === 'sources'
-                    ? 'bg-card text-foreground shadow-sm border border-border font-semibold'
+                    ? 'text-foreground font-semibold'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
-                <Compass className={cn('h-3.5 w-3.5', browseSection === 'sources' && 'text-primary')} />
-                <span>Installed</span>
-                <Badge
-                  variant={browseSection === 'sources' ? 'default' : 'secondary'}
-                  className="h-4 px-1.5 text-[10px]"
-                >
-                  {activeInstalledSources.length}
-                </Badge>
+                {browseSection === 'sources' && (
+                  <motion.span
+                    layoutId="browse-section-pill"
+                    transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                    className="pointer-events-none absolute inset-0 rounded-md bg-card shadow-sm border border-border"
+                  />
+                )}
+                <span className="relative z-10 flex items-center gap-1.5">
+                  <Compass className={cn('h-3.5 w-3.5', browseSection === 'sources' && 'text-primary')} />
+                  <span>Installed</span>
+                  <Badge
+                    variant={browseSection === 'sources' ? 'default' : 'secondary'}
+                    className="h-4 px-1.5 text-[10px]"
+                  >
+                    {activeInstalledSources.length}
+                  </Badge>
+                </span>
               </button>
 
               <button
@@ -276,29 +304,38 @@ export default function BrowseIndexPage(): React.JSX.Element {
                   setExtensionsSubTab('catalog')
                 }}
                 className={cn(
-                  'flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-md text-xs font-medium transition-colors whitespace-nowrap',
+                  'relative flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-md text-xs font-medium transition-colors whitespace-nowrap',
                   browseSection === 'extensions' && extensionsSubTab === 'catalog'
-                    ? 'bg-card text-foreground shadow-sm border border-border font-semibold'
+                    ? 'text-foreground font-semibold'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
-                <Package
-                  className={cn(
-                    'h-3.5 w-3.5',
-                    browseSection === 'extensions' && extensionsSubTab === 'catalog' && 'text-primary'
-                  )}
-                />
-                <span>Discover</span>
-                <Badge
-                  variant={
-                    browseSection === 'extensions' && extensionsSubTab === 'catalog'
-                      ? 'default'
-                      : 'secondary'
-                  }
-                  className="h-4 px-1.5 text-[10px]"
-                >
-                  {availableCount}
-                </Badge>
+                {browseSection === 'extensions' && extensionsSubTab === 'catalog' && (
+                  <motion.span
+                    layoutId="browse-section-pill"
+                    transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                    className="pointer-events-none absolute inset-0 rounded-md bg-card shadow-sm border border-border"
+                  />
+                )}
+                <span className="relative z-10 flex items-center gap-1.5">
+                  <Package
+                    className={cn(
+                      'h-3.5 w-3.5',
+                      browseSection === 'extensions' && extensionsSubTab === 'catalog' && 'text-primary'
+                    )}
+                  />
+                  <span>Discover</span>
+                  <Badge
+                    variant={
+                      browseSection === 'extensions' && extensionsSubTab === 'catalog'
+                        ? 'default'
+                        : 'secondary'
+                    }
+                    className="h-4 px-1.5 text-[10px]"
+                  >
+                    {availableCount}
+                  </Badge>
+                </span>
               </button>
 
               <button
@@ -308,56 +345,74 @@ export default function BrowseIndexPage(): React.JSX.Element {
                   setExtensionsSubTab('updates')
                 }}
                 className={cn(
-                  'flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-md text-xs font-medium transition-colors whitespace-nowrap',
+                  'relative flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-md text-xs font-medium transition-colors whitespace-nowrap',
                   browseSection === 'extensions' && extensionsSubTab === 'updates'
-                    ? 'bg-card text-foreground shadow-sm border border-border font-semibold'
+                    ? 'text-foreground font-semibold'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
-                <RefreshCw
-                  className={cn(
-                    'h-3.5 w-3.5',
-                    browseSection === 'extensions' && extensionsSubTab === 'updates'
-                      ? 'text-primary'
-                      : mediaUpdates.length > 0 && 'text-primary animate-pulse'
-                  )}
-                />
-                <span>Updates</span>
-                <Badge
-                  variant={mediaUpdates.length > 0 ? 'default' : 'secondary'}
-                  className={cn(
-                    'h-4 min-w-[16px] px-1 text-[10px]',
-                    mediaUpdates.length > 0 && 'bg-primary'
-                  )}
-                >
-                  {mediaUpdates.length}
-                </Badge>
+                {browseSection === 'extensions' && extensionsSubTab === 'updates' && (
+                  <motion.span
+                    layoutId="browse-section-pill"
+                    transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                    className="pointer-events-none absolute inset-0 rounded-md bg-card shadow-sm border border-border"
+                  />
+                )}
+                <span className="relative z-10 flex items-center gap-1.5">
+                  <RefreshCw
+                    className={cn(
+                      'h-3.5 w-3.5',
+                      browseSection === 'extensions' && extensionsSubTab === 'updates'
+                        ? 'text-primary'
+                        : mediaUpdates.length > 0 && 'text-primary animate-pulse'
+                    )}
+                  />
+                  <span>Updates</span>
+                  <Badge
+                    variant={mediaUpdates.length > 0 ? 'default' : 'secondary'}
+                    className={cn(
+                      'h-4 min-w-[16px] px-1 text-[10px]',
+                      mediaUpdates.length > 0 && 'bg-primary'
+                    )}
+                  >
+                    {mediaUpdates.length}
+                  </Badge>
+                </span>
               </button>
 
               <button
                 type="button"
                 onClick={() => setBrowseSection('repositories')}
                 className={cn(
-                  'flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-md text-xs font-medium transition-colors whitespace-nowrap',
+                  'relative flex items-center justify-center gap-1.5 py-1.5 px-3 rounded-md text-xs font-medium transition-colors whitespace-nowrap',
                   browseSection === 'repositories'
-                    ? 'bg-card text-foreground shadow-sm border border-border font-semibold'
+                    ? 'text-foreground font-semibold'
                     : 'text-muted-foreground hover:text-foreground'
                 )}
               >
-                <Globe className={cn('h-3.5 w-3.5', browseSection === 'repositories' && 'text-primary')} />
-                <span>Repos</span>
-                {pluginUpdatesCount > 0 ? (
-                  <span className="h-4 px-1.5 text-[10px] rounded-full bg-amber-500 text-black font-semibold flex items-center justify-center">
-                    {pluginUpdatesCount} {pluginUpdatesCount === 1 ? 'update' : 'updates'}
-                  </span>
-                ) : (
-                  <Badge
-                    variant={browseSection === 'repositories' ? 'default' : 'secondary'}
-                    className="h-4 px-1.5 text-[10px]"
-                  >
-                    {repoCount}
-                  </Badge>
+                {browseSection === 'repositories' && (
+                  <motion.span
+                    layoutId="browse-section-pill"
+                    transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+                    className="pointer-events-none absolute inset-0 rounded-md bg-card shadow-sm border border-border"
+                  />
                 )}
+                <span className="relative z-10 flex items-center gap-1.5">
+                  <Globe className={cn('h-3.5 w-3.5', browseSection === 'repositories' && 'text-primary')} />
+                  <span>Repos</span>
+                  {pluginUpdatesCount > 0 ? (
+                    <span className="h-4 px-1.5 text-[10px] rounded-full bg-amber-500 text-black font-semibold flex items-center justify-center">
+                      {pluginUpdatesCount} {pluginUpdatesCount === 1 ? 'update' : 'updates'}
+                    </span>
+                  ) : (
+                    <Badge
+                      variant={browseSection === 'repositories' ? 'default' : 'secondary'}
+                      className="h-4 px-1.5 text-[10px]"
+                    >
+                      {repoCount}
+                    </Badge>
+                  )}
+                </span>
               </button>
             </div>
           </div>

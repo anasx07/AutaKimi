@@ -1,5 +1,6 @@
 import { Loader2, BookOpen, Settings2, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
+import { motion } from 'framer-motion'
 import { ThemeType, ColorThemeType } from '@common/types'
 import { isMobile } from '@renderer/shared/platform'
 import { cn } from '@renderer/shared/lib/utils'
@@ -44,22 +45,30 @@ function SidebarItem({
   activeTab,
   setActiveTab
 }: SidebarItemProps): React.JSX.Element {
+  const isActive = activeTab === id
   return (
     <button
       id={`settings-tab-${id}`}
       onClick={() => setActiveTab(id)}
       className={cn(
-        'w-full flex items-center justify-between px-3 py-2.5 rounded-lg transition-colors duration-150 group relative border',
-        activeTab === id
-          ? 'bg-secondary border-border text-foreground font-semibold'
-          : 'border-transparent text-muted-foreground hover:bg-secondary/40 hover:text-foreground'
+        'w-full flex items-center justify-between px-3 py-2.5 rounded-lg transition-colors duration-150 group relative border border-transparent active:scale-[0.98]',
+        isActive
+          ? 'text-foreground font-semibold'
+          : 'text-muted-foreground hover:bg-secondary/40 hover:text-foreground'
       )}
     >
-      <div className="flex items-center gap-3 min-w-0">
+      {isActive && (
+        <motion.span
+          layoutId="settings-active-pill"
+          transition={{ type: 'spring', stiffness: 460, damping: 34 }}
+          className="pointer-events-none absolute -inset-px rounded-lg bg-secondary border border-border"
+        />
+      )}
+      <div className="relative z-10 flex items-center gap-3 min-w-0">
         <div
           className={cn(
             'w-8 h-8 rounded-md flex items-center justify-center transition-colors duration-150 shrink-0',
-            activeTab === id
+            isActive
               ? 'bg-primary/15 text-primary'
               : 'bg-secondary/70 text-muted-foreground group-hover:text-foreground'
           )}
@@ -70,8 +79,8 @@ function SidebarItem({
       </div>
       <ChevronRight
         className={cn(
-          'h-3.5 w-3.5 shrink-0 transition-opacity duration-150',
-          activeTab === id ? 'opacity-60 text-foreground' : 'opacity-0 group-hover:opacity-40'
+          'relative z-10 h-3.5 w-3.5 shrink-0 transition-opacity duration-150',
+          isActive ? 'opacity-60 text-foreground' : 'opacity-0 group-hover:opacity-40'
         )}
       />
     </button>
